@@ -531,7 +531,7 @@ export class Multiplayer {
     if(busy?.player.multiplayerAway){if(Number.isSafeInteger(m.seq)&&m.seq>busy.lastSeq){busy.lastSeq=m.seq;this.send({type:'ack',to:m.id,seq:m.seq,ok:false});}return;}
     if(m.kind==='verity'){
       if(!busy||!Number.isSafeInteger(m.seq)||m.seq<=busy.lastSeq)return;
-      busy.lastSeq=m.seq;const ok=scoreVerityStep(this.gameFor(busy),busy.player,m.payload?.step);
+      busy.lastSeq=m.seq;const ok=scoreVerityStep(this.gameFor(busy),busy.player,m.payload?.step,m.payload?.time);
       this.send({type:'ack',to:m.id,seq:m.seq,ok});this.sendPrivate(busy);return;
     }
     if(danceLocked(busy?.player)&&m.kind!=='close'){

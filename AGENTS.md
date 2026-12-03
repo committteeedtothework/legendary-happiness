@@ -85,3 +85,8 @@ menu for every implemented encounter, with a shared catalog for future encounter
 Necessary audio synthesis, menu, encounter entry and verification changes are in
 scope. Preserve supplied media, existing save storage, one-time reward records,
 world generation, main and the deployed mobile release.
+
+The current user authorizes clearer sound effects, replacing Lord Verity with the
+supplied high-poly GLB and animating that supplied mesh, and press-driven dance
+prompts with corrected timing. Preserve other media, saves, one-time rewards,
+main and the deployed mobile release.

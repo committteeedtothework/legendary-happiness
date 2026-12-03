@@ -4,6 +4,7 @@ import {
   scoreVerityStep,
   VERITY_KEYS,
   nextVerityBeat,
+  verityNoteIndex,
   verityHitBeat,
   verityStickStep,
 } from "./verity-simulation.js";
@@ -22,10 +23,20 @@ const esc = (s) =>
 export class VerityEncounter {
   constructor(game) {
     this.g = game;
+    this.heldKeys = new Set();
+    this.touchPointers = new Map();
+    addEventListener("keyup", (e) => this.heldKeys.delete(e.code));
+    addEventListener("blur", () => {
+      this.heldKeys.clear();
+      this.touchPointers.clear();
+      this.touch
+        ?.querySelectorAll(".held")
+        .forEach((button) => button.classList.remove("held"));
+    });
     this.hud = document.createElement("section");
     this.hud.id = "verity-hud";
     this.hud.hidden = true;
-    this.hud.innerHTML = `<h2>Lord Verity</h2><div class="verity-phase"></div><div class="verity-notes"></div><div class="verity-feedback" aria-live="polite"></div><progress max="${VERITY.beats}" value="0" aria-label="Dance progress"></progress><div class="verity-score"></div>`;
+    this.hud.innerHTML = `<h2>Lord Verity</h2><div class="verity-phase"></div><div class="verity-notes"></div><div class="verity-feedback" aria-live="polite"></div><progress max="${VERITY.beats}" value="0" aria-label="Moves completed"></progress><div class="verity-score"></div>`;
     this.media = document.createElement("aside");
     this.media.id = "verity-song";
     this.media.hidden = true;
@@ -58,15 +69,21 @@ export class VerityEncounter {
       b.setAttribute("aria-label", step);
       b.onpointerdown = (e) => {
         e.preventDefault();
+        if (this.touchPointers.has(step)) return;
+        this.touchPointers.set(step, e.pointerId);
         e.stopPropagation();
         game.audio.unlock();
         game.touch?.activate();
         b.classList.add("held");
         b.setPointerCapture?.(e.pointerId);
-        this.input(step);
+        this.input(step, e.timeStamp);
       };
       for (const event of ["pointerup", "pointercancel", "lostpointercapture"])
-        b.addEventListener(event, () => b.classList.remove("held"));
+        b.addEventListener(event, (e) => {
+          if (e.pointerId !== this.touchPointers.get(step)) return;
+          this.touchPointers.delete(step);
+          b.classList.remove("held");
+        });
       this.touch.append(b);
     }
     document.querySelector("#app").append(this.touch);
@@ -85,7 +102,10 @@ export class VerityEncounter {
     if (!this.active || !this.g.running) return false;
     if (e.code === "Escape") return false;
     e.preventDefault();
-    if (!e.repeat && VERITY_KEYS[e.code]) this.input(VERITY_KEYS[e.code]);
+    const fresh = !e.repeat && !this.heldKeys.has(e.code);
+    this.heldKeys.add(e.code);
+    if (fresh && VERITY_KEYS[e.code])
+      this.input(VERITY_KEYS[e.code], e.timeStamp);
     return true;
   }
   controller(r, edge) {
@@ -103,30 +123,25 @@ export class VerityEncounter {
     ])
       if (edge(action)) this.input(step);
     const stick = verityStickStep(r.move, this.stickStep);
-    if (stick && stick !== this.stickStep) this.input(stick);
+    if (stick && !this.stickStep) this.input(stick);
     this.stickStep = stick;
     return true;
   }
-  input(step) {
+  input(step, pressedAt = performance.now()) {
     if (!this.active || !this.g.running) return false;
-    const d = this.g.player.verityDance,
-      beat = nextVerityBeat(d);
-    if (verityHitBeat(d, step) < 0) {
-      const until = beat * VERITY.beat - d.time;
-      if (
-        d.phase === "dance" &&
-        beat < VERITY.beats &&
-        VERITY.steps[beat % VERITY.steps.length] === step &&
-        until > 0 &&
-        until <= VERITY.good + VERITY.inputBuffer
-      )
-        this.pending = { step, beat, id: d.id };
-      return false;
-    }
-    this.pending = null;
+    const d = this.g.player.verityDance;
+    const now = performance.now();
+    const eventTime =
+      Number.isFinite(pressedAt) && Math.abs(pressedAt - now) < 1000
+        ? pressedAt
+        : now;
+    const time =
+      (this.renderDance?.time ?? d.time) +
+      (eventTime - (this.renderedAt ?? eventTime)) / 1000;
+    if (verityHitBeat(d, step, time) < 0) return false;
     if (this.g.multiplayer?.isGuest)
-      return this.g.multiplayer.command("verity", { step });
-    const ok = scoreVerityStep(this.g, this.g.player, step);
+      return this.g.multiplayer.command("verity", { step, time });
+    const ok = scoreVerityStep(this.g, this.g.player, step, time);
     if (ok) this.g.audio?.tone?.("place", "gold_block");
     return ok;
   }
@@ -136,8 +151,7 @@ export class VerityEncounter {
       d = g.player.verityDance;
     if (active && this.id !== d.id) {
       this.id = d.id;
-      this.pending = null;
-      this.stickStep = null;
+      this.stickStep = verityStickStep(g.controller?.raw?.move, null);
       g.resetControls();
       this.music.begin(d.id, {
         resumeAt:
@@ -151,23 +165,8 @@ export class VerityEncounter {
       g.audio.music?.silence();
       g.jukebox?.audio?.pause();
     }
-    if (!g.running || !active) {
-      this.pending = null;
-      this.stickStep = null;
-    }
-    if (this.pending && g.running) {
-      const q = this.pending;
-      if (
-        q.id !== d?.id ||
-        d.phase !== "dance" ||
-        d.time > q.beat * VERITY.beat + VERITY.good
-      )
-        this.pending = null;
-      else if (verityHitBeat(d, q.step) >= 0) {
-        this.pending = null;
-        this.input(q.step);
-      }
-    }
+    if (!g.running)
+      this.stickStep = verityStickStep(g.controller?.raw?.move, this.stickStep);
     document.querySelector("#app").classList.toggle("verity-dancing", active);
     this.mediaControls.querySelector("button").textContent =
       this.music.state === "error" ? "Music Options" : "Play Song";
@@ -195,25 +194,27 @@ export class VerityEncounter {
       this.visualTime = d.time;
     } else if (g.running)
       this.visualTime = Math.min(
-        d.time + 0.13,
+        d.time + 0.1,
         (this.visualTime || d.time) + dt,
       );
     this.renderDance = { ...d, time: this.visualTime };
+    this.renderedAt = performance.now();
     const phase = this.hud.querySelector(".verity-phase");
     phase.textContent =
       d.phase === "arrival" ? "READY" : d.phase === "bow" ? "COMPLETE" : "";
-    const beat = Math.min(VERITY.beats - 1, nextVerityBeat(d));
+    const beat = Math.min(VERITY.beats - 1, nextVerityBeat(this.renderDance));
+    const note = verityNoteIndex(d);
     this.hud.style.setProperty(
       "--verity-timing",
       String(
         Math.max(
           0,
-          1 - Math.abs(beat * VERITY.beat - d.time) / (VERITY.beat * 1.5),
+          1 - Math.abs(beat * VERITY.beat - this.visualTime) / VERITY.good,
         ),
       ),
     );
     const device = inputDevice(g),
-      signature = device + (g.controller?.family || "") + ":" + beat;
+      signature = device + (g.controller?.family || "") + ":" + note;
     if (signature !== this.signature) {
       this.signature = signature;
       const controls =
@@ -230,15 +231,12 @@ export class VerityEncounter {
       this.hud.querySelector(".verity-notes").innerHTML = Array.from(
         { length: 4 },
         (_, i) => {
-          const step = VERITY.steps[(beat + i) % VERITY.steps.length];
+          const step = VERITY.steps[(note + i) % VERITY.steps.length];
           return `<span class="verity-note ${i ? "" : "current"}"><b>${esc(controls[step])}</b><small>${step === "kick" ? "Kick" : step === "clap" ? "Clap" : step === "left" ? "Left" : "Right"}</small></span>`;
         },
       ).join("");
     }
-    this.hud.querySelector("progress").value = Math.min(
-      VERITY.beats,
-      d.time / VERITY.beat,
-    );
+    this.hud.querySelector("progress").value = Math.min(VERITY.beats, note);
     this.hud.querySelector(".verity-feedback").textContent =
       d.feedbackUntil > d.time ? d.feedback || "" : "";
     this.hud.querySelector(".verity-score").textContent =
@@ -248,7 +246,11 @@ export class VerityEncounter {
     document.querySelector("#app").classList.remove("verity-dancing");
     this.music.stop();
     this.id = null;
-    this.pending = null;
+    this.heldKeys.clear();
+    this.touchPointers.clear();
+    this.touch
+      .querySelectorAll(".held")
+      .forEach((button) => button.classList.remove("held"));
     this.stickStep = null;
     this.hud.hidden = this.touch.hidden = this.mediaControls.hidden = true;
     this.g.renderer.verityVisuals?.clear();

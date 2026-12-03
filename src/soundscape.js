@@ -47,7 +47,7 @@ export class AmbientDSP {
     ];
     const smoothing = 1 - Math.exp(-1 / (this.rate * 0.65));
     const outputs = [left, right];
-    const soften = 1 - Math.exp(-2 * Math.PI * 4600 / this.rate);
+    const soften = 1 - Math.exp(-2 * Math.PI * 6800 / this.rate);
     for (let i = 0; i < left.length; i++) {
       if ((this.frame++ & 4095) === 0)
         this.gustTarget = 0.3 + this.random() * 0.7;

@@ -5,7 +5,7 @@ const MATERIALS = {
     second: 2.3,
     body: 0.31,
     texture: 0.27,
-    cutoff: 2100,
+    cutoff: 3400,
     decay: 25,
   },
   stone: {
@@ -13,23 +13,23 @@ const MATERIALS = {
     second: 1.73,
     body: 0.22,
     texture: 0.42,
-    cutoff: 1900,
+    cutoff: 3600,
     decay: 30,
   },
   grass: {
     pitch: 92,
     second: 2.1,
     body: 0.08,
-    texture: 0.72,
-    cutoff: 3200,
+    texture: 0.65,
+    cutoff: 5200,
     decay: 21,
   },
   sand: {
     pitch: 80,
     second: 1.8,
     body: 0.06,
-    texture: 0.8,
-    cutoff: 2400,
+    texture: 0.72,
+    cutoff: 4200,
     decay: 17,
   },
   glass: {
@@ -37,7 +37,7 @@ const MATERIALS = {
     second: 2.76,
     body: 0.22,
     texture: 0.12,
-    cutoff: 6200,
+    cutoff: 10000,
     decay: 11,
   },
   cloth: {
@@ -45,7 +45,7 @@ const MATERIALS = {
     second: 1.6,
     body: 0.04,
     texture: 0.85,
-    cutoff: 950,
+    cutoff: 1900,
     decay: 22,
   },
   snow: {
@@ -53,7 +53,7 @@ const MATERIALS = {
     second: 1.7,
     body: 0.05,
     texture: 0.75,
-    cutoff: 2000,
+    cutoff: 3400,
     decay: 18,
   },
   metal: {
@@ -61,7 +61,7 @@ const MATERIALS = {
     second: 2.41,
     body: 0.23,
     texture: 0.12,
-    cutoff: 4700,
+    cutoff: 8500,
     decay: 14,
   },
   water: {
@@ -69,7 +69,7 @@ const MATERIALS = {
     second: 1.4,
     body: 0.14,
     texture: 0.55,
-    cutoff: 2200,
+    cutoff: 4400,
     decay: 10,
   },
 };
@@ -114,7 +114,7 @@ export function foleySamples(family, rate, variant = 0, action = "break") {
   const polishCoefficient =
     1 -
     Math.exp(
-      (-2 * Math.PI * Math.min(material.cutoff * 0.85, rate * 0.35)) / rate,
+      (-2 * Math.PI * Math.min(material.cutoff * 1.35, rate * 0.35)) / rate,
     );
   const pitch = material.pitch * event.pitch * (0.96 + variant * 0.027);
   for (let i = 0; i < data.length; i++) {
@@ -149,7 +149,7 @@ export function foleySamples(family, rate, variant = 0, action = "break") {
       }
     }
     polished += polishCoefficient * (value - polished);
-    data[i] = polished * contact * release * 0.82;
+    data[i] = (polished * 0.7 + value * 0.3) * contact * release * 0.76;
   }
   return data;
 }

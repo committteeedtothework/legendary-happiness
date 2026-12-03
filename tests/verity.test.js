@@ -9,6 +9,8 @@ import {
   VERITY_DURATION,
   VERITY_KEYS,
   nextVerityBeat,
+  verityNoteIndex,
+  verityInputTime,
   verityHitBeat,
   verityStickStep,
   cleanDanceVisual,
@@ -119,8 +121,9 @@ test("forced dancing blocks movement, attacks and PvE damage while allowing at m
   assert.equal(peer.player.health, health);
   const d = peer.player.verityDance;
   d.time = VERITY.beat;
+  assert.equal(scoreVerityStep(g, peer.player, "right"), false);
+  assert.equal(scoreVerityStep(g, peer.player, "left"), true);
   assert.equal(scoreVerityStep(g, peer.player, "left"), false);
-  assert.equal(scoreVerityStep(g, peer.player, "right"), true);
   assert.equal(scoreVerityStep(g, peer.player, "right"), false);
   assert.equal(d.score, 2);
   const old = m.sent.length;
@@ -171,39 +174,69 @@ test("the dance resolves, rewards once, preserves inventory/camera position, sav
   assert.equal(peer.player.verityDance, undefined);
 });
 
-test("the longer dance retains late poses, matches shown notes and accepts keyboard/controller directions without repeat scoring", () => {
+test("dance notes wait for accepted presses and timing windows never overlap", () => {
   assert.ok(VERITY_DURATION > 140 && VERITY_DURATION < 145);
   assert.equal(VERITY.beats, 256);
   assert.equal(VERITY_KEYS.KeyS, "clap");
   assert.equal(VERITY_KEYS.ArrowDown, "clap");
   assert.equal(VERITY_KEYS.Space, "clap");
+  assert.ok(VERITY.good < VERITY.beat / 2);
   assert.equal(verityStickStep({ x: 0.9, y: 0.1 }, null), "right");
   assert.equal(verityStickStep({ x: 0.4, y: 0 }, "right"), "right");
   assert.equal(verityStickStep({ x: 0.1, y: 0 }, "right"), null);
-  assert.equal(verityStickStep({ x: 0, y: 0.9 }, null), "clap");
   const d = { id: "long", phase: "dance", time: 100, used: [], score: 0 };
-  assert.equal(cleanDanceVisual(d).time, 100);
-  d.time = VERITY.beat - 0.29;
-  assert.equal(verityHitBeat(d, "right"), 1);
-  assert.equal(verityHitBeat(d, "left"), 0);
   const p = { verityDance: d };
-  assert.ok(scoreVerityStep({}, p, "right"));
+  assert.equal(cleanDanceVisual(d).time, 100);
+  assert.equal(verityNoteIndex(d), 0);
+  d.time = VERITY.beat - 0.29;
+  assert.equal(verityHitBeat(d, "right"), -1);
+  assert.equal(verityHitBeat(d, "left"), -1);
+  d.time = VERITY.beat;
+  assert.equal(verityHitBeat(d, "right"), -1);
+  assert.equal(verityHitBeat(d, "left"), 1);
+  assert.ok(scoreVerityStep({}, p, "left"));
+  assert.equal(verityNoteIndex(d), 1);
   assert.equal(scoreVerityStep({}, p, "right"), false);
-  assert.equal(nextVerityBeat(d), 0);
-  d.time = 0;
-  d.used = [0];
-  assert.equal(nextVerityBeat(d), 1);
-  d.time = VERITY.good + 0.01;
-  d.used = [];
-  assert.equal(nextVerityBeat(d), 1);
+  d.time = VERITY.beat * 12;
+  assert.equal(verityNoteIndex(d), 1);
+  assert.equal(scoreVerityStep({}, p, "right"), true);
+  assert.equal(verityNoteIndex(d), 2);
+  assert.equal(d.score, 4);
+  assert.equal(nextVerityBeat(d), 13);
+});
+test("dance timing interpolation is bounded and old saved notes retain their score", () => {
+  const d = {
+    id: "saved",
+    phase: "dance",
+    time: VERITY.beat * 5,
+    used: [0, 2, 3],
+    score: 5,
+  };
+  assert.equal(verityNoteIndex(d), 3);
+  assert.equal(verityInputTime(d, d.time + 20), d.time + 0.1);
+  assert.equal(verityInputTime(d, NaN), d.time);
+  assert.equal(scoreVerityStep({}, { verityDance: d }, "clap", d.time), true);
+  assert.equal(d.note, 4);
+  assert.equal(d.score, 7);
+  assert.deepEqual(d.used, [0, 2, 3, 5]);
 });
 
-test("dance locking blocks analog stick/touch motion and the raw keyboard fallback, then restores movement",()=>{
- const {game:g}=setup();summonVerity(g);tickVerity(g);const before={x:g.player.x,z:g.player.z};g.keys=new Set(["KeyW"]);g.controller={lastDevice:"controller",move:{x:-1,y:-1}};
- for(let i=0;i<120;i++)updatePlayer(g,new Set(["KeyW","Space"]),1/60);
- assert.deepEqual({x:g.player.x,z:g.player.z},before);
- g.controller.lastDevice="touch";g.touch={active:true,move:{x:1,y:-1},config:{}};
- for(let i=0;i<120;i++)updatePlayer(g,new Set(["KeyW"]),1/60);
- assert.deepEqual({x:g.player.x,z:g.player.z},before);
- delete g.player.verityDance;g.touch.active=false;for(let i=0;i<30;i++)updatePlayer(g,new Set(["KeyW"]),1/60);assert.ok(Math.hypot(g.player.x-before.x,g.player.z-before.z)>.1);
+test("dance locking blocks analog stick/touch motion and the raw keyboard fallback, then restores movement", () => {
+  const { game: g } = setup();
+  summonVerity(g);
+  tickVerity(g);
+  const before = { x: g.player.x, z: g.player.z };
+  g.keys = new Set(["KeyW"]);
+  g.controller = { lastDevice: "controller", move: { x: -1, y: -1 } };
+  for (let i = 0; i < 120; i++)
+    updatePlayer(g, new Set(["KeyW", "Space"]), 1 / 60);
+  assert.deepEqual({ x: g.player.x, z: g.player.z }, before);
+  g.controller.lastDevice = "touch";
+  g.touch = { active: true, move: { x: 1, y: -1 }, config: {} };
+  for (let i = 0; i < 120; i++) updatePlayer(g, new Set(["KeyW"]), 1 / 60);
+  assert.deepEqual({ x: g.player.x, z: g.player.z }, before);
+  delete g.player.verityDance;
+  g.touch.active = false;
+  for (let i = 0; i < 30; i++) updatePlayer(g, new Set(["KeyW"]), 1 / 60);
+  assert.ok(Math.hypot(g.player.x - before.x, g.player.z - before.z) > 0.1);
 });

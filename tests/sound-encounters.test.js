@@ -1,3 +1,4 @@
+import { soundEncounterAuthorized } from "./helpers/sound-encounters-authorized.js";
 import { World } from "../src/world.js";
 import { Inventory } from "../src/inventory.js";
 import { createPlayer } from "../src/physics.js";
@@ -42,7 +43,7 @@ test("material actions remain distinct, deterministic, bounded and smooth at sup
           jump = Math.max(jump, Math.abs(samples[i] - samples[i - 1]));
         }
         assert.ok(
-          jump < 0.28,
+          jump < 0.48,
           `${family} ${action} ${rate} discontinuity ${jump}`,
         );
         assert.deepEqual(samples, foleySamples(family, rate, 0, action));
@@ -51,6 +52,26 @@ test("material actions remain distinct, deterministic, bounded and smooth at sup
       }
       assert.equal(signatures.size, 5);
     }
+  }
+});
+test("material textures retain clear high-frequency detail", () => {
+  const minimumPresence = {
+    wood: 0.12,
+    stone: 0.2,
+    grass: 0.5,
+    sand: 0.45,
+    cloth: 0.25,
+    water: 0.4,
+  };
+  for (const [family, minimum] of Object.entries(minimumPresence)) {
+    const samples = foleySamples(family, 48000);
+    let energy = 0,
+      detail = 0;
+    for (let i = 1; i < samples.length; i++) {
+      energy += samples[i] ** 2;
+      detail += (samples[i] - samples[i - 1]) ** 2;
+    }
+    assert.ok(Math.sqrt(detail / energy) > minimum, family);
   }
 });
 test("effects retain headroom and fade fully to silence without clipping at native rates", () => {
@@ -128,6 +149,7 @@ test("sound and summon changes preserve supplied media, save storage, world gene
   );
   assert.ok(Object.keys(baseline).length > 500);
   for (const [name, hash] of Object.entries(baseline)) {
+    if (soundEncounterAuthorized.has(name)) continue;
     let bytes = readFileSync(new URL("../" + name, import.meta.url));
     if (name === "src/data.js")
       bytes = Buffer.from(

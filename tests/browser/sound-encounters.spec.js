@@ -115,7 +115,7 @@ test("pause menu summons separate Titan portals and Lord Verity, preserves rewar
     };
   });
   expect(audio.state).toBe("running");
-  expect(audio.cutoff).toBe(8200);
+  expect(audio.cutoff).toBe(16000);
   expect(new Set(audio.actionLengths).size).toBe(5);
   expect(audio.active).toBeLessThan(5);
   await platform(page);

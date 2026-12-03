@@ -11,9 +11,8 @@ export const VERITY = Object.freeze({
   firstVisit: 1800,
   revisit: 12000,
   radius: 8,
-  perfect: 0.14,
-  good: 0.31,
-  inputBuffer: 0.14,
+  perfect: 0.1,
+  good: 0.22,
   steps: ["left", "right", "kick", "clap", "left", "right", "kick", "clap"],
 });
 export const danceLocked = (p) =>
@@ -126,6 +125,16 @@ export const VERITY_KEYS = Object.freeze({
   Space: "clap",
   KeyF: "clap",
 });
+export function verityNoteIndex(d) {
+  const note = Number.isInteger(d?.note) ? d.note : d?.used?.length || 0;
+  return Math.min(VERITY.beats, Math.max(0, note));
+}
+export function verityInputTime(d, time = d?.time) {
+  const current = Number.isFinite(d?.time) ? d.time : 0;
+  return Number.isFinite(time)
+    ? Math.max(current - 0.1, Math.min(current + 0.1, time))
+    : current;
+}
 export function nextVerityBeat(d) {
   let beat = Math.max(
     0,
@@ -134,19 +143,15 @@ export function nextVerityBeat(d) {
   while (beat < VERITY.beats && d?.used?.includes(beat)) beat++;
   return beat;
 }
-export function verityHitBeat(d, step) {
-  if (!d || d.phase !== "dance" || !VERITY.steps.includes(step)) return -1;
-  const nearest = Math.round(d.time / VERITY.beat);
-  return (
-    [nearest, nearest - 1, nearest + 1].find(
-      (beat) =>
-        beat >= 0 &&
-        beat < VERITY.beats &&
-        !d.used?.includes(beat) &&
-        VERITY.steps[beat % VERITY.steps.length] === step &&
-        Math.abs(d.time - beat * VERITY.beat) <= VERITY.good,
-    ) ?? -1
-  );
+export function verityHitBeat(d, step, time = d?.time) {
+  if (!d || d.phase !== "dance" || verityNoteIndex(d) >= VERITY.beats)
+    return -1;
+  if (step !== VERITY.steps[verityNoteIndex(d) % VERITY.steps.length])
+    return -1;
+  const inputTime = verityInputTime(d, time);
+  const beat = Math.round(inputTime / VERITY.beat);
+  if (beat < 0 || beat >= VERITY.beats || d.used?.includes(beat)) return -1;
+  return Math.abs(inputTime - beat * VERITY.beat) <= VERITY.good ? beat : -1;
 }
 export function verityStickStep(move, previous) {
   const x = move?.x || 0,
@@ -162,13 +167,16 @@ export function verityStickStep(move, previous) {
       ? "kick"
       : "clap";
 }
-export function scoreVerityStep(g, p, step) {
+export function scoreVerityStep(g, p, step, time = p.verityDance?.time) {
   const d = p.verityDance,
-    beat = verityHitBeat(d, step);
+    beat = verityHitBeat(d, step, time);
   if (beat < 0) return false;
-  const error = Math.abs(d.time - beat * VERITY.beat);
+  const error = Math.abs(verityInputTime(d, time) - beat * VERITY.beat);
+  d.note = verityNoteIndex(d) + 1;
   (d.used ||= []).push(beat);
-  d.score += error <= VERITY.perfect ? 2 : 1;
+  d.score =
+    (Number.isFinite(d.score) ? d.score : 0) +
+    (error <= VERITY.perfect ? 2 : 1);
   d.feedback = error <= VERITY.perfect ? "PERFECT" : "GOOD";
   d.feedbackUntil = d.time + 0.4;
   return true;
@@ -227,6 +235,7 @@ export function tickVerity(g, { dropItem } = {}) {
         phase: "arrival",
         time: 0,
         score: 0,
+        note: 0,
         used: [],
         yaw: p.yaw,
         pitch: p.pitch,

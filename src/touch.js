@@ -65,6 +65,11 @@ export class TouchInput {
     this.lastTouchAt = performance.now();
     if (!this.active) this.game.controller?.clear();
     this.active = true;
+    if (this.game.verity?.active && document.pointerLockElement) {
+      this.game.pointerLockFallback = true;
+      this.game.lockRequested = false;
+      document.exitPointerLock?.();
+    }
     this.game.controller?.restorePrompts();
     if (this.game.controller) this.game.controller.lastDevice = "touch";
     document.querySelector("#app").dataset.input = "touch";

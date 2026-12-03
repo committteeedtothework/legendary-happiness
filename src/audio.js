@@ -44,7 +44,7 @@ export class AudioEngine {
         this.compressor.connect(this.context.destination);
         this.effectsOutput = this.context.createBiquadFilter();
         this.effectsOutput.type = "lowpass";
-        this.effectsOutput.frequency.value = 8200;
+        this.effectsOutput.frequency.value = 16000;
         this.effectsOutput.Q.value = 0.5;
         this.effectsOutput.connect(this.master);
         this.menuAudio = new MenuAudio(

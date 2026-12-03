@@ -63,7 +63,7 @@ export function effectSamples(key, rate, variant = 0) {
     polished = 0;
   const smooth = (hz) => 1 - Math.exp((-2 * Math.PI * hz) / rate),
     a = smooth(450),
-    b = smooth(2200),
+    b = smooth(5200),
     c = smooth(80);
   for (let i = 0; i < data.length; i++) {
     const t = i / rate,
@@ -176,11 +176,11 @@ export function effectSamples(key, rate, variant = 0) {
       if (kind === "charge")
         value += Math.sin(phase * (1 + p)) * p * (1 - p) * 0.5;
     }
-    const attack = Math.sin(Math.min(1, t / 0.008) * Math.PI / 2) ** 2;
+    const attack = Math.sin(Math.min(1, t / 0.006) * Math.PI / 2) ** 2;
     const release = Math.sin(Math.min(1, (data.length - 1 - i) / (rate * 0.055)) * Math.PI / 2) ** 2;
-    const cutoff = Math.min(kind === "chime" || kind === "metal" ? 6500 : 4000, rate * 0.32);
+    const cutoff = Math.min(kind === "chime" || kind === "metal" ? 11000 : 8500, rate * 0.42);
     polished += smooth(cutoff) * (value - polished);
-    data[i] = polished * attack * release * 1.05;
+    data[i] = (polished * 0.85 + value * 0.15) * attack * release * 1.05;
   }
   let peak = 0;
   for (const value of data) peak = Math.max(peak, Math.abs(value));

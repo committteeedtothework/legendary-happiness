@@ -8,7 +8,7 @@ Lord Verity appears on safe open Overworld ground after about 90 seconds, then h
 - Controller: left stick or D-pad in all four directions. Down claps; the mapped Jump button also claps. Release the stick toward neutral between repeated moves. Device-specific prompts use the configured bindings.
 - Mobile: the four dance buttons. Pause remains available. Touching restores touch input after using a controller.
 
-The highlighted card shows the next unscored beat. Its gold bar indicates timing. Accepted inputs advance the card immediately. Perfect timing is within 0.14 seconds, Good within 0.31 seconds. A short early press can wait in a 0.14-second buffer; holding a key/stick does not repeat scores. Wrong moves and duplicate inputs never score. The host validates multiplayer inputs; remote poses retain the full extended timeline.
+The highlighted move stays in place until a matching press is accepted. Its gold bar shows the rhythm window. Perfect timing is within 0.10 seconds and Good within 0.22 seconds. One musical beat accepts one move. Missed beats leave the current move waiting. Early presses are judged when pressed and require a fresh press to retry. Release keys, buttons, sticks and touch contacts between inputs. The host validates multiplayer timing and preserves the completed-move cursor in saves.
 
 The maximum score is 512. At least 256 earns one emerald and five XP, once per visit. Normal movement, camera, inventory and combat controls return afterward. Death, dimension changes and unsafe support cancel the encounter safely. Pause freezes the singleplayer clock; save/reload preserves the active visit.
 
