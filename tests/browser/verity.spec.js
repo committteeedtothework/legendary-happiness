@@ -124,6 +124,7 @@ test("Lord Verity appears as a rigged 3D character; dance input, pause/resume, c
   expect(await page.evaluate(() => dcsmcraft.player.verityDance.time)).toBe(
     paused,
   );
+  await page.locator("[data-action=encounters]").click();
   await page.locator("[data-action=verity-settings]").click();
   await page.evaluate(() => {
     dcsmcraft.settings.musicEnabled = true;

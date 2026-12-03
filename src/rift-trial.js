@@ -121,14 +121,14 @@ export function buildTrialArena(world, t) {
     ),
   };
 }
-export function beginTitanTrial(g, createEntity) {
+export function beginTitanTrial(g, createEntity, { summoned = false } = {}) {
   if(g.isBackgroundWorld||(g.multiplayer?.connected&&g.multiplayer.game&&g.multiplayer.game!==g))return false;
   const s = incursionAcrossRealms(g);
   if (
     !s ||
     s.trial ||
     g.dimension !== "overworld" ||
-    g.mode !== "survival" ||
+    (g.mode !== "survival" && !summoned) ||
     (g.multiplayer?.isGuest||(g.multiplayer?.connected&&!g.multiplayer.sharedRealm)) ||
     g.player.health <= 0
   )

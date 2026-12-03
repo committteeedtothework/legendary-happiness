@@ -420,6 +420,25 @@ function seedDragon(g, respawn = false) {
       persistent: true,
     });
 }
+export function summonDragon(g) {
+  if (
+    g.dimension !== "end" ||
+    g.multiplayer?.isGuest ||
+    g.entities.some((e) => e.type === "dragoon" && e.hp > 0)
+  )
+    return false;
+  const state = endState(g.world);
+  state.defeated = false;
+  state.broken = [];
+  state.hp = 200;
+  for (let x = -2; x <= 2; x++)
+    for (let z = -2; z <= 2; z++)
+      if (g.world.get(x, 61, z) === B.end_exit) g.world.set(x, 61, z, B.air);
+  seedDragon(g, true);
+  cue(g, "portal", g.player);
+  g.ui?.announce?.("DRAGOON", "");
+  return true;
+}
 export function startDragonDeath(g, e) {
   if (e.dying) return;
   e.dying = 1;

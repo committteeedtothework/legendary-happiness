@@ -650,6 +650,50 @@ export class GigantoEncounter {
     const p = this.record.portal;
     return p && safeTitanSite(this.game, p.x, p.y, p.z);
   }
+  summonPortal(titan = "giganto") {
+    const g = this.game;
+    const record = titan === "wyvern" ? this.wyvern.record : this.record;
+    const other = titan === "wyvern" ? this.record : this.wyvern.record;
+    if (
+      !g.active ||
+      g.dimension !== "overworld" ||
+      g.multiplayer?.isGuest ||
+      this.active ||
+      this.pending ||
+      record.session
+    )
+      return false;
+    for (const radius of [6, 10, 14]) {
+      for (let i = 0; i < 12; i++) {
+        const angle = (i * Math.PI) / 6;
+        const x = Math.floor(g.player.x + Math.cos(angle) * radius);
+        const z = Math.floor(g.player.z + Math.sin(angle) * radius);
+        if (
+          other.portal &&
+          Math.hypot(x - other.portal.x, z - other.portal.z) < 6
+        )
+          continue;
+        const levels = new Set([
+          Math.floor(g.player.y),
+          g.world.terrain(x, z).h + 1,
+        ]);
+        for (const y of levels) {
+          if (Math.abs(y - g.player.y) > 6 || !safeTitanSite(g, x, y, z))
+            continue;
+          record.portal = {
+            id: `${titan}:summoned:${++record.serial}`,
+            x,
+            y,
+            z,
+            cell: `${titan}:summoned:${record.serial}`,
+          };
+          record.cooldownUntil = 0;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
   findPortal(force = false) {
     const g = this.game,
       r = this.record;
@@ -770,7 +814,9 @@ export class GigantoEncounter {
         g.player.z - p.z - 0.5,
       ) < 3.6;
     this.prompt.hidden =
-      !this.nearPortal || !this.record.config.enabled || g.ui.screen !== "play";
+      !this.nearPortal ||
+      (!this.record.config.enabled && !p.id.includes(":summoned:")) ||
+      g.ui.screen !== "play";
     if (!this.prompt.hidden) this.prompt.textContent = "[E] ENTER TITAN SIGNAL";
   }
   async enter() {
@@ -786,7 +832,7 @@ export class GigantoEncounter {
       this.pending ||
       this.active ||
       !g.active ||
-      !r.config.enabled ||
+      (!r.config.enabled && !r.portal?.id.includes(":summoned:")) ||
       !g.running ||
       g.player.health <= 0 ||
       !g.player.onGround

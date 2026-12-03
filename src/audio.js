@@ -42,15 +42,20 @@ export class AudioEngine {
         this.compressor.release.value = 0.15;
         this.master.connect(this.compressor);
         this.compressor.connect(this.context.destination);
+        this.effectsOutput = this.context.createBiquadFilter();
+        this.effectsOutput.type = "lowpass";
+        this.effectsOutput.frequency.value = 8200;
+        this.effectsOutput.Q.value = 0.5;
+        this.effectsOutput.connect(this.master);
         this.menuAudio = new MenuAudio(
           this.context,
           this.master,
           this.settings,
         );
-        this.bank = {
-          ...createFoleyBank(this.context),
-          ...createPistolBank(this.context),
-        };
+        this.bank = Object.assign(
+          createFoleyBank(this.context),
+          createPistolBank(this.context),
+        );
         this.voices = createVoiceBank(this.context);
         this.effects = createEffectBank(this.context);
         this.soundscape = new Soundscape(this.context, this.master);
@@ -242,14 +247,12 @@ export class AudioEngine {
       );
     } else if (["step", "land", "break", "place", "mine"].includes(type)) {
       const family = surfaceFamily(surface),
-        gain = { step: 0.42, land: 0.85, break: 0.95, place: 0.6, mine: 0.28 }[
+        gain = { step: 0.32, land: 0.65, break: 0.72, place: 0.48, mine: 0.25 }[
           type
         ];
-      const rate =
-        (type === "step" ? 1.08 : type === "land" ? 0.78 : 1) *
-        (0.93 + Math.random() * 0.14);
+      const rate = 0.97 + Math.random() * 0.06;
       this.sample(
-        family,
+        `${type}:${family}`,
         gain,
         rate,
         0,
@@ -259,7 +262,6 @@ export class AudioEngine {
             : 0.035
           : 0,
       );
-      if (type === "break") this.sample(family, 0.3, rate * 1.35, 0.035);
     } else {
       if (type === "trade") this.mob("villager", 0, "idle");
       const key = EFFECT_PROFILES[type]
@@ -356,7 +358,15 @@ export class AudioEngine {
       filter = c.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = cutoff;
-    source.buffer = choices[Math.floor(Math.random() * choices.length)];
+    this.lastVariant ||= new Map();
+    const previous = this.lastVariant.get(family);
+    const offset = Math.floor(Math.random() * Math.max(1, choices.length - 1));
+    const variant =
+      previous === undefined
+        ? Math.floor(Math.random() * choices.length)
+        : (previous + 1 + offset) % choices.length;
+    this.lastVariant.set(family, variant);
+    source.buffer = choices[variant];
     source.playbackRate.value = rate;
     const event = this.spatialEvent;
     const mix = event
@@ -373,7 +383,7 @@ export class AudioEngine {
     source.connect(filter);
     filter.connect(volume);
     volume.connect(stereo);
-    stereo.connect(this.master);
+    stereo.connect(this.effectsOutput || this.master);
     source.start(c.currentTime + delay);
     this.active++;
     source.onended = () => {

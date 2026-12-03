@@ -255,7 +255,7 @@ export class WyvernIntegration {
     const d = Math.hypot(g.player.x - p.x, g.player.y - p.y, g.player.z - p.z);
     this.near =
       d < 3.6 &&
-      this.record.config.enabled &&
+      (this.record.config.enabled || p.id.includes(":summoned:")) &&
       g.tickCount >= this.record.cooldownUntil;
     if (
       this.near &&

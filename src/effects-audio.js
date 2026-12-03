@@ -59,7 +59,8 @@ export function effectSamples(key, rate, variant = 0) {
     lo = 0,
     mid = 0,
     slow = 0,
-    phase = 0;
+    phase = 0,
+    polished = 0;
   const smooth = (hz) => 1 - Math.exp((-2 * Math.PI * hz) / rate),
     a = smooth(450),
     b = smooth(2200),
@@ -74,8 +75,10 @@ export function effectSamples(key, rate, variant = 0) {
     slow += c * (noise - slow);
     const f = pitch * (1 + variant * 0.018);
     phase += (2 * Math.PI * f * (1 + 0.05 * Math.sin(t * 19))) / rate;
-    const contact = (at, decay = 40) =>
-      t >= at ? Math.exp(-(t - at) * decay) : 0;
+    const contact = (at, decay = 40) => {
+      const age = Math.max(0, t - at);
+      return (1 - Math.exp(-age * 650)) ** 2 * Math.exp(-age * decay);
+    };
     let value = 0;
     if (kind === "wood" || kind === "slam" || kind === "work") {
       const e =
@@ -84,10 +87,10 @@ export function effectSamples(key, rate, variant = 0) {
       value =
         (Math.sin(phase) * 0.22 +
           Math.sin(phase * 2.37) * 0.09 +
-          (noise - mid) * 0.15 +
+          (mid - lo) * 0.15 +
           lo * 0.35) *
         e;
-      if (kind === "work") value += (noise - mid) * contact(0.15, 38) * 0.15;
+      if (kind === "work") value += (mid - lo) * contact(0.15, 38) * 0.15;
     } else if (kind === "metal" || kind === "chime" || kind === "magic") {
       const chords = kind === "magic" ? [1, 1.25, 1.5, 2] : [1, 2.76, 4.12];
       for (let j = 0; j < chords.length; j++) {
@@ -100,14 +103,14 @@ export function effectSamples(key, rate, variant = 0) {
             0.16) /
           (1 + j * 0.5);
       }
-      value += (noise - mid) * Math.sin(Math.PI * p) ** 2 * 0.025;
+      value += (mid - lo) * Math.sin(Math.PI * p) ** 2 * 0.025;
     } else if (kind === "creak") {
       value =
         (Math.sin(phase * (1 + p * 0.3)) + Math.sin(phase * 2.1) * 0.3) *
         Math.sin(Math.PI * p) ** 2 *
         0.14;
       value +=
-        (lo * 0.5 + (noise - mid) * 0.15) *
+        (lo * 0.5 + (mid - lo) * 0.15) *
         (contact(0.01, 35) + contact(duration * 0.8, 70));
     } else if (kind === "air" || kind === "cloth" || kind === "whisper") {
       value =
@@ -130,21 +133,21 @@ export function effectSamples(key, rate, variant = 0) {
       }
     } else if (kind === "crunch" || kind === "spark" || kind === "fire") {
       const pulses =
-        0.2 +
-        0.8 *
+        0.35 +
+        0.65 *
           Math.max(
             0,
-            Math.sin(t * (kind === "crunch" ? 65 : 113) + Math.sin(t * 37) * 2),
+            Math.sin(t * (kind === "crunch" ? 38 : 78) + Math.sin(t * 37) * 2),
           ) **
-            12;
-      value = (noise - mid + lo * 0.4) * pulses * Math.exp(-p * 3) * 0.6;
+            3;
+      value = (mid * 0.7 + lo * 0.65) * pulses * Math.exp(-p * 3) * 0.55;
     } else if (kind === "pluck") {
       value =
         (Math.sin(phase * (1 - p * 0.3)) * 0.35 + Math.sin(phase * 3) * 0.12) *
           Math.exp(-p * 7) +
-        (noise - mid) * Math.exp(-p * 20) * 0.4;
+        (mid - lo) * Math.exp(-p * 20) * 0.4;
     } else if (kind === "blast" || kind === "impact") {
-      value = (lo * 1.3 + slow * 1.5 + (noise - mid) * 0.2) * Math.exp(-p * 4);
+      value = (lo * 1.3 + slow * 1.5 + (mid - lo) * 0.2) * Math.exp(-p * 4);
       value +=
         Math.sin(2 * Math.PI * (f * t - (0.3 * f * t * t) / duration)) *
         Math.exp(-p * 8) *
@@ -173,14 +176,21 @@ export function effectSamples(key, rate, variant = 0) {
       if (kind === "charge")
         value += Math.sin(phase * (1 + p)) * p * (1 - p) * 0.5;
     }
-    const fade = Math.min(1, t / 0.003, (duration - t) / 0.03);
-    data[i] = Math.tanh(value * 1.8) * fade * 0.8;
+    const attack = Math.sin(Math.min(1, t / 0.008) * Math.PI / 2) ** 2;
+    const release = Math.sin(Math.min(1, (data.length - 1 - i) / (rate * 0.055)) * Math.PI / 2) ** 2;
+    const cutoff = Math.min(kind === "chime" || kind === "metal" ? 6500 : 4000, rate * 0.32);
+    polished += smooth(cutoff) * (value - polished);
+    data[i] = polished * attack * release * 1.05;
   }
+  let peak = 0;
+  for (const value of data) peak = Math.max(peak, Math.abs(value));
+  if (peak > 0.75)
+    for (let i = 0; i < data.length; i++) data[i] *= 0.75 / peak;
   return data;
 }
 export function createEffectBank(context) {
   const bank = {},
-    rate = Math.min(22050, context.sampleRate);
+    rate = context.sampleRate;
   for (const key of Object.keys(EFFECT_PROFILES))
     Object.defineProperty(bank, key, {
       enumerable: true,

@@ -8,6 +8,8 @@ export class AmbientDSP {
     this.low = [0, 0];
     this.water = [0, 0];
     this.deep = [0, 0];
+    this.polished = [0, 0];
+    this.crackle = [0, 0];
     this.levels = {};
     this.targets = {};
     this.gust = 0.5;
@@ -45,6 +47,7 @@ export class AmbientDSP {
     ];
     const smoothing = 1 - Math.exp(-1 / (this.rate * 0.65));
     const outputs = [left, right];
+    const soften = 1 - Math.exp(-2 * Math.PI * 4600 / this.rate);
     for (let i = 0; i < left.length; i++) {
       if ((this.frame++ & 4095) === 0)
         this.gustTarget = 0.3 + this.random() * 0.7;
@@ -100,7 +103,8 @@ export class AmbientDSP {
         this.low[c] += 0.017 * (noise - this.low[c]);
         this.water[c] += 0.24 * (noise - this.water[c]);
         this.deep[c] += 0.002 * (noise - this.deep[c]);
-        const crack = Math.abs(noise) > 0.997 ? noise * 0.4 : 0;
+        const crack = Math.abs(noise) > 0.997 ? noise * 0.22 : 0;
+        this.crackle[c] += 0.12 * (crack - this.crackle[c]);
         const v =
           this.levels.wind * this.low[c] * this.gust * 2.5 +
           this.levels.water *
@@ -117,12 +121,13 @@ export class AmbientDSP {
               this.deep[c] * 0.7 +
               creak * 0.025) +
           this.levels.leaves * (noise - this.water[c]) * 0.07 * this.gust +
-          this.levels.fire * (this.low[c] * 0.6 + crack) +
+          this.levels.fire * (this.low[c] * 0.6 + this.crackle[c]) +
           (this.levels.lava||0)*(this.deep[c]*2+this.low[c]*.16+Math.sin(this.frame/this.rate*7+this.low[c]*10)*.018) +
           this.levels.rain * (noise * 0.1 + this.water[c] * 0.2) +
           this.levels.hail *
             (Math.abs(noise) > 0.987 ? noise * 0.55 : this.water[c] * 0.04);
-        outputs[c][i] = Math.max(-0.8, Math.min(0.8, v));
+        this.polished[c] += soften * (v - this.polished[c]);
+        outputs[c][i] = Math.max(-0.8, Math.min(0.8, this.polished[c]));
       }
     }
   }

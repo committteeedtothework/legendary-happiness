@@ -1,3 +1,4 @@
+import { ENCOUNTERS, encounterUnavailable, summonEncounter } from "./encounter-catalog.js";
 import {openWorldRules} from "./world-rules-ui.js";
 import {WORLD_RULES} from "./world-rules.js";
 import {dropCursorStack,collectMatching,sortBackpack} from "./inventory-qol.js";
@@ -129,6 +130,8 @@ export class UI {
       if (action === "multiplayer") this.multiplayerMenu();
       if(action==='friends')this.game.friends.panel.open();
       if(action==='verity-settings')this.game.verity.settings();
+      if (action === 'encounters') this.encounters();
+      if (action === 'summon-encounter') this.summonEncounter(button.dataset.encounter);
       if (action === "world-chat") this.game.chat.open();
       if(action==='world-rules')openWorldRules(this);
       if (action === "connect-multiplayer") this.connectMultiplayer(button);
@@ -836,7 +839,7 @@ export class UI {
     this.game.running = false;
     this.setScreen(
       "pause",
-      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions"><button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="verity-settings">Encounters</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
+      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions"><button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
     );
   }
   worldTools() {
@@ -897,6 +900,38 @@ export class UI {
           "",
         )}</div><p class="fine">Thunderstorms have rain, distant lightning and thunder. Hail hurts exposed players; tornado funnels pull and lift nearby players. Solid roofs shelter both. Funnels never destroy your buildings. Peaceful/Creative disable weather damage. Snow accumulates in thin layers on exposed cold surfaces and melts near warmth. Natural weather and Creative overrides save with the world.</p><button class="primary wide" data-action="back">Done</button></main>`,
     );
+  }
+  encounters(message = "") {
+    this.game.pause();
+    this.setScreen(
+      "encounters",
+      `<main class="dialog"><h2>Summon Encounters</h2>${message ? `<p role="status">${esc(message)}</p>` : ""}<div class="encounter-list">${ENCOUNTERS.map(
+        (entry) => {
+          const reason = encounterUnavailable(this.game, entry);
+          return `<section><h3>${esc(entry.name)}</h3><p>${esc(entry.description)}</p>${reason ? `<p>${esc(reason)}</p>` : ""}<button class="secondary wide" data-action="summon-encounter" data-encounter="${esc(entry.id)}" ${reason ? "disabled" : ""}>Summon ${esc(entry.name)}</button></section>`;
+        },
+      ).join(
+        "",
+      )}</div><div class="pause-actions"><button class="secondary" data-action="verity-settings">Lord Verity Music</button><button class="secondary" data-action="titan-menu">Titan Options</button></div><button class="primary wide" data-action="back">Done</button></main>`,
+    );
+  }
+  async summonEncounter(id) {
+    if (this.summoningEncounter) return;
+    this.summoningEncounter = true;
+    try {
+      this.game.resume();
+      const result = summonEncounter(this.game, id);
+      if (!result.ok) {
+        this.encounters(result.message);
+        return;
+      }
+      this.toast(result.message);
+      await this.game.save();
+    } catch (error) {
+      this.encounters(`Encounter could not be saved. ${error.message}`);
+    } finally {
+      this.summoningEncounter = false;
+    }
   }
   back() {
     if (

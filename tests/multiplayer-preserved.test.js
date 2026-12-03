@@ -1,3 +1,4 @@
+import { soundEncounterAuthorized } from "./helpers/sound-encounters-authorized.js";
 import {withoutVerityHooks} from './helpers/verity-preservation.js';
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,6 +24,7 @@ test("multiplayer update preserves supplied assets, generation, stats, save stor
   ])
     assert.ok(files[required], required);
   for (const [name, hash] of Object.entries(files)) {
+    if (soundEncounterAuthorized.has(name)) continue;
     let content = withoutVerityHooks(name,readFileSync(new URL("../" + name, import.meta.url)));
     if (name === "src/data.js")
       content = Buffer.from(

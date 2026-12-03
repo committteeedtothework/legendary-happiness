@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.26.0 — Sound and Encounter Menus
+
+Softer material-specific footsteps, mining, placement, breaking, item effects and ambience. Pause → Summon Encounters lists all 13 implemented encounters. Summons follow host, region and saved progression requirements. Future encounters use the shared catalog.
+
+Download the bundled Windows Portable EXE to run offline, or extract the Windows HTML ZIP and run its launcher with installed Edge or Chrome. Each edition keeps its existing save profile. Export/import world backups when switching editions. Multiplayer uses matching 2.26.0 clients and a protocol 8 relay.
+
+[Download DCSMCRAFT 2.26.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.26.0)
+
+## Previous release
+
 # DCSMCRAFT 2.25.1 — Lord Verity
 
 Lord Verity's Overworld encounter now lasts about 2 minutes 23 seconds. Keyboard S/Down, controller-stick directions and touch dance inputs work alongside the existing controls, with clearer timing cues and a short early-input buffer. The user-supplied Master of Humanity MP3 is bundled offline and starts at 0:00 on each new visit. Pause → Encounters selects Soundtrack, Local MP3, YouTube or Off. See [LORD-VERITY.md](LORD-VERITY.md).

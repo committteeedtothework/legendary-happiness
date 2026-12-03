@@ -79,3 +79,9 @@ The 2.25.0 request authorizes a Lord Verity Overworld encounter, real rigged 3D 
 The current user explicitly authorizes publishing the existing 2.25.0 version for mobile, updating the existing HTTPS mobile site and its deployment branch, mobile touch/PWA compatibility fixes and release verification. Preserve the main branch, desktop release, source assets and saved worlds.
 
 The current user authorizes extending Lord Verity, fixing keyboard/controller/touch dance inputs, and integrating the explicitly supplied Master of Humanity MP3 from 0:00. Necessary audio/input/save compatibility checks and current desktop/mobile builds and releases are in scope. Preserve other assets, saves, main and unrelated game rules.
+
+The current user authorizes game-wide softer sound design and an in-game summon
+menu for every implemented encounter, with a shared catalog for future encounters.
+Necessary audio synthesis, menu, encounter entry and verification changes are in
+scope. Preserve supplied media, existing save storage, one-time reward records,
+world generation, main and the deployed mobile release.

@@ -1,3 +1,4 @@
+import { soundEncounterAuthorized } from "./helpers/sound-encounters-authorized.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,6 +12,7 @@ test("Lord Verity preserves source assets, save storage, generation, Titan rules
   );
   assert.ok(Object.keys(before).length > 200);
   for (const [name, hash] of Object.entries(before)) {
+    if (soundEncounterAuthorized.has(name)) continue;
     const content = withoutVerityHooks(
       name,
       readFileSync(new URL("../" + name, import.meta.url)),

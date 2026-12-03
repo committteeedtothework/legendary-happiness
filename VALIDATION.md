@@ -1,3 +1,11 @@
+# Sound and encounter menus — 2.26.0
+
+All 1,054 Node tests pass. Desktop and touch browser checks cover the summon menu, separate Titan portal placement, manual summons with natural portals disabled, Lord Verity, live audio variants, saved portal state and host authority. Generated-world checks cover the Guardian temple, all infernal vaults, End City defenders, Devil’s Palm, the Watcher and the incursion. Manual DRAGOON and Mad Titan tests preserve existing progress and reject duplicate active encounters.
+
+The self-contained HTML build passes creation, movement, save/reload and menu checks. Original source media, world generation, save storage and both pure Titan simulations remain hash-verified. Both Windows executables are unsigned. Native Windows execution remains unverified on the Linux build host.
+
+## Previous validation
+
 # Lord Verity duration, controls and supplied soundtrack — 2.25.1
 
 All **1,046 Node tests pass**, including the new analog-input regression. Dance locking now suppresses controller/touch axes and their raw-key fallback as well as digital keys. The complete 256-beat simulation ends, grants rewards once, retains saved cooldowns and restores normal movement. Tests cover S/Down aliases, stick hysteresis, late timeline poses, once-only scoring, actual playback offsets, source cleanup and async cancellation.
