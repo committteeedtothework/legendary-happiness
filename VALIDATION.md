@@ -1,3 +1,21 @@
+# Lord Verity refinement and clear sound — 2.26.1
+
+All **1,056 Node tests pass**. The updated original GLB retains 18 bones, named Idle/VerityDance/Bow clips and finite animated bounds. Its dance loop passes a start/end pose continuity check. The original supplied recording, unrelated assets, world generation, save storage and Titan simulations remain hash-verified.
+
+All four Chromium browser checks pass: fresh keyboard/controller edges and save/reload, held/early touch rejection, encounter model/local-MP3 lifecycle, and the complete unaccelerated encounter with supplied song, S/Down, controller hold, touch handoff, pause/resume and a fresh next-visit song start. Browser checks use software WebGL and touch emulation.
+
+The packaged Linux Electron Verity check passes offline, including the refined GLB, supplied music, mid-encounter save/reload, resumed playhead and camera/control/audio cleanup after a staged ending. Windows and Linux application archives match byte for byte; the portable EXE payload was extracted and matched to that application archive. The Windows HTML launcher embeds the built standalone HTML byte for byte.
+
+The matching packaged Linux app also passes offline world creation, travel, terrain seams, save-on-close, relaunch, backup export/import, both Titan portals and Quit.
+
+The actual self-contained HTML build passes world creation, keyboard movement, all 13 summon entries and save/reload with edited terrain, XP and inventory preserved, with no JavaScript errors or external requests.
+
+Effects retain soft envelopes with clearer high-frequency presence. Press-driven prompts use actual press timestamps, bounded authoritative timing, one score per beat and saved completed-move cursors. Held keys, buttons, sticks and touch contacts require release before repeating. Missed beats retain the pending move.
+
+The 61,476-triangle model is an original reference recreation with revised face, grin, hair, fedora and costume details. Exact original choreography remains unverified. Main and the deployed mobile version remain unchanged. Windows executables are unsigned; native Windows execution remains unverified on this Linux host.
+
+## Previous validation
+
 # Sound and encounter menus — 2.26.0
 
 All 1,054 Node tests pass. Desktop and touch browser checks cover the summon menu, separate Titan portal placement, manual summons with natural portals disabled, Lord Verity, live audio variants, saved portal state and host authority. Generated-world checks cover the Guardian temple, all infernal vaults, End City defenders, Devil’s Palm, the Watcher and the incursion. Manual DRAGOON and Mad Titan tests preserve existing progress and reject duplicate active encounters.

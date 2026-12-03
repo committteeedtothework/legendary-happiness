@@ -59,6 +59,8 @@ test("Lord Verity uses a real skinned GLB, distinct materials and stable named i
   });
   assert.ok(meshes.length >= 4);
   assert.equal(meshes[0].skeleton.bones.length, 18);
+  const materials = new Set(meshes.map((m) => m.material.name));
+  assert.ok(materials.has("Swept umber hair") && materials.has("Ivory teeth"));
   assert.ok(Math.abs(asset.animations[1].duration - VERITY.beat * 8) < 0.035);
   const mixer = new AnimationMixer(asset.scene),
     action = mixer.clipAction(asset.animations[1]);
@@ -75,6 +77,13 @@ test("Lord Verity uses a real skinned GLB, distinct materials and stable named i
     );
     assert.ok(b.max.y - b.min.y < 3.8 && b.max.x - b.min.x < 4);
   }
+  // The clap returns to the hip pose before the next cycle, without a seam snap.
+  mixer.setTime(0.001);
+  const start = meshes[0].skeleton.bones.map((b) => b.quaternion.clone());
+  mixer.setTime(asset.animations[1].duration - 0.001);
+  meshes[0].skeleton.bones.forEach((b, i) => {
+    assert.ok(b.quaternion.angleTo(start[i]) < 0.035, b.name);
+  });
 });
 test("a visit spawns safely without editing terrain and catches only eligible players nearby", () => {
   const { game: g, peer } = setup(),

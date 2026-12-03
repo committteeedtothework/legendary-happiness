@@ -1,5 +1,9 @@
 // The current request authorizes sound design and encounter-menu entry points.
 export const soundEncounterAuthorized = new Set([
+  "scripts/build-verity-model.py",
+  "public/models/verity/lord-verity.glb",
+  "public/models/verity/model-info.json",
+  "public/models/verity/NOTICE.txt",
   "src/audio.js",
   "src/verity.js",
   "src/touch.js",

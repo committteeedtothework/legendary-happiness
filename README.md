@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.26.1 — Lord Verity and clearer sound
+
+Lord Verity has a refined original animated model with a gaunt face, wide grin, dark hair, curved fedora and more detailed white-and-gold suit. The dance loop returns smoothly from clapping. Sound effects have clearer presence while retaining soft attacks and releases.
+
+Dance prompts wait for a matching fresh press. Keys, controller buttons/sticks and touch contacts require release before repeating. Missed beats leave the current move waiting; inputs are judged at their press time. Existing saves retain encounter progress.
+
+[Download DCSMCRAFT 2.26.1](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.26.1). The Windows Portable EXE includes its runtime; the Windows HTML launcher requires installed Edge or Chrome. Both editions preserve their existing save profiles. Use backup export/import when moving worlds between editions. Main and the deployed mobile version remain unchanged. Multiplayer requires matching 2.26.1 clients and a protocol 8 relay.
+
+## Previous release
+
 # DCSMCRAFT 2.26.0 — Sound and Encounter Menus
 
 Softer material-specific footsteps, mining, placement, breaking, item effects and ambience. Pause → Summon Encounters lists all 13 implemented encounters. Summons follow host, region and saved progression requirements. Future encounters use the shared catalog.

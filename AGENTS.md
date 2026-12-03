@@ -90,3 +90,9 @@ The current user authorizes clearer sound effects, replacing Lord Verity with th
 supplied high-poly GLB and animating that supplied mesh, and press-driven dance
 prompts with corrected timing. Preserve other media, saves, one-time rewards,
 main and the deployed mobile release.
+
+The latest user authorizes refining the existing original Lord Verity model and
+its animations without the supplied high-poly asset, and explicitly requests
+uploading the new version and providing direct download links. Separate source
+and download branches and both Windows editions remain authorized. Preserve
+other assets, saves, main and the deployed mobile version.
