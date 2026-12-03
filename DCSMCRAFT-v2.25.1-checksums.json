@@ -18,5 +18,9 @@
   "dcsmcraft-source-v2.25.1.zip": {
     "bytes": 111182452,
     "sha256": "3e375580c737ecfede69c1eb9c932872abaf586514793fa4b7af419a49d8035a"
+  },
+  "DCSMCRAFT-Verification-2.25.1.zip": {
+    "bytes": 123518,
+    "sha256": "a32024cdfda55dde849bdb4ec4af560658f2b52346d79c9da82204b2692df4fa"
   }
 }
