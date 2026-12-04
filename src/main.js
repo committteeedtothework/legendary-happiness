@@ -1,3 +1,5 @@
+import "./time-machine.css";
+import {TimeMachine,useTimeMachine} from "./time-machine.js";
 import {VerityEncounter} from './verity.js';
 import {loadWorldOnce} from './world-load.js';
 import {danceLocked} from './verity-simulation.js';
@@ -247,6 +249,7 @@ class Game {
     this.multiplayer = new Multiplayer(this);
     this.friends = new FriendsClient(this);
     this.jukebox = new Jukebox(this);
+    this.timeMachine = new TimeMachine(this);
     this.chat = new ChatSystem(this);
     this.biolizard = new BiolizardEncounter(this);
     this.giganto = new GigantoEncounter(this);
@@ -516,6 +519,7 @@ class Game {
     this.id = uniqueId();
     this.name = name || "A little wilderness";
     this.dimension = "overworld";
+    this.timeMachine.load();
     this.realms = {};
     this.portalLinks = {};
     this.portalCooldown = 0;
@@ -624,6 +628,7 @@ class Game {
       this.world.restoreDynamics(data.blockTimers);
       this.world.portals = data.portals || {};
       this.world.endgame = data.endgame;
+      this.timeMachine.load(data.timeMachine);
       this.time = data.time;
       this.tickCount = data.tickCount || 0;
       this.spawn = data.spawn || this.world.findSpawn();
@@ -662,6 +667,7 @@ class Game {
       format: 1,
       giganto: this.giganto.export(),
       biolizard: this.biolizard.export(),
+      timeMachine: this.timeMachine.export(),
       dimension: this.dimension,
       realms: Object.fromEntries(
         Object.entries(this.realms).map(([dim, state]) => [
@@ -795,6 +801,7 @@ class Game {
     this.renderer.animator.reset();
   }
   resume() {
+    if (this.timeMachine?.busy) return;
     if (this.ui.screen === "loading" && (this.loadingWorld || this.ui.creatingWorld)) return;
     if (this.multiplayer?.isGuest && !this.multiplayer.connected) {
       this.ui.toast(
@@ -1276,7 +1283,7 @@ class Game {
     // Holding place must never repeatedly operate a door, workstation or villager.
     if (
       t &&
-      (BLOCKS[t.id]?.station ||
+      (BLOCKS[t.id]?.timeMachine || BLOCKS[t.id]?.station ||
         ["gate", "trapdoor"].includes(BLOCKS[t.id]?.shape) ||
         BLOCKS[t.id]?.door ||
         BLOCKS[t.id]?.relic ||
@@ -1299,6 +1306,7 @@ class Game {
     if (!this.multiplayer?.isGuest && attuneTemple(this, this.target)) return;
     if (infernalLootBlocked(this, this.target)) return;
     if (!this.multiplayer?.isGuest && claimPistols(this, this.target)) return;
+    if (useTimeMachine(this)) return;
     if (this.jukebox.interact()) return;
     if (
       this.inventory.held?.id === "oak_boat" ||
@@ -1480,6 +1488,7 @@ class Game {
       this.world.cropTicks[coordKey(t.x, t.y + 1, t.z)] = { age: 0 };
       if (this.mode !== "creative") this.inventory.consume();
       this.renderer.action("place");
+      playWorldSound(this,"place",{x:t.x,y:t.y+1,z:t.z},"crop");
       this.ui.updateHotbar();
       return;
     }
@@ -1582,6 +1591,7 @@ class Game {
     const dt = Math.min(0.1, realFrameSeconds);
     this.lastFrame = now;
     this.elapsed += dt;
+    this.timeMachine?.update();
     if (realFrameSeconds > 0)
       this.fps = this.fps
         ? this.fps * 0.94 + (1 / realFrameSeconds) * 0.06

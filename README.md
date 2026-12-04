@@ -1,3 +1,15 @@
+# DCSMCRAFT 2.33.0 — Time Machines and material sounds
+
+Craft a Time Machine and power it permanently with three Time Stones. Giganto, Wyvern and Biolizard each award one stone per victory. Creative includes a fully built, powered machine under Tools & Travel.
+
+Travel to persistent past, present and future versions of your world. The branches begin from your first departure snapshot; builds save independently while your inventory and boss progress travel with you. Timelines are singleplayer and included in world backups. See [TIME-MACHINE.md](TIME-MACHINE.md) for the recipe, activation and exact travel behavior.
+
+Block placement now has original, clearer material-specific sounds with four variants per material. Texture/color/shape variants share their physical material. Existing saves, content IDs, supplied assets, main and deployed mobile remain intact.
+
+[Download 2.33.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.33.0). Windows packages are unsigned; native Windows execution remains unverified on this Linux builder.
+
+## Previous release
+
 # DCSMCRAFT 2.32.0 — Arena lighting and Shadow sliding
 
 Giganto and Wyvern now share stronger contact ambient occlusion with correct camera-depth reconstruction, fitted soft shadows and stabilized shadow focus. Wyvern gains a more directional sun/fill balance and restrained environment light. Arena quality/AO/shadow controls remain separate from the Overworld.

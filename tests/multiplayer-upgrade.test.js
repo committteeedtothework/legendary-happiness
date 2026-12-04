@@ -268,6 +268,7 @@ test("reward ledger pays once only after canonical victory and portal crossing",
   s.returnPortal = { crossed: true, fade: 0.45 };
   m.arena.hostFinish(peer, token, true);
   assert.equal(peer.inventory.slots.find((s) => s?.id === "diamond").count, 6);
+  assert.equal(peer.inventory.slots.find((s) => s?.id === "time_stone").count, 1);
   assert.equal(peer.titanRecords.giganto.ledger.length, 1);
   assert.throws(() => m.arena.hostFinish(peer, token, true), /expired/);
 });

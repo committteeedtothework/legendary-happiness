@@ -9,7 +9,7 @@ export default defineConfig({
     ["list"],
     [
       "json",
-      { outputFile: "artifacts/verification-2.32.0/browser/report.json" },
+      { outputFile: "artifacts/verification-2.33.0/browser/report.json" },
     ],
   ],
   webServer: {

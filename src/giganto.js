@@ -1323,6 +1323,7 @@ export class GigantoEncounter {
           for (const [id, count] of [
             ["diamond", 6],
             ["hellfire_ingot", 8],
+            ["time_stone", 1],
           ]) {
             const left = g.inventory.add(makeStack(id, count));
             if (left)

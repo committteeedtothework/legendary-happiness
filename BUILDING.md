@@ -1,3 +1,11 @@
+# Time Machine and placement audio — 2.33.0
+
+No new dependencies or external media are required. Use Node 24.22.1/npm 11.9.0. Run `npm test` and `npx playwright test --config playwright.time-machine.config.js`. The browser suite covers actual crafting/activation, independent timeline edits after reload, the Creative/touch menu, real placement AudioBuffers and staged boss victory receipt/save-failure transactions. Combat rules and supplied assets retain their earlier validation.
+
+Build the existing Electron, standalone and Windows HTML editions. Run `node tests/desktop/time-machine.mjs` against the packaged Linux runtime, then `node tests/desktop/biolizard.mjs`. Keep GPU checks separate from portable compression. Compare the extracted Windows application to that tested runtime before uploading.
+
+## Earlier build notes
+
 # Arena lighting and slide update — 2.32.0
 
 Use Node 24.22.1 and npm 11.9.0. No dependencies or supplied media have changed. Run `npm test`, then `npx playwright test --config playwright.arena-lighting.config.js` and `npx playwright test --config playwright.biolizard.config.js` sequentially. The Titan captures stage live arenas to check AO depth ranges, quality/off toggles, shadows and renderer restoration. The Biolizard suite uses fresh real device inputs for slides, checkpoints and a complete unaccelerated keyboard-driven fight.

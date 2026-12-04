@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 const out =
   process.env.DCSMCRAFT_DESKTOP_ARTIFACTS ||
-  "artifacts/verification-2.32.0/desktop";
+  "artifacts/verification-2.33.0/desktop";
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), "dcsmcraft-shadow-native-")),
   errors = [],

@@ -1,3 +1,4 @@
+import {appendTimeBlocks,appendTimeItems} from "./time-machine-data.js";
 import {appendVillageTrades} from "./village-jobs.js";
 import {appendEndBlocks,appendEndItems,appendEndMobs} from "./end-data.js";
 import {
@@ -10,7 +11,7 @@ import {
   appendAquaticItems,
   appendAquaticMobs,
 } from "./aquatic-data.js";
-export const VERSION = "2.32.0";
+export const VERSION = "2.33.0";
 export const GENERATION_VERSION = 16;
 export const REFERENCE =
   "Java Edition 26.3 (content); custom survival mechanics";
@@ -457,6 +458,7 @@ for (let layers = 1; layers <= 8; layers++)
 appendAquaticBlocks(BLOCKS);
 appendEditionBlocks(BLOCKS);
 appendEndBlocks(BLOCKS);
+appendTimeBlocks(BLOCKS);
 for(const b of BLOCKS)if(b.fluid?.type==="lava")b.transparent=false;
 export const ATLAS_COLS = 32,
   ATLAS_ROWS = 128;
@@ -816,7 +818,7 @@ for (const [name, color] of [
       description: "Reusable local MP3 disc · link your file at a jukebox",
     },
   );
-export const CREATIVE_ITEMS = Object.keys(ITEMS);
+export const CREATIVE_ITEMS = Object.keys(ITEMS).filter(id=>!ITEMS[id].timeMachine);
 export const HOSTILE_TYPES = new Set([
   "zombie",
   "creeper",
@@ -1272,3 +1274,5 @@ appendEndMobs(MOB_INFO,HOSTILE_TYPES);
 
 SPAWN_EGG_TYPES.push("enderman");
 ITEMS.enderman_spawn_egg.creativeOnly=true;
+
+appendTimeItems({ITEMS,CREATIVE_ITEMS,shaped});

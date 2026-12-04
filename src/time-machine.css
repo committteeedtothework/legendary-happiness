@@ -1,0 +1,115 @@
+.time-machine-dialog {
+  max-width: 650px;
+}
+.time-machine-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.time-machine-heading > span {
+  font-size: 44px;
+  color: #38958c;
+}
+.time-machine-heading h2 {
+  margin: 0;
+}
+.time-machine-heading p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+.time-era-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 22px 0;
+}
+.time-era-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 8px;
+  min-height: 140px;
+}
+.time-era-card > span {
+  font-size: 32px;
+}
+.time-era-card small {
+  font-size: 12px;
+}
+.time-era-card.past {
+  border-top: 5px solid #689c61;
+}
+.time-era-card.present {
+  border-top: 5px solid #56aaa4;
+}
+.time-era-card.future {
+  border-top: 5px solid #9b7cbb;
+}
+.time-machine-note {
+  font-size: 13px;
+  min-height: 34px;
+  color: var(--muted);
+}
+#time-era-badge {
+  position: absolute;
+  z-index: 9;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  color: #fff;
+  background: #15332acc;
+  border: 1px solid #a4c8b175;
+  border-radius: 3px;
+  font-size: 12px;
+  pointer-events: none;
+  text-shadow: 1px 1px #000;
+}
+#time-era-badge[data-era="future"] {
+  background: #292140cc;
+}
+#time-era-badge[data-era="present"] {
+  background: #193a40bb;
+}
+#time-travel-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse, transparent 12%, #8de8d9aa 75%, #effff5);
+}
+#time-travel-flash.active {
+  animation: time-travel-flash 1.3s ease-out forwards;
+}
+@keyframes time-travel-flash {
+  0% {
+    opacity: 0.95;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #time-travel-flash.active {
+    animation: none;
+  }
+}
+@media (max-width: 520px) {
+  .time-machine-dialog {
+    padding: 18px;
+  }
+  .time-era-grid {
+    gap: 6px;
+  }
+  .time-era-card {
+    padding: 14px 4px;
+    min-height: 120px;
+  }
+  .time-era-card strong {
+    font-size: 14px;
+  }
+}

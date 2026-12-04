@@ -144,3 +144,9 @@ The SEGA SA2 Battle manual, archived trailer and gameplay frame samples informed
 ## Energy waves and animation — 2.31.0
 
 New plasma/lightning shaders, wave collision/telegraph design, rift timing and original charge/burst synthesis are authored DCSMCRAFT work. Source model geometry, texture/UV payloads, original uploads and recording retain the credits/licenses above. The boss derivative changes authored clips and runtime anticipation/recoil only. Shadow reference/pose limits appear in research/shadow-animation-2.31.0.md; boss methods and sampled bounds appear in BIOLIZARD-ANIMATION.md. Reference captures are not shipped as game art. No official animation clips, new proprietary sound samples or paid services were added.
+
+## 2.33.0 original additions
+
+Time Machine geometry, atlas art/icons, timeline UI and material placement PCM
+are original procedural additions. No Mojang or Sonic sound samples were added.
+All supplied model/audio originals and their attributions remain intact.

@@ -1,3 +1,4 @@
+import { placementBuffers } from "./block-placement-audio.js";
 import {surfaceSoundLevels} from "./surface-sound.js";
 import {playAchievementCue} from "./achievement-feedback.js";
 import {
@@ -252,7 +253,7 @@ export class AudioEngine {
         ];
       const rate = 0.97 + Math.random() * 0.06;
       this.sample(
-        `${type}:${family}`,
+        type === "place" ? placementBuffers(this.context, this.bank, surface) : `${type}:${family}`,
         gain,
         rate,
         0,

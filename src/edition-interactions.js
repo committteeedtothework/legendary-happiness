@@ -1,3 +1,4 @@
+import { playWorldSound } from "./spatial-audio.js";
 import { recordAchievement } from "./achievements.js";
 import { emittedLight, dirtyLightRegion } from "./block-light.js";
 import { useEditionWeapon } from "./edition-combat.js";
@@ -6,10 +7,10 @@ import { blockParts, editionStateId } from "./block-shapes.js";
 import { overlapsPanel, placeDoor } from "./doors.js";
 import { playerHeight, playerEye } from "./player-body.js";
 const keyOf = (t) => `${t.x},${t.y},${t.z}`;
-function feedback(g, kind = "use", sound = "place") {
+function feedback(g, kind = "use", sound = "place", position = g.target, surface = "grass") {
   if (kind === "place") recordAchievement(g,"place");
   g.renderer?.action(kind);
-  g.audio?.tone(sound);
+  playWorldSound(g, sound, position, surface);
   g.ui?.updateHotbar();
 }
 function consume(g) {
@@ -155,7 +156,7 @@ export function useEdition(game) {
   ) {
     world.set(t.x, t.y + 1, t.z, crop);
     consume(g);
-    feedback(g, "place");
+    feedback(g, "place", "place", {x:t.x,y:t.y+1,z:t.z}, BLOCKS[crop].key);
     return true;
   }
   return false;
@@ -219,7 +220,7 @@ export function placeEdition(game) {
       )
     ) {
       consume(g);
-      feedback(g, "place");
+      feedback(g, "place", "place", {x,y,z}, b.materialKey || BLOCKS[b.editionBase]?.key || b.key);
     }
     return true;
   }
@@ -261,7 +262,7 @@ export function placeEdition(game) {
     return true;
   if (w.set(x, y, z, id)) {
     consume(g);
-    feedback(g, "place");
+    feedback(g, "place", "place", {x,y,z}, b.materialKey || BLOCKS[b.editionBase]?.key || b.key);
   }
   return true;
 }

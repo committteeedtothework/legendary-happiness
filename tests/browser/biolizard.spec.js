@@ -1,7 +1,8 @@
+import {Inventory} from "../../src/inventory.js";
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { biolizardBotInput } from "../helpers/biolizard-bot.js";
-const output = "artifacts/verification-2.32.0/browser";
+const output = "artifacts/verification-2.33.0/browser";
 test.afterEach(async ({}, info) => {
   for (const error of info.errors) console.error(error.message);
 });
@@ -694,7 +695,8 @@ test("a full real-time fight completes all six hits through fresh keyboard input
     JSON.parse(baseline.player).health,
   );
   expect(JSON.parse(restored.player).xp).toBe(JSON.parse(baseline.player).xp);
-  expect(restored.inventory).toBe(baseline.inventory);
+  const rewarded = new Inventory(JSON.parse(baseline.inventory)); rewarded.add({id:"time_stone",count:1});
+  expect(JSON.parse(restored.inventory)).toEqual(rewarded.export());
   expect(restored.completed).toBe(1);
   expect(restored.best).toBeCloseTo(result.time);
   expect(errors).toEqual([]);

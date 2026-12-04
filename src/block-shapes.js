@@ -60,6 +60,12 @@ export function blockParts(id, world, x = 0, y = 0, z = 0, collision = false) {
   if (cache.has(key)) return cache.get(key);
   let p;
   switch (b.shape) {
+    case "time_machine":
+      p = [[0,0,0,1,.18,1],[0,.85,0,1,1,1],
+        [.06,.18,.06,.2,.85,.2],[.8,.18,.06,.94,.85,.2],
+        [.06,.18,.8,.2,.85,.94],[.8,.18,.8,.94,.85,.94],
+        [.28,.3,.28,.72,.72,.72],[.18,.18,.72,.82,.36,.94]];
+      break;
     case "slab":
       p = [
         s.half === "double"

@@ -145,3 +145,12 @@ with individual mouth-fired energy balls, and a real press-driven Shadow slide
 with momentum, reduced collision height and compatible checkpoints. Preserve
 Titan combat tuning, supplied originals, saved worlds, main and deployed mobile.
 Separate source/download publishing and both Windows packages remain authorized.
+
+The 2.33.0 request explicitly authorizes material-specific clearer placement
+audio for all blocks (sharing sounds for texture/state variants), a craftable
+Time Machine powered by Time Stones earned from Giganto, Wyvern and Biolizard,
+a fully powered Creative item, and persistent past/present/future world timelines.
+Necessary crafting, appended content IDs, original art, boss reward transactions,
+UI/input, timeline persistence/rollback, tests and separate Windows/source/download
+releases are in scope. Preserve original assets, existing numeric block and recipe
+IDs, Titan/Biolizard combat tuning, saved worlds, main and deployed mobile.

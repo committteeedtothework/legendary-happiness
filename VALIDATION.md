@@ -1,3 +1,11 @@
+# 2.33.0 verification
+
+Unit checks cover every placement material, variant reuse, full-rate PCM endpoints/levels, shaped-block material routing, the exact appended content catalog, crafting, stone consumption, persistent power, independent timelines, source/destination save failures, safe arrival and full-inventory reward drops. The content fingerprint retains every pre-existing exported block, item, recipe, Creative index and other data rule. The 346-file media/Titan/world preservation guard remains active.
+
+Browser tests distinguish actual crafting/travel/audio/device UI checks from staged victory receipts used to verify rewards and rollback. Native offline checks verify timeline/edited-block persistence across an application relaunch, backup coverage and unchanged inventory. They do not claim native Windows execution or physical-device/GPU performance testing. Past/future are persistent branches from the first departure snapshot; they do not reconstruct unrecorded historical builds.
+
+## Earlier verification
+
 # 2.32.0 verification
 
 Focused simulation checks cover single mouth-ball launches, charge/shot exclusivity, guided-shot dodge policies across the walkway, fresh slide presses, actual travel/coasting, jump cancellation, active-slide restore and legacy ring-wave migration. The input-only policy can finish six weak-point hits without changing health, timer, stage or position. Rendering checks cover one plasma sphere with attached lightning, correct AO clip planes during Giganto's metre conversion, renderer cleanup and both Titan arenas with AO/shadows enabled and disabled.

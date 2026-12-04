@@ -49,6 +49,7 @@ export function creativeCategory(id) {
   const item = ITEMS[id];
   if (!item) return null;
   const block = BLOCKS[item.block];
+  if (block?.timeMachine) return "tools";
   if (item.spawnType) return "spawn";
   if (id === "redstone") return "redstone";
   if (

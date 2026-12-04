@@ -242,6 +242,7 @@ export class MultiplayerArena {
       for (const [id, count] of [
         ["diamond", 6],
         ["hellfire_ingot", 8],
+            ["time_stone", 1],
       ]) {
         const left = peer.inventory.add(makeStack(id, count));
         if (left)

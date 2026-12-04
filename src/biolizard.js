@@ -1,3 +1,5 @@
+import {rewardTimeStone} from "./time-stones.js";
+import {Inventory} from "./inventory.js";
 import {
   BIO,
   biolizardSession,
@@ -505,9 +507,11 @@ export class BiolizardEncounter {
     this.audio.silence();
     const previous = cloneState(this.record),
       s = this.session,
-      exitSite = this.record.rift && { ...this.record.rift };
+      exitSite = this.record.rift && { ...this.record.rift },
+      previousInventory = cloneState(this.game.inventory.export()), previousDrops = this.game.drops.slice();
     if (s.stage === "victory") {
       this.record.completed++;
+      rewardTimeStone(this.game, `biolizard:${this.record.completed}`);
       this.record.best = this.record.best
         ? Math.min(this.record.best, s.time)
         : s.time;
@@ -535,6 +539,8 @@ export class BiolizardEncounter {
       return true;
     } catch (error) {
       this.record = previous;
+      this.game.inventory = new Inventory(previousInventory);
+      this.game.drops = previousDrops;
       this.game.ui.toast("Could not save the return. Try again.");
       this.pauseMenu();
       return false;
