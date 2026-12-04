@@ -183,6 +183,15 @@ function projectile(s) {
   s.shot++;
   emit(s, "shot", { high: q.high });
 }
+export function latchedBiolizardInput(s, input, presses) {
+  const result = { ...input };
+  for (const action of ["jump", "attack"])
+    if (presses.delete(action)) {
+      s.previous[action] = false;
+      result[action] = true;
+    }
+  return result;
+}
 export function stepBiolizard(s, input = {}, dt = 1 / 60) {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) return;
   s.events = [];

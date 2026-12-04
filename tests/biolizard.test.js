@@ -6,6 +6,7 @@ import {
   BIO,
   biolizardSession,
   stepBiolizard,
+  latchedBiolizardInput,
   biolizardTargets,
   weakPoint,
   restoreBiolizardSession,
@@ -21,6 +22,19 @@ import { compatibleShadowGLB } from "../src/shadow-materials.js";
 const tick = (s, input = {}, count = 1) => {
   for (let i = 0; i < count; i++) stepBiolizard(s, input, 1 / 60);
 };
+test("a jump tapped and released between frames is consumed once and held input never retriggers", () => {
+  const s = biolizardSession();
+  s.stage = "exposed";
+  const presses = new Set(["jump"]);
+  stepBiolizard(s, latchedBiolizardInput(s, { jump: false }, presses), 1 / 60);
+  assert.ok(s.player.y > 0);
+  assert.equal(presses.size, 0);
+  tick(s, { jump: true }, 120);
+  assert.equal(s.player.y, 0);
+  presses.add("jump");
+  stepBiolizard(s, latchedBiolizardInput(s, { jump: false }, presses), 1 / 60);
+  assert.ok(s.player.y > 0);
+});
 function exposed() {
   const s = biolizardSession();
   Object.assign(s, { stage: "exposed", age: 0 });

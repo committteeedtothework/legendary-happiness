@@ -1,6 +1,6 @@
 # Shadow and the Biolizard — 2.28.0
 
-The new focused suite checks fourteen encounter behaviors: supplied-model byte identity and attribution, legacy material conversion with unchanged texture/binary data, six-hit progression, fresh homing presses, pipe grinding, pink targets, low gravity, ring loss/recovery, jumping/somersaults, checkpoint validation, bounded movement and catalog/network restrictions. An input-only policy completes every phase without editing health, position, stage or time.
+The new focused suite checks fifteen encounter behaviors: supplied-model byte identity and attribution, legacy material conversion with unchanged texture/binary data, six-hit progression, fresh homing presses, very short taps between simulation frames, pipe grinding, pink targets, low gravity, ring loss/recovery, jumping/somersaults, checkpoint validation, bounded movement and catalog/network restrictions. An input-only policy completes every phase without editing health, position, stage or time.
 
 The dedicated Chromium suite exercises the actual anomaly, textured Shadow rig, keyboard/controller/touch handoffs, paused time, save/reload and safe return, plus a full unaccelerated six-hit fight through keyboard events. The packaged runtime check uses an isolated profile and blocks external networking to verify the on-demand supplied model, its diffuse maps, save-and-quit/relaunch, preserved Overworld state and world-backup export.
 

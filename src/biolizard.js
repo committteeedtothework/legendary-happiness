@@ -3,6 +3,7 @@ import {
   biolizardSession,
   restoreBiolizardSession,
   stepBiolizard,
+  latchedBiolizardInput,
 } from "./biolizard-simulation.js";
 import {
   BiolizardView,
@@ -62,6 +63,7 @@ export class BiolizardEncounter {
     this.game = game;
     this.record = freshRecord();
     this.keys = new Set();
+    this.presses = new Set();
     this.touchKeys = new Set();
     this.touchPointers = new Map();
     this.audio = new BiolizardAudio(game);
@@ -97,6 +99,8 @@ export class BiolizardEncounter {
       if (e.pointerType === "touch") game.touch?.activate();
       this.touchPointers.set(e.pointerId, b.dataset.key);
       this.touchKeys.add(b.dataset.key);
+      if (b.dataset.key === "Space") this.presses.add("jump");
+      if (b.dataset.key === "KeyX") this.presses.add("attack");
       try {
         b.setPointerCapture(e.pointerId);
       } catch {
@@ -145,6 +149,10 @@ export class BiolizardEncounter {
           if (game.ui.screen !== "play") return;
           e.preventDefault();
           e.stopImmediatePropagation();
+          if (!e.repeat && !this.keys.has(e.code)) {
+            if (e.code === "Space") this.presses.add("jump");
+            if (e.code === "KeyX") this.presses.add("attack");
+          }
           this.keys.add(e.code);
           return;
         }
@@ -169,7 +177,10 @@ export class BiolizardEncounter {
           return;
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (e.button === 0) this.keys.add("Mouse0");
+        if (e.button === 0) {
+          if (!this.keys.has("Mouse0")) this.presses.add("attack");
+          this.keys.add("Mouse0");
+        }
       },
       true,
     );
@@ -200,6 +211,7 @@ export class BiolizardEncounter {
   }
   resetInput() {
     this.keys.clear();
+    this.presses.clear();
     this.touchKeys.clear();
     this.touchPointers.clear();
     this.accumulator = 0;
@@ -528,15 +540,22 @@ export class BiolizardEncounter {
       while (this.accumulator >= 1 / 60) {
         stepBiolizard(
           s,
-          {
-            x: +keys.has("KeyD") - +keys.has("KeyA") + pad.x,
-            y: +keys.has("KeyW") - +keys.has("KeyS") + pad.y,
-            jump: keys.has("Space") || pad.jump,
-            attack: keys.has("KeyX") || keys.has("Mouse0") || pad.attack,
-            slide:
-              keys.has("ControlLeft") || keys.has("ControlRight") || pad.slide,
-            boost: keys.has("ShiftLeft") || keys.has("ShiftRight") || pad.boost,
-          },
+          latchedBiolizardInput(
+            s,
+            {
+              x: +keys.has("KeyD") - +keys.has("KeyA") + pad.x,
+              y: +keys.has("KeyW") - +keys.has("KeyS") + pad.y,
+              jump: keys.has("Space") || pad.jump,
+              attack: keys.has("KeyX") || keys.has("Mouse0") || pad.attack,
+              slide:
+                keys.has("ControlLeft") ||
+                keys.has("ControlRight") ||
+                pad.slide,
+              boost:
+                keys.has("ShiftLeft") || keys.has("ShiftRight") || pad.boost,
+            },
+            this.presses,
+          ),
           1 / 60,
         );
         for (const e of s.events) {

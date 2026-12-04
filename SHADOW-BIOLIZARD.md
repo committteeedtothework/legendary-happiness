@@ -23,7 +23,7 @@ Shadow begins with thirty arena rings. Arena pickups and scattered-ring recovery
 - Shift / configured right trigger: faster skating.
 - Escape / configured Pause: pause, controls, retry, safe return, or Save and Quit.
 
-Controller enablement, presets, custom bindings, dead zones and curves use the existing controller settings. In-fight prompts follow the connected controller family. Touch devices get separate arena movement and action buttons. Pause, focus loss and backgrounding stop the local simulation and sound. Held homing inputs cannot automatically chain targets.
+Controller enablement, presets, custom bindings, dead zones and curves use the existing controller settings. In-fight prompts follow the connected controller family. Touch devices get separate arena movement and action buttons. Pause, focus loss and backgrounding stop the local simulation and sound. Held homing inputs cannot automatically chain targets. Very short keyboard, mouse and touch action presses are buffered until the next simulation step.
 
 World autosaves include the active arena checkpoint, including partial grinding/homing, rings, pickups, boss phase and projectiles. Reopening the world resumes it. Existing worlds without this optional field still load normally. Malformed arena checkpoints are rejected. The Overworld player remains at the saved rift position throughout; arena simulation and rendering do not run Overworld survival, terrain editing, entities or inventory actions. Main, deployed mobile and the Giganto/Wyvern rules and assets remain unchanged.
 
