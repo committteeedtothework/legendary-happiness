@@ -2,14 +2,14 @@ import { defineConfig } from "@playwright/test";
 import base from "./playwright.config.js";
 export default defineConfig({
   ...base,
-  testMatch: ["biolizard.spec.js"],
+  testMatch: ["biolizard.spec.js", "biolizard-sfx.spec.js"],
   timeout: 360000,
   use: { ...base.use, trace: "off", actionTimeout: 30000 },
   reporter: [
     ["list"],
     [
       "json",
-      { outputFile: "artifacts/verification-2.29.0/browser/report.json" },
+      { outputFile: "artifacts/verification-2.30.0/browser/report.json" },
     ],
   ],
   webServer: {

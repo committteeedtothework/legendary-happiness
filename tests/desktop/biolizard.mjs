@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 const out =
   process.env.DCSMCRAFT_DESKTOP_ARTIFACTS ||
-  "artifacts/verification-2.29.0/desktop";
+  "artifacts/verification-2.30.0/desktop";
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), "dcsmcraft-shadow-native-")),
   errors = [],
@@ -248,7 +248,8 @@ try {
   const data = JSON.parse(await readFile(backupPath, "utf8"));
   assert.equal(data.player.xp, 143);
   assert.equal(data.biolizard.session, null);
-  assert.deepEqual(data.biolizard.rift, rift);
+  assert.equal(data.biolizard.rift, null);
+  assert.ok(data.biolizard.riftCooldown > 30);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   const report = {
@@ -261,6 +262,7 @@ try {
     overworldFrozen: true,
     inventoryPreserved: true,
     backupIncludesAnomaly: true,
+    riftClosesPersistently: true,
     errors,
     external,
     nativeWindowsExecutionTested: false,

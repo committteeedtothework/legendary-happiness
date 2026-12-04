@@ -1,62 +1,31 @@
 import { prepareBiolizardTrack, BiolizardTrack } from "./biolizard-track.js";
-// Supplied complete soundtrack plus original encounter effects on the existing volume bus.
+import { BiolizardSfx } from "./biolizard-sfx.js";
+// The supplied full recording and the original effects have independent buses.
 export class BiolizardAudio {
   constructor(game) {
     this.g = game;
-    this.nodes = new Set();
     this.session = null;
+    this.sfx = new BiolizardSfx(game);
+    this.markers = new Set();
   }
   async prepare() {
     this.g.audio.unlock();
     const ctx = this.g.audio.context;
-    if (ctx) this.buffer = await prepareBiolizardTrack(ctx);
+    if (ctx) {
+      this.buffer = await prepareBiolizardTrack(ctx);
+      this.sfx.ready();
+    }
   }
   reset() {
     this.track?.dispose();
     this.track = null;
     this.session = null;
     this.error = null;
-  }
-  note(
-    frequency,
-    end,
-    duration = 0.16,
-    level = 0.08,
-    type = "sine",
-    music = false,
-  ) {
-    const a = this.g.audio,
-      ctx = a.context;
-    if (!ctx || !a.master) return;
-    const volume = music
-      ? this.g.settings.musicEnabled === false
-        ? 0
-        : (this.g.settings.musicVolume ?? 0.6)
-      : (this.g.settings.effectsVolume ?? 1);
-    if (!this.g.settings.volume || !volume) return;
-    const osc = ctx.createOscillator(),
-      gain = ctx.createGain(),
-      t = ctx.currentTime;
-    osc.type = type;
-    osc.frequency.setValueAtTime(frequency, t);
-    osc.frequency.exponentialRampToValueAtTime(Math.max(20, end), t + duration);
-    gain.gain.setValueAtTime(0, t);
-    gain.gain.linearRampToValueAtTime(level * volume, t + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-    osc.connect(gain);
-    gain.connect(a.master);
-    osc.start();
-    osc.stop(t + duration + 0.02);
-    this.nodes.add(gain);
-    osc.onended = () => {
-      this.nodes.delete(gain);
-      osc.disconnect();
-      gain.disconnect();
-    };
+    this.markers.clear();
+    this.sfx.silence();
   }
   frame(s, playing, musicPlaying = playing) {
     this.g.audio.updateVolume();
-    if (!playing) this.silenceEffects();
     if (this.buffer && this.session !== s) {
       this.reset();
       this.session = s;
@@ -66,44 +35,94 @@ export class BiolizardAudio {
         this.buffer,
       );
       this.track.elapsed = Number.isFinite(s.musicTime) ? s.musicTime : 0;
+      this.lastY = s.player.y;
+      this.lastAction = s.action;
+      if (s.stage === "victory") {
+        // Restored checkpoints do not replay sounds that happened before saving.
+        if (s.age >= 2.5) this.markers.add("collapse-impact");
+        if (s.age >= 5) this.markers.add("machine-stop");
+      }
+      if (s.stage === "intro" && s.age < 0.15) this.event({ type: "roar" });
+    }
+    this.sfx.movement(s, playing);
+    if (playing) {
+      if (s.stage === "victory")
+        for (const [age, type] of [
+          [2.5, "collapse-impact"],
+          [5, "machine-stop"],
+        ])
+          if (s.age >= age && !this.markers.has(type)) {
+            this.markers.add(type);
+            this.event({ type });
+          }
+      if (
+        this.lastY > 0.02 &&
+        s.player.y <= 0.02 &&
+        !["victory", "defeat", "hit"].includes(s.stage)
+      )
+        this.event({ type: "land", intensity: 0.45 });
+      if (s.action === "slide" && this.lastAction !== "slide")
+        this.event({ type: "spin", intensity: 0.6 });
+      this.lastY = s.player.y;
+      this.lastAction = s.action;
     }
     if (!this.track) return;
     this.track.volume =
       this.g.settings.biolizardMusic === false
         ? 0
         : (this.g.settings.musicVolume ?? 0.45);
-    if (musicPlaying) {
+    if (musicPlaying)
       this.track.play().catch((e) => {
         this.error = e.message;
       });
-    } else this.track.pause();
+    else this.track.pause();
     s.musicTime = this.track.elapsed;
   }
   event(e) {
-    const sounds = {
-      jump: [280, 620, 0.16, 0.05],
-      homing: [620, 120, 0.24, 0.08],
-      egg: [620, 1250, 0.16, 0.07],
-      grind: [140, 700, 0.7, 0.045],
-      ring: [1100, 1650, 0.2, 0.035],
-      shot: [150, 54, 0.3, 0.075],
-      damage: [100, 34, 0.4, 0.1],
-      "boss-hit": [78, 28, 0.65, 0.15],
-      launch: [330, 870, 0.25, 0.06],
-    };
-    if (sounds[e.type]) this.note(...sounds[e.type]);
+    const s = this.session,
+      view = this.g.biolizard?.view,
+      camera = view?.camera || this.g.renderer?.camera;
+    let position = e.position;
+    if (
+      !position &&
+      s &&
+      [
+        "shot",
+        "boss-hit",
+        "roar",
+        "stage",
+        "boss-defeat",
+        "collapse-impact",
+        "machine-stop",
+      ].includes(e.type)
+    )
+      position =
+        e.type === "shot"
+          ? {
+              x: Math.sin(s.bossYaw) * 18,
+              y: e.high ? 1.9 : 0.6,
+              z: Math.cos(s.bossYaw) * 18,
+            }
+          : { x: 0, y: 6, z: 0 };
+    const m = camera?.matrixWorld.elements;
+    return this.sfx.event(e.type, {
+      ...e,
+      position,
+      listener: camera
+        ? {
+            x: camera.position.x,
+            y: camera.position.y,
+            z: camera.position.z,
+            right: { x: m[0], y: m[1], z: m[2] },
+          }
+        : undefined,
+    });
   }
   silence() {
     this.track?.pause();
     this.silenceEffects();
   }
   silenceEffects() {
-    const ctx = this.g.audio.context;
-    if (!ctx) return;
-    for (const gain of this.nodes) {
-      gain.gain.cancelScheduledValues(ctx.currentTime);
-      gain.gain.setTargetAtTime(0, ctx.currentTime, 0.018);
-    }
-    this.nodes.clear();
+    this.sfx.silence();
   }
 }

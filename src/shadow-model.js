@@ -4,6 +4,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { SHADOW_GLB } from "./shadow-model-data.js";
 import { compatibleShadowGLB } from "./shadow-materials.js";
 import { assetArrayBuffer } from "./asset-source.js";
+import { shadowMotion, shadowSkateStroke } from "./shadow-motion.js";
 let assetPromise;
 export function loadShadowModel() {
   return (assetPromise ||= assetArrayBuffer(SHADOW_GLB)
@@ -39,6 +40,10 @@ export class ShadowAvatar {
     this.rest = [];
     this.model.traverse((o) => {
       if (o.isBone) {
+        // The supplied bind pose has both lids shut. Rotate its real radial lid
+        // controls, retaining eye meshes, skin weights and all source payloads.
+        if (/^EyelidBase_.*T\d*_/.test(o.name)) o.rotateZ(-0.55);
+        if (/^EyelidBase_.*D\d*_/.test(o.name)) o.rotateZ(0.34);
         this.bones[o.name] = o;
         this.rest.push([o, o.quaternion.clone(), o.position.clone()]);
       }
@@ -72,25 +77,34 @@ export class ShadowAvatar {
     };
     this.poseDirections = new Map();
     this.phase = 0;
+    this.actionTime = 0;
+    this.landingAge = 1;
+    this.basePosition = this.model.position.clone();
+    this.footTargets = {};
+    this.lastY = 0;
+    this.lastVy = 0;
     this.blend = 1;
     this.root.updateMatrixWorld(true);
     this.legs = {};
     for (const side of ["L", "R"]) {
       const a = this.byName("Thigh_" + side).getWorldPosition(new T.Vector3()),
-        b = this.byName("Knee_" + side).getWorldPosition(new T.Vector3()),
-        c = this.byName("Foot_" + side).getWorldPosition(new T.Vector3());
+        b = this.byName("Calf_" + side).getWorldPosition(new T.Vector3()),
+        c = this.byName("Foot_" + side).getWorldPosition(new T.Vector3()),
+        toe = this.byName("Toe_" + side).getWorldPosition(new T.Vector3());
       this.legs[side] = {
         upper: a.distanceTo(b),
         lower: b.distanceTo(c),
         rest: this.root.worldToLocal(c.clone()),
+        toe: toe.sub(c).normalize(),
       };
+      this.footTargets[side] = this.legs[side].rest.clone();
     }
     this.a = new T.Vector3();
     this.b = new T.Vector3();
     this.q = new T.Quaternion();
     this.r = new T.Quaternion();
     const shadow = new T.Mesh(
-      new T.CircleGeometry(1.15, 32),
+      new T.CircleGeometry(1.15, 48),
       new T.MeshBasicMaterial({
         color: 0x050812,
         transparent: true,
@@ -98,11 +112,28 @@ export class ShadowAvatar {
         depthWrite: false,
       }),
     );
+    // Soft contact fallback on every quality setting, including graphics 1.
+    // Analytic alpha avoids another texture or any change to borrowed maps.
+    shadow.material.onBeforeCompile = (shader) => {
+      shader.vertexShader =
+        "varying vec2 shadowContactUv;\n" +
+        shader.vertexShader.replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nshadowContactUv = uv;",
+        );
+      shader.fragmentShader =
+        "varying vec2 shadowContactUv;\n" +
+        shader.fragmentShader.replace(
+          "#include <alphatest_fragment>",
+          "diffuseColor.a *= pow(max(0.0, 1.0 - length(shadowContactUv - 0.5) * 2.0), 1.65);\n#include <alphatest_fragment>",
+        );
+    };
+    shadow.material.customProgramCacheKey = () => "shadow-soft-contact-v1";
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.035;
     this.ground = shadow;
   }
-  aim(name, child, direction) {
+  aim(name, child, direction, smooth = true) {
     const bone = this.byName(name),
       tip = this.byName(child);
     if (!bone || !tip) return;
@@ -113,7 +144,9 @@ export class ShadowAvatar {
     if (!this.poseDirections.has(name))
       this.poseDirections.set(name, new T.Vector3(...direction).normalize());
     const local = this.poseDirections.get(name);
-    local.lerp(new T.Vector3(...direction).normalize(), this.blend).normalize();
+    local
+      .lerp(new T.Vector3(...direction).normalize(), smooth ? this.blend : 1)
+      .normalize();
     const wanted = local
       .clone()
       .applyQuaternion(this.root.getWorldQuaternion(new T.Quaternion()));
@@ -124,7 +157,7 @@ export class ShadowAvatar {
     bone.quaternion.copy(this.r.multiply(this.q));
     bone.updateMatrixWorld(true);
   }
-  leg(side, target) {
+  leg(side, target, toeOut = 0) {
     this.root.updateMatrixWorld(true);
     const hip = this.byName("Thigh_" + side).getWorldPosition(new T.Vector3()),
       data = this.legs[side],
@@ -132,13 +165,17 @@ export class ShadowAvatar {
       dir = foot.clone().sub(hip),
       d = Math.min(
         data.upper + data.lower - 0.001,
-        Math.max(0.001, dir.length()),
+        Math.max(Math.abs(data.upper - data.lower) + 0.001, dir.length()),
       );
     dir.normalize();
     const pole = new T.Vector3(0, 0, 1).applyQuaternion(
       this.root.getWorldQuaternion(new T.Quaternion()),
     );
     pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    if (pole.lengthSq() < 0.001)
+      pole
+        .set(1, 0, 0)
+        .applyQuaternion(this.root.getWorldQuaternion(new T.Quaternion()));
     const along =
         (data.upper * data.upper - data.lower * data.lower + d * d) / (2 * d),
       height = Math.sqrt(Math.max(0, data.upper * data.upper - along * along)),
@@ -149,69 +186,185 @@ export class ShadowAvatar {
       inverse = this.root.getWorldQuaternion(new T.Quaternion()).invert();
     this.aim(
       "Thigh_" + side,
-      "Knee_" + side,
+      "Calf_" + side,
       knee.sub(hip).applyQuaternion(inverse).toArray(),
+      false,
     );
-    const actual = this.byName("Knee_" + side).getWorldPosition(
+    const actual = this.byName("Calf_" + side).getWorldPosition(
       new T.Vector3(),
     );
     this.aim(
-      "Knee_" + side,
+      "Calf_" + side,
       "Foot_" + side,
       foot.sub(actual).applyQuaternion(inverse).toArray(),
+      false,
     );
-    this.aim("Foot_" + side, "Toe_" + side, [0, -0.08, 1]);
+    const toe = data.toe.clone();
+    toe.x += (side === "L" ? 1 : -1) * toeOut;
+    this.aim("Foot_" + side, "Toe_" + side, toe.toArray(), false);
+    this.aim("Toe_" + side, "Toe_" + side + "_end", [toe.x, 0, 1], false);
   }
   frame(s, dt = 1 / 60) {
     const p = s.player,
-      run = s.action === "skate",
-      phase = (this.phase += dt * (3 + p.speed * 0.65)),
-      swing = Math.sin(phase);
-    this.blend = 1 - Math.exp(-dt * 18);
+      victory = s.stage === "victory";
+    dt = Math.max(0, Math.min(0.05, dt));
+    this.blend = 1 - Math.exp(-dt * 22);
+    // Simulation actionAge is not reset for every transition (rail, skate, slide).
+    // Own the visual clock, without changing combat or saved simulation state.
+    if (this.lastAction !== s.action || this.lastStage !== s.stage)
+      this.actionTime = 0;
+    else this.actionTime += dt;
+    if (
+      this.lastY > 0.15 &&
+      p.y <= 0.15 &&
+      !["homing", "grind"].includes(s.action)
+    ) {
+      this.landingAge = 0;
+      this.landingStrength = Math.min(1, Math.max(0.25, -this.lastVy / 12));
+    }
+    this.landingAge += dt;
+    const landing =
+      this.landingAge < 0.32
+        ? Math.sin((this.landingAge / 0.32) * Math.PI) * this.landingStrength
+        : 0;
+    if (s.action === "skate" && s.stage !== "victory")
+      this.phase += dt * (0.7 + Math.min(19, p.speed || 0) * 0.055);
+    const motion = shadowMotion(s, this.phase, this.actionTime, landing);
     this.root.position.set(p.x, p.y, p.z);
     this.root.rotation.set(0, p.yaw, 0);
+    if (victory) {
+      // coreHit freezes the simulation with Shadow at y=1.8. Settle only the
+      // rendered avatar; keep the saved player position/combat state intact.
+      const age = s.age || 0;
+      this.root.position.y = Math.max(0, p.y - age * 3 - age * age * 6);
+      if (Math.hypot(p.x, p.z) > 0.1) {
+        const turn = Math.atan2(
+          Math.sin(Math.atan2(-p.x, -p.z) - p.yaw),
+          Math.cos(Math.atan2(-p.x, -p.z) - p.yaw),
+        );
+        const t = Math.min(1, age / 0.4);
+        this.root.rotation.y += turn * t * t * (3 - 2 * t);
+      }
+    }
+    if (motion.homing && s.homing) {
+      const { from, to } = s.homing;
+      const flight = new T.Vector3(to.x - from.x, to.y - from.y, to.z - from.z);
+      if (flight.lengthSq() > 0.0001)
+        this.root.quaternion.setFromUnitVectors(
+          new T.Vector3(0, 0, 1),
+          flight.normalize(),
+        );
+    }
     this.spin.rotation.set(0, 0, 0);
-    this.root.visible = !(s.invulnerable > 0 && Math.floor(s.time * 14) % 2);
+    this.root.visible =
+      victory || !(s.invulnerable > 0 && Math.floor(s.time * 14) % 2);
     for (const [bone, q, pos] of this.rest) {
       bone.quaternion.copy(q);
       bone.position.copy(pos);
     }
-    const crouch = s.action === "slide",
-      jump = ["jump", "homing"].includes(s.action),
-      victory = s.stage === "victory",
-      grind = s.action === "grind";
-    this.model.position.y -= this.lastDip || 0;
-    const dip = crouch ? -0.32 : run ? -0.09 + Math.abs(swing) * 0.025 : 0;
-    this.model.position.y += dip;
-    this.lastDip = dip;
-    if (run || crouch || grind)
-      this.aim("Spine", "Neck", [0, 1, crouch ? 0.7 : grind ? 0.18 : 0.3]);
+    this.bodyDip = T.MathUtils.lerp(this.bodyDip || 0, motion.dip, this.blend);
+    this.model.position.copy(this.basePosition);
+    this.model.position.y += this.bodyDip;
+    this.model.position.x += motion.sway;
+    this.aim("Spine", "Neck", [-motion.sway * 0.7, 1, motion.lean]);
+    // Counter the body lean: the eyes stay directed ahead, rather than at the floor.
+    this.aim("Head", "HeadTop", [
+      0,
+      1,
+      motion.curl * 0.22 - motion.triumph * 0.06,
+    ]);
     for (const [side, sign] of [
       ["L", 1],
       ["R", -1],
     ]) {
-      const step = run ? swing * sign : 0;
+      const stroke = shadowSkateStroke(
+        this.phase + (side === "R" ? 0.5 : 0),
+        p.speed || 0,
+      );
       const target = this.legs[side].rest.clone();
-      target.x += sign * 0.06;
-      target.z += run ? step * 0.22 : jump ? 0.23 : grind ? sign * 0.12 : 0;
-      target.y += jump ? 0.18 : run ? Math.max(0, step) * 0.07 : 0;
-      this.leg(side, target);
-      this.aim("UpperArm_" + side, "ForeArm_" + side, [
-        sign * (victory ? 0.7 : grind ? 0.95 : 0.3),
-        victory ? 0.7 : grind ? -0.1 : -0.8,
-        run ? -0.7 - step * 0.35 : jump ? -0.3 : grind ? 0.2 : 0,
-      ]);
-      this.aim("ForeArm_" + side, "Hand_" + side, [
-        sign * 0.18,
-        -0.7,
-        run ? 0.4 : jump ? 0.8 : 0.1,
-      ]);
+      let toeOut = 0.08;
+      // Widen the neutral stance sufficiently for the supplied large air shoes.
+      target.x += sign * 0.07;
+      if (motion.run) {
+        target.x += sign * stroke.outward;
+        target.z += stroke.z;
+        target.y += stroke.lift;
+        toeOut = stroke.toeOut;
+      } else if (motion.grind) {
+        // Tandem rail stance: both soles over the pipe, one leading the other.
+        target.x = sign * 0.075;
+        target.z += sign * 0.27;
+        toeOut = 0;
+      } else if (motion.curl) {
+        target.x = sign * 0.18;
+        target.y += motion.curl * 0.62;
+        target.z += 0.16 + motion.curl * 0.08;
+      } else if (victory) {
+        target.z += sign * 0.07 * motion.triumph;
+        target.x += sign * 0.03 * motion.triumph;
+      }
+      this.footTargets[side].lerp(target, this.blend);
+      this.leg(side, this.footTargets[side], toeOut);
+      const beat = Math.sin(this.phase * Math.PI * 2) * sign;
+      let upper = [sign * 0.22, -1, 0.04],
+        lower = [sign * 0.1, -1, 0.2];
+      if (motion.run) {
+        const fast = Math.min(1, (p.speed || 0) / 12);
+        upper = [sign * 0.3, -0.65, -0.3 - fast * 0.65 - beat * 0.13];
+        lower = [sign * 0.08, -0.9, 0.25 + beat * 0.2 * (1 - fast)];
+      } else if (motion.grind) {
+        upper = [
+          sign,
+          -0.18 + sign * Math.sin(this.actionTime * 5) * 0.1,
+          -0.12,
+        ];
+        lower = [sign * 0.8, -0.35, 0.25];
+      } else if (motion.curl) {
+        upper = [sign * 0.35, -0.45, 0.6];
+        lower = [-sign * 0.4, 0.7, 0.5];
+      } else if (s.action === "hurt" && !victory) {
+        upper = [sign * 0.7, -0.2, -0.6];
+        lower = [sign * 0.3, 0.4, 0.7];
+      } else if (victory) {
+        // Watch the collapse, then fold the arms across the chest. The delayed
+        // composed finish is inspired by SA2's result pose, not a hands-up cheer.
+        const t = motion.triumph;
+        upper = [sign * (0.25 + 0.35 * t), -1, 0.1 * t];
+        lower = [sign * (0.1 - 1.1 * t), -1 + 1.35 * t + sign * 0.06 * t, 0.2];
+      }
+      this.aim("UpperArm_" + side, "ForeArm_" + side, upper);
+      this.aim("ForeArm_" + side, "Hand_" + side, lower);
+      // The model is supplied with splayed straight fingers. Articulate the
+      // original finger chains into relaxed gloves / attack fists.
+      const grip = motion.curl
+        ? 1
+        : motion.run
+          ? 0.62
+          : motion.grind
+            ? 0.24
+            : victory
+              ? 0.24 + motion.triumph * 0.46
+              : 0.24;
+      for (const finger of ["Index", "Middle", "Ring", "Pinky"])
+        for (let joint = 1; joint <= 3; joint++)
+          this.byName(finger + joint + "_" + side)?.rotateZ(
+            -grip * (joint === 1 ? 0.9 : 1.1),
+          );
+      this.byName("Thumb2_" + side)?.rotateZ(-grip * 0.65);
+      this.byName("Thumb3_" + side)?.rotateZ(-grip * 0.5);
     }
-    if (s.action === "homing") this.spin.rotation.x = -s.actionAge * 23;
-    if (s.action === "hurt")
-      this.root.rotation.z = Math.sin(s.actionAge * 19) * 0.18;
+    // Solve in the upright actor frame first, then rotate the tucked skeleton.
+    this.spin.rotation.x = motion.roll;
+    if (s.action === "hurt" && !victory)
+      this.root.rotation.z = Math.sin(this.actionTime * 19) * 0.18;
     this.root.updateMatrixWorld(true);
     this.ground.position.set(p.x, 0.035, p.z);
-    this.ground.material.opacity = 0.16 / Math.max(1, p.y * 0.3);
+    const altitude = Math.max(0, this.root.position.y);
+    this.ground.scale.set(1 + altitude * 0.1, 0.72 + altitude * 0.08, 1);
+    this.ground.material.opacity = 0.29 / (1 + altitude * 0.65);
+    this.lastAction = s.action;
+    this.lastStage = s.stage;
+    this.lastY = p.y;
+    this.lastVy = p.vy || 0;
   }
 }

@@ -61,11 +61,11 @@ for o in meshes:
    if value>.00001:groups[n].add([v.index],value/total,'REPLACE')
  mod=o.modifiers.new('Supplied mesh articulation','ARMATURE');mod.object=rig;o.parent=rig;o.matrix_parent_inverse=Matrix.Identity(4)
 rig.animation_data_create();bpy.context.scene.render.fps=24
-for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),('Hurt',1),('Defeat',3.5)]:
+for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),('Hurt',1),('Defeat',6.5)]:
  action=bpy.data.actions.new(name);rig.animation_data.action=action
  for frame in range(round(duration*24)+1):
   t=frame/24;phase=t/duration*math.tau
-  for p in rig.pose.bones:p.rotation_mode='XYZ';p.rotation_euler=(0,0,0);p.scale=(1,1,1)
+  for p in rig.pose.bones:p.rotation_mode='XYZ';p.rotation_euler=(0,0,0);p.location=(0,0,0);p.scale=(1,1,1)
   rig.pose.bones['Body'].scale=(1+math.sin(phase)*.004,1+math.sin(phase)*.012,1+math.sin(phase)*.004)
   rig.pose.bones['Neck'].rotation_euler.x=math.sin(phase)*.025
   rig.pose.bones['Head'].rotation_euler.x=math.sin(phase+.5)*.035
@@ -73,8 +73,6 @@ for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),(
   if name=='Barrage':rig.pose.bones['Jaw'].rotation_euler.x=.22+.13*math.sin(phase*2);rig.pose.bones['Head'].rotation_euler.x=-.04+math.sin(phase*2)*.04
   if name=='Hurt':
    bump=math.sin(math.pi*min(1,t/duration));rig.pose.bones['Neck'].rotation_euler.x=-bump*.16;rig.pose.bones['Head'].rotation_euler.x=-bump*.17;rig.pose.bones['Jaw'].rotation_euler.x=bump*.35
-  if name=='Defeat':
-   fall=min(1,t/2.5);rig.pose.bones['Neck'].rotation_euler.x=fall*.13;rig.pose.bones['Head'].rotation_euler.x=fall*.2;rig.pose.bones['Jaw'].rotation_euler.x=fall*.18
   for i in range(6):
    tail=rig.pose.bones['Tail'+str(i+1)];tail.rotation_euler.x=-.5 if i==0 else -.22 if i==1 else 0;tail.rotation_euler.z=math.sin(phase-i*.55)*(.055 if name=='Chase' else .025)*(i+1)/3
   for side,sign in [('L',-1),('R',1)]:
@@ -82,12 +80,32 @@ for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),(
     movement=math.sin(phase+offset+(0 if side=='L' else math.pi))*(.065 if name=='Chase' else .012)
     rig.pose.bones[label+side].rotation_euler.x=movement
     rig.pose.bones[label+'Foot'+side].rotation_euler.x=-movement*.6
+  if name=='Defeat':
+   # Final blow -> raised roar/recoil -> knees give way -> impact -> machinery settles.
+   recoil=math.sin(math.pi*min(1,t/.9));fall=smooth(.9,2.5,t)
+   shudder=math.sin(t*21)*math.exp(-max(0,t-2.5)*3)*smooth(2.4,2.55,t)
+   body=rig.pose.bones['Body'];body.scale=(1,1,1);body.location.y=-.4*fall
+   body.rotation_euler.z=.065*fall+shudder*.018
+   body.rotation_euler.x=-.025*recoil
+   rig.pose.bones['Neck'].rotation_euler.x=-.17*recoil+.01*fall
+   rig.pose.bones['Head'].rotation_euler.x=-.16*recoil+.005*fall
+   rig.pose.bones['Head'].rotation_euler.z=math.sin(t*9)*.06*(1-smooth(.8,3.3,t))
+   rig.pose.bones['Jaw'].rotation_euler.x=.025+.32*recoil+.08*(1-smooth(1.2,4,t))
+   rig.pose.bones['LifeSupport'].rotation_euler.z=shudder*.035
+   for i in range(6):
+    tail=rig.pose.bones['Tail'+str(i+1)]
+    tail.rotation_euler.z=math.sin(t*6-i*.5)*.1*(i+1)/6*(1-smooth(1,4.5,t))
+   for side,sign in [('L',-1),('R',1)]:
+    rig.pose.bones['Front'+side].rotation_euler.x=.18*fall
+    rig.pose.bones['FrontFoot'+side].rotation_euler.x=-.24*fall
+    rig.pose.bones['Rear'+side].rotation_euler.x=-.09*fall
+    rig.pose.bones['RearFoot'+side].rotation_euler.x=.12*fall
   for p in rig.pose.bones:
-   p.keyframe_insert('rotation_euler',frame=frame);p.keyframe_insert('scale',frame=frame)
+   p.keyframe_insert('rotation_euler',frame=frame);p.keyframe_insert('scale',frame=frame);p.keyframe_insert('location',frame=frame)
  track=rig.animation_data.nla_tracks.new();track.name=name;strip=track.strips.new(name,0,action);strip.action_frame_start=0;strip.action_frame_end=round(duration*24)
 rig.animation_data.action=None
 for track in rig.animation_data.nla_tracks:track.mute=True
-for p in rig.pose.bones:p.rotation_euler=(0,0,0);p.scale=(1,1,1)
+for p in rig.pose.bones:p.rotation_euler=(0,0,0);p.location=(0,0,0);p.scale=(1,1,1)
 bpy.context.scene.frame_set(0)
 # glTF exports actions, keeping the source's embedded textures/materials.
 bpy.ops.export_scene.gltf(filepath=str(folder/'biolizard-rigged.glb'),export_format='GLB',export_animations=True,export_animation_mode='ACTIONS',export_force_sampling=True,export_skins=True,export_yup=True,export_materials='EXPORT')

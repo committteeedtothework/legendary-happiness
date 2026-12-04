@@ -1,3 +1,11 @@
+# Shadow / arena presentation — 2.30.0
+
+Use Node 24.22.1/npm 11.9.0 and the existing Windows build commands. All effects, textures and scenery are generated locally; no audio/model service is used. Blender 4.3.2 regenerates the committed boss derivative with `blender -b --python scripts/rig-biolizard.py`. Its Defeat clip now lasts 6.5 seconds. Original supplied GLBs and MP3 remain byte-identical.
+
+Run `npm test` and `npx playwright test --config playwright.biolizard.config.js --workers=1`. The dedicated suite includes a full input-only fight, full real-time recording loop and two real Web Audio rendering checks. `node scripts/shadow-pose-check.mjs OUTPUT` checks the real textured eye occlusion/poses in isolation. After building, `node tests/desktop/biolizard.mjs` checks the offline on-demand assets, audio checkpoint/relaunch and persistent rift closure. Run timed GPU checks sequentially, before portable compression, on software-rendered build hosts.
+
+## Previous build notes
+
 # Biolizard remaster — 2.29.0
 
 Use Node 24.22.1/npm 11.9.0. The source and derived Biolizard GLBs are committed with notices and rig metadata. Regenerate only when needed with `blender -b --python scripts/rig-biolizard.py`; Blender 4.3.2 was used. Normal predev/pretest/prebuild hooks run `scripts/embed-biolizard.mjs`, embedding the derived GLB and exact supplied MP3. Desktop builds replace these payloads with on-demand same-origin local files. No external model/audio service is needed.

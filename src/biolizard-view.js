@@ -6,6 +6,12 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
+import { ChamberOcclusion } from "./biolizard-occlusion.js";
+import {
+  BiolizardAtmosphere,
+  chamberStone,
+  chamberSediment,
+} from "./biolizard-atmosphere.js";
 import {
   biolizardTargets,
   weakPoint,
@@ -141,8 +147,11 @@ export class BiolizardView {
     this.scene.fog = new T.Fog(0x08151c, 65, 125);
     this.camera = new T.PerspectiveCamera(58, 1, 0.1, 180);
     this.camera.position.set(0, 11, 40);
-    this.scene.add(new T.HemisphereLight(0xa9c6e1, 0x332f33, 1.55));
-    const key = new T.DirectionalLight(0xffe0bd, 3.2);
+    this.scene.add(new T.HemisphereLight(0x8caac2, 0x31313a, 0.86));
+    const rim = new T.DirectionalLight(0x7fb2d9, 1.35);
+    rim.position.set(18, 17, -28);
+    this.scene.add(rim);
+    const key = new T.DirectionalLight(0xffe4c7, 2.65);
     key.position.set(-15, 35, 18);
     key.castShadow = true;
     const shadowSize = (game.settings.graphics || 3) >= 3 ? 2048 : 1024;
@@ -158,18 +167,21 @@ export class BiolizardView {
     key.shadow.bias = -0.00035;
     key.shadow.normalBias = 0.04;
     this.scene.add(key);
-    const blue = new T.PointLight(0x52c2e4, 75, 85, 2);
+    const blue = new T.PointLight(0x52c2e4, 420, 70, 2);
     blue.position.set(0, 23, 0);
     this.scene.add(blue);
     this.floorMaterial = standard(0xa4a19a);
-    this.floorMaterial.map = stoneTexture();
+    const stone = chamberStone();
+    this.floorMaterial.map = stone.color;
     this.floorMaterial.map.anisotropy = Math.min(
       (game.settings.graphics || 3) >= 3 ? 8 : 1,
       game.renderer.gl.capabilities.getMaxAnisotropy(),
     );
     this.floorMaterial.bumpMap =
-      (game.settings.graphics || 3) >= 2 ? this.floorMaterial.map : null;
-    this.floorMaterial.bumpScale = 0.1;
+      (game.settings.graphics || 3) >= 2 ? stone.relief : null;
+    this.floorMaterial.bumpScale = 0.14;
+    this.floorMaterial.aoMap = stone.relief;
+    this.floorMaterial.aoMapIntensity = 0.55;
     // Real, visible gaps across the walkway match the simulated water channels.
     for (const start of [0.036, Math.PI + 0.036]) {
       const floor = mesh(
@@ -179,10 +191,20 @@ export class BiolizardView {
       );
       floor.rotation.x = -Math.PI / 2;
     }
+    const sediment = chamberSediment();
+    sediment.anisotropy = Math.min(
+      (game.settings.graphics || 3) >= 3 ? 8 : 1,
+      game.renderer.gl.capabilities.getMaxAnisotropy(),
+    );
     const basin = mesh(
       this.scene,
       new T.CircleGeometry(21.3, 80),
-      standard(0x484140),
+      new T.MeshStandardMaterial({
+        map: sediment,
+        color: 0xaaa395,
+        roughness: 0.97,
+        metalness: 0,
+      }),
       0,
       -0.35,
       0,
@@ -236,6 +258,7 @@ export class BiolizardView {
         dummy.updateMatrix();
         walls.setMatrixAt(ix++, dummy.matrix);
       }
+    walls.receiveShadow = true;
     this.scene.add(walls);
     mesh(
       this.scene,
@@ -428,12 +451,21 @@ export class BiolizardView {
     this.returnRift = timeSpaceRift();
     this.returnRift.position.set(0, 0, 30);
     this.scene.add(this.returnRift);
+    this.atmosphere = new BiolizardAtmosphere(
+      this.scene,
+      game.settings.graphics || 3,
+    );
     this.targetPoint = null;
     this.cameraPosition = new T.Vector3();
     this.look = new T.Vector3();
     this.lastCamera = false;
     this.composer = new EffectComposer(game.renderer.gl);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.ao = new ChamberOcclusion(this.scene, this.camera, 256, 256, 16);
+    this.ao.kernelRadius = 2.6;
+    this.ao.minDistance = 0.001;
+    this.ao.maxDistance = 0.065;
+    this.composer.addPass(this.ao);
     this.fxaa = new ShaderPass(FXAAShader);
     this.composer.addPass(this.fxaa);
     this.outputPass = new OutputPass();
@@ -441,10 +473,14 @@ export class BiolizardView {
   }
   frame(s, dt) {
     this.boss.frame(s, dt);
+    this.atmosphere.frame(s, dt);
     this.rail.visible = s.stage === "exposed";
-    this.coreLight.intensity = ["exposed", "eggs", "gravity"].includes(s.stage)
-      ? 22 + Math.sin(s.time * 7) * 5
-      : 7;
+    this.coreLight.intensity =
+      s.stage === "victory"
+        ? 7 * Math.max(0, 1 - s.age / 4.8)
+        : ["exposed", "eggs", "gravity"].includes(s.stage)
+          ? 28 + Math.sin(s.time * 7) * 5
+          : 9;
     this.avatar.frame(s, dt);
     this.rings.forEach((m, i) => {
       m.visible = !s.collected.includes(i);
@@ -476,28 +512,37 @@ export class BiolizardView {
         m.rotation.y = s.time * 5;
       }
     });
-    this.returnRift.visible = s.returnReady;
+    this.returnRift.visible = s.returnReady && s.age > 7.2;
     animateTimeSpaceRift(this.returnRift, s.age);
     const p = s.player,
       cinema = s.stage === "intro",
       focus = s.rail || s.homing || p.radius < 19;
-    const angle = cinema ? s.time * 0.18 + 0.45 : p.angle;
+    const downed = s.stage === "victory";
+    const angle = downed
+      ? s.bossYaw + 0.55 + Math.min(s.age, 6.5) * 0.07
+      : cinema
+        ? s.time * 0.18 + 0.45
+        : p.angle;
     const distance = Math.min(
       46,
-      focus ? Math.max(25, p.radius + 12) : p.radius + 13,
+      downed ? 39 : focus ? Math.max(25, p.radius + 12) : p.radius + 13,
     );
     this.cameraPosition.set(
       Math.sin(angle) * distance,
-      cinema ? 14 : focus ? Math.max(13, p.y + 7) : 8.5,
+      downed ? 10.5 : cinema ? 14 : focus ? Math.max(13, p.y + 7) : 8.5,
       Math.cos(angle) * distance,
     );
     this.look.set(
-      focus ? p.x * 0.45 : p.x * 0.25,
-      focus ? p.y * 0.5 + 4.2 : 3.6,
-      focus ? p.z * 0.45 : p.z * 0.25,
+      downed ? 0 : focus ? p.x * 0.45 : p.x * 0.25,
+      downed ? 3.7 : focus ? p.y * 0.5 + 4.2 : 3.6,
+      downed ? 1 : focus ? p.z * 0.45 : p.z * 0.25,
     );
     if (!this.lastCamera) this.camera.position.copy(this.cameraPosition);
     this.camera.position.lerp(this.cameraPosition, 1 - Math.exp(-dt * 5.5));
+    if (downed && s.age > 2.5 && s.age < 2.9) {
+      const amount = (1 - (s.age - 2.5) / 0.4) * 0.1;
+      this.camera.position.y += Math.sin(s.age * 77) * amount;
+    }
     this.camera.lookAt(this.look);
     this.lastCamera = true;
     const gl = this.game.renderer.gl,
@@ -524,7 +569,7 @@ export class BiolizardView {
     const old = gl.toneMapping,
       exposure = gl.toneMappingExposure;
     gl.toneMapping = T.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.25;
+    gl.toneMappingExposure = 1.12;
     try {
       if ((this.game.settings.graphics || 3) >= 3) {
         const ratio = gl.getPixelRatio(),
@@ -533,6 +578,10 @@ export class BiolizardView {
         if (this.outputSize !== `${w}:${h}:${ratio}`) {
           this.composer.setPixelRatio(ratio);
           this.composer.setSize(w, h);
+          this.ao.setSize(
+            Math.ceil(w * ratio * 0.6),
+            Math.ceil(h * ratio * 0.6),
+          );
           this.fxaa.material.uniforms.resolution.value.set(
             1 / (w * ratio),
             1 / (h * ratio),
@@ -550,6 +599,7 @@ export class BiolizardView {
   }
   dispose() {
     this.composer.dispose();
+    this.ao.dispose();
     this.fxaa.dispose();
     this.outputPass.dispose();
     const geometries = new Set(),

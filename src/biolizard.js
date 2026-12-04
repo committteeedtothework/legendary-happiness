@@ -13,6 +13,7 @@ import {
 import { loadShadowModel } from "./shadow-model.js";
 import { loadBiolizardModel } from "./biolizard-model.js";
 import { BiolizardAudio } from "./biolizard-audio.js";
+import { RiftCollapse } from "./biolizard-rift.js";
 import { BLOCKS, B, MIN_Y, MAX_Y } from "./data.js";
 import { danceLocked } from "./verity-simulation.js";
 import { activeTrial } from "./rift-trial.js";
@@ -28,6 +29,7 @@ const freshRecord = () => ({
   session: null,
   completed: 0,
   best: null,
+  riftCooldown: 0,
 });
 const finiteSite = (p) =>
   p &&
@@ -262,6 +264,8 @@ export class BiolizardEncounter {
     document.querySelector("#app").classList.remove("biolizard-active");
   }
   clear() {
+    this.collapse?.dispose();
+    this.collapse = null;
     this.hide();
     this.record = freshRecord();
     this.scan = 0;
@@ -288,6 +292,9 @@ export class BiolizardEncounter {
     );
     this.record.best =
       Number.isFinite(data.best) && data.best > 0 ? data.best : null;
+    this.record.riftCooldown = Number.isFinite(data.riftCooldown)
+      ? Math.max(0, Math.min(45, data.riftCooldown))
+      : 0;
     if (finiteSite(data.rift))
       this.record.rift = { x: data.rift.x, y: data.rift.y, z: data.rift.z };
     const session = restoreBiolizardSession(data.session);
@@ -315,7 +322,8 @@ export class BiolizardEncounter {
     );
   }
   summonRift() {
-    if (!this.available() || this.active || this.pending) return false;
+    if (!this.available() || this.active || this.pending || this.collapse)
+      return false;
     const g = this.game,
       p = g.player;
     for (let i = 0; i < 24; i++) {
@@ -326,6 +334,7 @@ export class BiolizardEncounter {
       const y = g.world.terrain(x, z).h + 1;
       if (!safeAnomalySite(g, x, y, z)) continue;
       this.record.rift = { x: x + 0.5, y, z: z + 0.5 };
+      this.record.riftCooldown = 0;
       this.scan = 0;
       g.save().catch(() =>
         g.ui.toast("Anomaly save failed. Export a world backup."),
@@ -336,14 +345,23 @@ export class BiolizardEncounter {
   }
   overworld(dt) {
     const g = this.game;
+    if (this.collapse && !this.collapse.update(g.running ? dt : 0))
+      this.collapse = null;
     this.near = false;
     this.prompt.hidden = true;
     if (!this.available() || this.active) {
       if (this.rift) this.rift.visible = false;
       return;
     }
+    if (g.running)
+      this.record.riftCooldown = Math.max(0, this.record.riftCooldown - dt);
     this.scan += g.running ? dt : 0;
-    if (!this.record.rift && this.scan > 8) {
+    if (
+      !this.record.rift &&
+      !this.collapse &&
+      !this.record.riftCooldown &&
+      this.scan > 8
+    ) {
       this.scan = 0;
       if (this.summonRift())
         g.ui.toast("A Rift in Time and Space Anomaly appeared nearby.", 6500);
@@ -483,7 +501,8 @@ export class BiolizardEncounter {
     this.game.running = false;
     this.audio.silence();
     const previous = cloneState(this.record),
-      s = this.session;
+      s = this.session,
+      exitSite = this.record.rift && { ...this.record.rift };
     if (s.stage === "victory") {
       this.record.completed++;
       this.record.best = this.record.best
@@ -491,9 +510,22 @@ export class BiolizardEncounter {
         : s.time;
     }
     this.record.session = null;
+    this.record.rift = null;
+    this.record.riftCooldown = 45;
     try {
       await this.game.save();
       this.hide();
+      this.scan = 0;
+      if (exitSite) {
+        this.collapse?.dispose();
+        this.collapse = new RiftCollapse(
+          this.game.renderer.scene,
+          exitSite,
+          this.rift || timeSpaceRift(),
+        );
+        this.rift = null;
+        this.audio.event({ type: "rift-close", position: exitSite });
+      }
       this.game.resume();
       return true;
     } catch (error) {
@@ -607,7 +639,7 @@ export class BiolizardEncounter {
     this.updateHud();
     if (
       ["victory", "defeat"].includes(s.stage) &&
-      s.age > 2.5 &&
+      s.age > (s.stage === "victory" ? 7.2 : 2.5) &&
       g.ui.screen === "play"
     ) {
       g.running = false;

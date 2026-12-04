@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.30.0 — Shadow and the ARK chamber
+
+Shadow's actual eyelid rig now opens his supplied eyes. SA2 reference research informed new skating strokes, corrected leg IK, curled aerial attacks, grinding, landing and a composed victory pose. Original layered effects distinguish rings, air shoes, attacks, rail friction and the Biolizard's machinery.
+
+The arena adds depth-based ambient occlusion, contact shadows, warm maintenance lighting, moving machinery and drifting particles. The Biolizard's full recoil/collapse/shutdown plays before the result menu. Returning closes the Overworld rift with a shockwave and scattering shards; the closed entrance is saved. The complete supplied soundtrack still starts at zero, plays through and loops.
+
+[Download 2.30.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.30.0). The Portable EXE includes its runtime; the extracted Windows HTML ZIP uses installed Edge/Chrome. Enter via an Overworld anomaly or Pause → Summon Encounters → Biolizard · Shadow. Existing saves and other assets are retained; main and deployed mobile remain unchanged. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md).
+
+## Previous release
+
 # DCSMCRAFT 2.29.0 — Biolizard remaster
 
 The anomaly battle now uses your supplied textured Biolizard model with a new twenty-bone rig and six animation clips. Shadow gains smoother movement and leg placement; both actors gain soft shadows, material refinements and improved arena lighting. An Adventure 2 inspired clock, ring counter, Enemy bar and character badge complete the fight HUD.

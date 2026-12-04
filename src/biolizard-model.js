@@ -87,8 +87,11 @@ export class BiolizardActor {
       this.mixer.update(0);
     }
     for (const m of this.coreMaterials)
-      m.emissiveIntensity = ["exposed", "eggs", "gravity"].includes(s.stage)
-        ? 1.4 + Math.sin(s.time * 7) * 0.35
-        : 0.35;
+      m.emissiveIntensity =
+        s.stage === "victory"
+          ? 0.35 * Math.max(0, 1 - s.age / 4.8)
+          : ["exposed", "eggs", "gravity"].includes(s.stage)
+            ? 1.4 + Math.sin(s.time * 7) * 0.35
+            : 0.35;
   }
 }

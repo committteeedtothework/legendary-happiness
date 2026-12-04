@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { biolizardBotInput } from "../helpers/biolizard-bot.js";
-const output = "artifacts/verification-2.29.0/browser";
+const output = "artifacts/verification-2.30.0/browser";
 test.afterEach(async ({}, info) => {
   for (const error of info.errors) console.error(error.message);
 });
@@ -14,7 +14,8 @@ async function create(page) {
         graphics: 1,
         distantTerrain: false,
         frameLimit: 30,
-        volume: 0,
+        volume: 0.12,
+        effectsVolume: 0.7,
         musicEnabled: false,
         ambientSounds: false,
       }),
@@ -138,6 +139,9 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   );
   await page.keyboard.down("KeyA");
   await page.waitForTimeout(250);
+  expect(
+    await page.evaluate(() => dcsmcraft.biolizard.audio.sfx.loops.has("skate")),
+  ).toBe(true);
   await page.keyboard.up("KeyA");
   await page.keyboard.press("Space");
   await page.waitForFunction(() => dcsmcraft.biolizard.session.player.y > 0.2);
@@ -320,10 +324,23 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   expect(
     await page.evaluate(() => dcsmcraft.biolizard.record.session),
   ).toBeNull();
+  const closing = await page.evaluate(() => ({
+    saved: dcsmcraft.biolizard.export(),
+    shards: dcsmcraft.biolizard.collapse?.shards.count,
+    originals: dcsmcraft.biolizard.rift,
+  }));
+  expect(closing.saved.rift).toBeNull();
+  expect(closing.saved.riftCooldown).toBeGreaterThan(35);
+  expect(closing.shards).toBe(112);
+  expect(closing.originals).toBeNull();
+  await page.waitForFunction(() => !dcsmcraft.biolizard.collapse, null, {
+    timeout: 15000,
+  });
+  expect(await page.evaluate(() => dcsmcraft.biolizard.record.rift)).toBeNull();
   expect(errors).toEqual([]);
   writeFileSync(
     output + "/checkpoint-inputs.json",
-    JSON.stringify({ before, model, saved, resumed, errors }, null, 2),
+    JSON.stringify({ before, model, saved, resumed, closing, errors }, null, 2),
   );
 });
 test("a full real-time fight completes all six hits through fresh keyboard inputs and restores the Overworld", async ({
@@ -430,7 +447,23 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   for (const s of ["chase", "barrage", "exposed", "eggs", "gravity"])
     expect(result.seen).toContain(s);
   await page.screenshot({ path: output + "/biolizard-victory.png" });
+  await page.waitForFunction(() => dcsmcraft.biolizard.session.age > 5);
+  expect(await page.evaluate(() => dcsmcraft.ui.screen)).toBe("play");
   await page.waitForFunction(() => dcsmcraft.ui.screen === "biolizard-result");
+  const ending = await page.evaluate(() => ({
+    age: dcsmcraft.biolizard.session.age,
+    clip: dcsmcraft.biolizard.view.boss.clip,
+    duration: dcsmcraft.biolizard.view.boss.actions.get("Defeat").getClip()
+      .duration,
+    cues: [...dcsmcraft.biolizard.audio.markers],
+    core: dcsmcraft.biolizard.view.coreLight.intensity,
+  }));
+  expect(ending.age).toBeGreaterThan(7.2);
+  expect(ending.clip).toBe("Defeat");
+  expect(ending.duration).toBeCloseTo(6.5);
+  expect(ending.cues).toEqual(["collapse-impact", "machine-stop"]);
+  expect(ending.core).toBe(0);
+  await page.screenshot({ path: output + "/biolizard-defeat-complete.png" });
   // Let the actual full recording finish in real time. No seeking or clock acceleration.
   await page.waitForFunction(
     () => dcsmcraft.biolizard.audio.track.loops >= 1,
@@ -480,7 +513,7 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   writeFileSync(
     output + "/full-fight.json",
     JSON.stringify(
-      { baseline, musicStart, result, musicEnd, restored, errors },
+      { baseline, musicStart, result, ending, musicEnd, restored, errors },
       null,
       2,
     ),

@@ -121,3 +121,11 @@ from its beginning with end-to-start looping in the anomaly arena. Necessary
 asset conversion, audio lifecycle, compatible saves, verification and separate
 Windows/source/download releases remain authorized. Preserve the supplied
 originals, other encounters, main and deployed mobile.
+
+The current user authorizes web research into Shadow animation, correcting his
+closed eyes, SA2-inspired original fight sound effects, a full Biolizard defeat,
+and improved anomaly-arena lighting, ambient occlusion, shadows and presentation.
+Leaving the arena must close its Overworld rift with an exploding shard effect.
+Necessary model/animation, lifecycle, save-compatible effects, verification and
+separate Windows/source/download releases remain authorized. Preserve supplied
+model/audio originals, combat balance, other encounters, saves, main and mobile.

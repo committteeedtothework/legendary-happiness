@@ -1,3 +1,15 @@
+# Shadow / arena presentation — 2.30.0
+
+Node checks cover the actual Shadow mesh/skin/bind matrices, open eyelids, corrected thigh/calf/foot chain, stride/landing/airborne/grind/victory poses and source-scene immutability. Procedural SFX checks cover finite bounded waveforms, envelopes, distinct families, loop seams, stereo and volume routing, voice limits and cleanup. Presentation checks cover the complete 6.5-second boss clip with a stable final pose, transparent-mesh exclusion/restoration in the AO prepass, and bounded rift debris with idempotent resource disposal.
+
+The dedicated Chromium suite verifies actual fight controls, saved music and fresh retry; the input-only full fight now also checks that the complete defeat plays before the result menu and that the core shuts down. It plays the actual complete supplied recording through the first loop boundary at normal speed. Separate OfflineAudioContext checks render the effects through real audio graphs. The packaged Linux check runs offline, relaunches a saved fight, returns with preserved inventory/world state and exports a backup containing the persistently closed rift and cooldown.
+
+The Shadow close-up check loads the complete supplied GLB, preserves eyelid/fur depth occlusion and counts visible eye geometry in original/corrected poses. It is an isolated visual check, separate from the full fight. High-graphics arena captures stage camera/animation moments for inspection and are labeled accordingly. Release verification records actual results, source/asset hashes and screenshots.
+
+Windows builds are unsigned; native Windows execution remains unverified on this Linux host. Software WebGL/emulated inputs do not establish physical-device or hardware-GPU performance. Main and deployed mobile remain unchanged.
+
+## Previous validation
+
 # Biolizard remaster — 2.29.0
 
 The focused Node checks cover source asset hashes, preserved topology/textures, weighted joints and clips, complete-track loop boundaries, pause/resume, saved looped offsets, mute continuity, and the shared grind rail. Existing encounter checks retain the full six-hit progression, fresh input requirements and safe Overworld isolation.
