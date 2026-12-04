@@ -22,6 +22,7 @@ test("every block/state has a defined material and texture/shape variants share 
     ["red_stained_glass", "glass"],
   ])
     assert.equal(placementMaterial(a), placementMaterial(b), a);
+  for(const [key,family] of [["torch","wood"],["allium","foliage"],["hay_bale","foliage"],["turtle_egg_1_0","ceramic"],["tinted_glass","glass"],["tnt","soft"]]) assert.equal(placementProfile(key).family,family,key);
   assert.ok(new Set(BLOCKS.map(placementMaterial)).size > 150);
 });
 test("distinct materials have distinct clear full-rate PCM with smooth endpoints and bounded levels", () => {

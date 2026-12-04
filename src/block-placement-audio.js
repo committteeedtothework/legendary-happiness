@@ -105,7 +105,7 @@ export function placementMaterial(surface = "grass") {
 export function placementProfile(surface) {
   const material = placementMaterial(surface);
   if (cache.has(material)) return cache.get(material);
-  const family =
+  let family =
     material === "time_machine"
       ? "machine"
       : /^(wood|bark|stone|sand|gravel|snow|ice|glass)$/.test(material)
@@ -129,6 +129,20 @@ export function placementProfile(surface) {
                       : /honey|slime|sponge|mushroom/.test(material)
                         ? "soft"
                         : "stone";
+  // Metadata catches less common flowers/crops and mixed workstations without
+  // making them sound like a mineral just because their name is unfamiliar.
+  if (family === "stone") {
+    const b = typeof surface === "object" ? surface : BLOCKS[typeof surface === "number" ? surface : B[surface]];
+    if (b?.plant || /hay_bale|leaf_litter|petals|wart|nylium|cactus|sea_pickle|chorus_plant|carrots|potatoes/.test(material)) family = "foliage";
+    else if (/torch|note_block|smoker/.test(material) || b?.tool === "axe") family = "wood";
+    else if (/enchanting_table|smithing_table|stonecutter/.test(material)) family = "machine";
+    else if (/glass|glowstone/.test(material)) family = "glass";
+    else if (/heavy_core|spawner/.test(material)) family = "metal";
+    else if (/turtle_egg|end_rod|purpur/.test(material)) family = "ceramic";
+    else if (/cobweb/.test(material)) family = "cloth";
+    else if (/melon|pumpkin|tnt|froglight|shroomlight|resin/.test(material)) family = "soft";
+    else if (/podzol|mycelium/.test(material)) family = "soil";
+  }
   const seed = hash(material),
     p = presets[family],
     j = (seed % 997) / 997;
