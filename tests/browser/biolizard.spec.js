@@ -427,7 +427,33 @@ test("a full real-time fight completes all six hits through fresh keyboard input
     const waves = new Set();
     window.bioDamageLog = [];
     let previousDamage = 0;
-    window.bioBot = setInterval(() => {
+    const originalEvent = dcsmcraft.biolizard.audio.event.bind(
+      dcsmcraft.biolizard.audio,
+    );
+    dcsmcraft.biolizard.audio.event = (e) => {
+      if (e.type === "damage") {
+        const s = dcsmcraft.biolizard.session;
+        bioDamageLog.push({
+          exact: true,
+          cause: e.cause,
+          time: s.time,
+          stage: s.stage,
+          y: s.player.y,
+          vy: s.player.vy,
+          r: s.player.radius,
+          keys: [...held],
+          waves: s.projectiles.map((q) => ({
+            kind: q.kind,
+            high: q.high,
+            age: q.age,
+            gap: s.player.radius - q.ringRadius,
+          })),
+        });
+      }
+      return originalEvent(e);
+    };
+
+    const drive = () => {
       const b = dcsmcraft.biolizard,
         s = b.session;
       if (!b.active || !s) return;
@@ -496,7 +522,9 @@ test("a full real-time fight completes all six hits through fresh keyboard input
             new KeyboardEvent("keydown", { code: k, bubbles: true }),
           );
       held = next;
-    }, 50);
+      window.bioBot = requestAnimationFrame(drive);
+    };
+    window.bioBot = requestAnimationFrame(drive);
   }, biolizardBotInput.toString());
   await page.waitForFunction(
     () => ["victory", "defeat"].includes(dcsmcraft.biolizard.session.stage),
@@ -504,7 +532,7 @@ test("a full real-time fight completes all six hits through fresh keyboard input
     { timeout: 230000 },
   );
   const result = await page.evaluate(() => {
-    clearInterval(bioBot);
+    cancelAnimationFrame(bioBot);
     dcsmcraft.biolizard.keys.clear();
     return {
       frozenPlayer: JSON.stringify(dcsmcraft.player),

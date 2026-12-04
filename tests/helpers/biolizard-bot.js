@@ -33,8 +33,8 @@ export function biolizardBotInput(s, targets, lastAttack = false) {
       });
     for (const t of threats)
       if (t.remains) {
-        if (t.high && t.eta < 0.34) input.slide = true;
-        else if (!t.high && t.eta < 0.49 && t.eta > -0.05 && p.y < 0.1)
+        if (t.high && t.eta < 0.45) input.slide = true;
+        else if (!t.high && t.eta < 0.55 && t.eta > -0.05 && p.y < 0.1)
           input.jump = true;
       }
     for (const q of s.projectiles)
