@@ -425,10 +425,30 @@ test("a full real-time fight completes all six hits through fresh keyboard input
       lowJumpPresses: 0,
     };
     const waves = new Set();
+    window.bioDamageLog = [];
+    let previousDamage = 0;
     window.bioBot = setInterval(() => {
       const b = dcsmcraft.biolizard,
         s = b.session;
       if (!b.active || !s) return;
+      if (s.damage > previousDamage) {
+        previousDamage = s.damage;
+        bioDamageLog.push({
+          time: s.time,
+          stage: s.stage,
+          action: s.action,
+          y: s.player.y,
+          vy: s.player.vy,
+          r: s.player.radius,
+          keys: [...held],
+          volley: s.volley,
+          waves: s.projectiles.map((q) => ({
+            high: q.high,
+            age: q.age,
+            gap: s.player.radius - q.ringRadius,
+          })),
+        });
+      }
       if (!bioSeen.includes(s.stage)) bioSeen.push(s.stage);
       const targets = b.view?.targetPoint
         ? [{ kind: b.view.targetPoint.kind }]
@@ -497,8 +517,13 @@ test("a full real-time fight completes all six hits through fresh keyboard input
       damage: dcsmcraft.biolizard.session.damage,
       seen: bioSeen,
       energy: bioEnergy,
+      damageLog: bioDamageLog,
     };
   });
+  writeFileSync(
+    output + "/fight-observation.json",
+    JSON.stringify(result, null, 2),
+  );
   expect(result.frozenPlayer).toBe(baseline.player);
   expect(result.frozenInventory).toBe(baseline.inventory);
   expect(result.frozenTick).toBe(baseline.tick);
