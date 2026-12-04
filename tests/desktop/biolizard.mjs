@@ -190,6 +190,7 @@ try {
   assert.ok(
     resumed.musicTime >= saved.musicTime - 0.15 &&
       resumed.musicTime - saved.musicTime < 1,
+    JSON.stringify({ saved, resumed }),
   );
   assert.ok(resumed.time >= saved.time && resumed.time - saved.time < 1);
   assert.equal(resumed.player, frozen.player);

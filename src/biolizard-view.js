@@ -145,7 +145,8 @@ export class BiolizardView {
     const key = new T.DirectionalLight(0xffe0bd, 3.2);
     key.position.set(-15, 35, 18);
     key.castShadow = true;
-    key.shadow.mapSize.set(2048, 2048);
+    const shadowSize = (game.settings.graphics || 3) >= 3 ? 2048 : 1024;
+    key.shadow.mapSize.set(shadowSize, shadowSize);
     Object.assign(key.shadow.camera, {
       left: -40,
       right: 40,
@@ -509,7 +510,7 @@ export class BiolizardView {
     }
     const oldShadow = gl.shadowMap.enabled,
       oldShadowType = gl.shadowMap.type;
-    gl.shadowMap.enabled = true;
+    gl.shadowMap.enabled = (this.game.settings.graphics || 3) >= 2;
     gl.shadowMap.type = T.PCFSoftShadowMap;
     const old = gl.toneMapping,
       exposure = gl.toneMappingExposure;

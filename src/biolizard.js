@@ -241,7 +241,14 @@ export class BiolizardEncounter {
     return padGlyph(family, action);
   }
   export() {
-    return cloneState(this.record);
+    const record = cloneState(this.record);
+    if (
+      record.session &&
+      this.audio.session === this.session &&
+      this.audio.track
+    )
+      record.session.musicTime = this.audio.track.elapsed;
+    return record;
   }
   hide() {
     this.active = false;
@@ -594,8 +601,9 @@ export class BiolizardEncounter {
         g.save().catch(() => g.ui.toast("Arena checkpoint could not save."));
       }
     }
-    this.audio.frame(s, playing, playing || g.ui.screen === "biolizard-result");
+    // Prepare the first visible frame before starting/resuming the audio clock.
     this.view?.frame(s, playing ? dt : 0);
+    this.audio.frame(s, playing, playing || g.ui.screen === "biolizard-result");
     this.updateHud();
     if (
       ["victory", "defeat"].includes(s.stage) &&
