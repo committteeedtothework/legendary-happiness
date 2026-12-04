@@ -169,11 +169,33 @@ try {
   );
   await page.keyboard.press("Escape");
   await page.locator("[data-action=world-tools]").click();
-  const download = page.waitForEvent("download");
+  const backupPath = join(profile, "shadow-world-backup.json");
+  await app.evaluate(({ BrowserWindow }, path) => {
+    globalThis.__shadowBackup = "pending";
+    BrowserWindow.getAllWindows()[0].webContents.session.once(
+      "will-download",
+      (_event, item) => {
+        item.setSavePath(path);
+        item.once("done", (_event, state) => {
+          globalThis.__shadowBackup = state;
+        });
+      },
+    );
+  }, backupPath);
   await page.locator("[data-action=backup-current]").click();
-  const backup = await download;
+  for (
+    let i = 0;
+    i < 100 &&
+    (await app.evaluate(() => globalThis.__shadowBackup)) === "pending";
+    i++
+  )
+    await page.waitForTimeout(100);
+  assert.equal(
+    await app.evaluate(() => globalThis.__shadowBackup),
+    "completed",
+  );
   const { readFile } = await import("node:fs/promises");
-  const data = JSON.parse(await readFile(await backup.path(), "utf8"));
+  const data = JSON.parse(await readFile(backupPath, "utf8"));
   assert.equal(data.player.xp, 143);
   assert.equal(data.biolizard.session, null);
   assert.deepEqual(data.biolizard.rift, rift);
