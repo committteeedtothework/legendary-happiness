@@ -23,6 +23,7 @@ const css = await Promise.all(
     "src/touch.css",
     "src/wyvern.css",
     "src/verity.css",
+    "src/biolizard.css",
   ].map((path) => readFile(path, "utf8")),
 );
 const style = await transform(css.join("\n"), {
@@ -50,6 +51,8 @@ const license =
   (await readFile("public/SUPPLIED-ASSETS-NOTICE.txt", "utf8")) +
   "\nSupplied Sketchfab Titan models and modifications:\n" +
   (await readFile("TITAN-ASSETS.md", "utf8")) +
+  "\nUser-supplied Shadow model:\n" +
+  (await readFile("public/models/shadow/NOTICE.txt", "utf8")) +
   "\nUser-supplied Giganto battle music:\n" +
   (await readFile("public/audio/giganto/NOTICE.txt", "utf8")) +
   "\nUser-supplied pre-fight recording:\n" +

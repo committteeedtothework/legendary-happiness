@@ -1,3 +1,9 @@
+# DCSMCRAFT 2.28.0 — Shadow and the Biolizard
+
+A separate Sonic Adventure 2 inspired battle reached through a Rift in Time and Space Anomaly. Play as the supplied rigged Shadow model, evade the Biolizard, grind its life-support pipe, chain pink targets and finish the low-gravity phase. The encounter has separate arena rings, keyboard/controller/touch controls, checkpoints, retry and safe Overworld return. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md).
+
+Use Pause → Summon Encounters → Biolizard · Shadow to place a safe nearby rift, or find one appearing naturally on clear Overworld ground. Available in singleplayer. [Downloads](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.28.0). Existing saves, other encounters, main and the deployed mobile version are preserved.
+
 # DCSMCRAFT 2.27.0 — Verity remaster and player improvements
 
 A bald Lord Verity reference recreation, full-song animation rebuilt from Horror Skunx's music video/tutorial, articulated player dancing, and a corrected 104 BPM clock synchronized with the supplied song. Existing active visits keep their previous scoring and saved progress. See [LORD-VERITY.md](LORD-VERITY.md).

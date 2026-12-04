@@ -1,3 +1,11 @@
+# Shadow and the Biolizard — 2.28.0
+
+The new focused suite checks fourteen encounter behaviors: supplied-model byte identity and attribution, legacy material conversion with unchanged texture/binary data, six-hit progression, fresh homing presses, pipe grinding, pink targets, low gravity, ring loss/recovery, jumping/somersaults, checkpoint validation, bounded movement and catalog/network restrictions. An input-only policy completes every phase without editing health, position, stage or time.
+
+The dedicated Chromium suite exercises the actual anomaly, textured Shadow rig, keyboard/controller/touch handoffs, paused time, save/reload and safe return, plus a full unaccelerated six-hit fight through keyboard events. The packaged runtime check uses an isolated profile and blocks external networking to verify the on-demand supplied model, its diffuse maps, save-and-quit/relaunch, preserved Overworld state and world-backup export.
+
+Commands: `node --test tests/biolizard.test.js`, `npx playwright test --config playwright.biolizard.config.js`, and after building `node tests/desktop/biolizard.mjs`. The release verification archive records the actual results. Windows executables remain unsigned and native Windows execution remains unverified on the Linux builder. Main and the deployed mobile release are preserved.
+
 # Verity remaster and player improvements — 2.27.0
 
 All **1,062 Node tests pass**. Focused checks cover the measured 104 BPM/0.08-second grid, full-song choreography data, finite 20-bone GLB animation, animated cane visibility, planted standing feet/cane orientation, and exact restoration of player mesh/armor/held-item visibility without extra ordinary draw calls. Active saved visits retain the previous 112 BPM/256-note scoring and completed-input cursor.

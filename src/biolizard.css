@@ -1,0 +1,267 @@
+#biolizard-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  color: #fff;
+  font-family: Arial, sans-serif;
+  text-shadow: 0 2px 3px #000;
+}
+#biolizard-hud[hidden],
+#biolizard-touch[hidden],
+#biolizard-rift-prompt[hidden] {
+  display: none;
+}
+.biolizard-active #hud,
+.biolizard-active #touch-controls,
+.biolizard-active #titan-portal-prompt,
+.biolizard-active #verity-hud,
+.biolizard-active #cycle-banner,
+.titan-active #biolizard-rift-prompt {
+  display: none !important;
+}
+.bio-status {
+  position: absolute;
+  left: 4%;
+  top: 4%;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  font-style: italic;
+  display: grid;
+  gap: 8px;
+}
+.bio-status > span {
+  font-size: 13px;
+  color: #ffb1ab;
+}
+.bio-status > strong {
+  font-size: 32px;
+}
+.bio-rings {
+  font-size: 32px;
+  color: #ffd258;
+}
+.bio-rings b {
+  color: #fff;
+}
+.bio-rings.empty b {
+  color: #ff5b68;
+}
+.bio-enemy {
+  position: absolute;
+  right: 4%;
+  top: 4%;
+  width: min(38vw, 430px);
+  text-align: right;
+}
+.bio-enemy > strong {
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+.bio-enemy > div {
+  margin: 9px 0;
+  height: 15px;
+  border: 3px solid #f7f4e5;
+  outline: 2px solid #111827;
+  background: #080f20;
+  transform: skewX(-8deg);
+}
+.bio-enemy i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #fbb6bc, #ff3548);
+  transition: width 0.35s;
+}
+.bio-enemy small {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: #d1dddf;
+}
+.bio-title {
+  position: absolute;
+  inset: 40% 0 auto;
+  text-align: center;
+  background: linear-gradient(90deg, transparent, #08151cbb, transparent);
+  padding: 20px;
+}
+.bio-title h1 {
+  font-size: clamp(24px, 5vw, 68px);
+  margin: 0;
+  font-style: italic;
+  letter-spacing: 0.08em;
+}
+.bio-title span {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  border-top: 2px solid #ffffff77;
+  padding: 9px;
+}
+.bio-objective {
+  position: absolute;
+  bottom: 8%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  width: min(90%, 700px);
+  padding: 12px 16px;
+  background: linear-gradient(90deg, transparent, #07101bcb, transparent);
+}
+.bio-objective b {
+  display: block;
+  font-size: clamp(17px, 2.2vw, 25px);
+  letter-spacing: 0.03em;
+}
+.bio-objective span {
+  display: block;
+  margin-top: 7px;
+  color: #d1dbe5;
+  font-size: 13px;
+}
+.bio-controls {
+  position: absolute;
+  bottom: 2%;
+  left: 3%;
+  right: 3%;
+  text-align: center;
+  color: #d3dbe6;
+  font-size: 11px;
+}
+.bio-target {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: 54px;
+  line-height: 45px;
+  color: #9bff8d;
+  text-shadow: 0 0 10px #3dff67;
+}
+.bio-target small {
+  display: block;
+  text-align: center;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.bio-target[hidden],
+.bio-title[hidden] {
+  display: none;
+}
+.bio-pause {
+  position: absolute;
+  right: 4%;
+  bottom: 3%;
+  pointer-events: auto;
+  width: 40px;
+  min-height: 36px;
+  background: #07101baa;
+  border: 1px solid #aab4bc;
+  color: white;
+}
+.bio-dialog p {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.bio-dialog h2 {
+  color: #ffd0d0;
+}
+#biolizard-rift-prompt {
+  position: absolute;
+  z-index: 16;
+  bottom: 23%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #101a2de8;
+  border: 1px solid #9ed6e6;
+  border-radius: 3px;
+  color: #defaff;
+  padding: 11px 20px;
+  font-size: 14px;
+  box-shadow: 0 0 28px #69caed36;
+  max-width: 90%;
+  white-space: normal;
+}
+#biolizard-touch {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  touch-action: none;
+}
+.bio-dpad,
+.bio-touch-actions {
+  position: absolute;
+  bottom: 9%;
+  display: grid;
+  gap: 7px;
+  pointer-events: auto;
+}
+.bio-dpad {
+  left: 3%;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(2, 44px);
+}
+.bio-dpad button:first-child {
+  grid-column: 2;
+}
+.bio-dpad button:nth-child(2) {
+  grid-column: 1;
+  grid-row: 2;
+}
+.bio-dpad button:nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+}
+.bio-dpad button:nth-child(4) {
+  grid-column: 3;
+  grid-row: 2;
+}
+.bio-touch-actions {
+  right: 3%;
+  grid-template-columns: repeat(2, 62px);
+}
+#biolizard-touch button {
+  min-height: 44px;
+  border: 1px solid #b5c3d77a;
+  background: #111c32ab;
+  color: #fff;
+  border-radius: 8px;
+  font-size: 12px;
+  user-select: none;
+  touch-action: none;
+}
+@media (max-width: 700px) {
+  .bio-status > strong,
+  .bio-rings {
+    font-size: 23px;
+  }
+  .bio-enemy {
+    width: 45vw;
+  }
+  .bio-enemy > strong {
+    font-size: 12px;
+  }
+  .bio-enemy small {
+    font-size: 7px;
+  }
+  .bio-objective {
+    bottom: 27%;
+    padding: 8px;
+  }
+  .bio-objective span {
+    font-size: 11px;
+  }
+  .bio-controls {
+    font-size: 8px;
+    bottom: 2%;
+    padding-right: 40px;
+  }
+  .bio-pause {
+    bottom: 2%;
+  }
+  .bio-title h1 {
+    font-size: 29px;
+  }
+  .bio-title span {
+    font-size: 10px;
+  }
+}

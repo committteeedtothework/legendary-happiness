@@ -21,6 +21,8 @@ import { touchConfig, isTouchDevice, MOBILE_DEFAULTS } from "./touch-data.js";
 import { InputPrompts } from "./input-prompts.js";
 import { installMobileApp } from "./mobile-app.js";
 import { GigantoEncounter } from "./giganto.js";
+import { BiolizardEncounter } from "./biolizard.js";
+import "./biolizard.css";
 import { restoreEmbeddedArrows } from "./embedded-arrows.js";
 import { playWorldSound } from "./spatial-audio.js";
 import { releaseEditionWeapon } from "./edition-combat.js";
@@ -245,6 +247,7 @@ class Game {
     this.friends = new FriendsClient(this);
     this.jukebox = new Jukebox(this);
     this.chat = new ChatSystem(this);
+    this.biolizard = new BiolizardEncounter(this);
     this.giganto = new GigantoEncounter(this);
     this.verity = new VerityEncounter(this);
     this.controller = new ControllerInput(this);
@@ -500,6 +503,7 @@ class Game {
     });
   }
   async newWorld({ name, seed, mode, difficulty, ...options }) {
+    this.biolizard?.clear();
     this.verity?.clear();
     this.giganto.clear();
     this.multiplayer?.disconnect();
@@ -573,6 +577,7 @@ class Game {
     this.ui.loading("Loading world…");
     try {
       const { data, recovered } = await this.store.load(id);
+      this.biolizard?.clear();
       this.verity?.clear();
     this.giganto.clear();
       this.standProjectiles = [];
@@ -635,6 +640,7 @@ class Game {
       this.renderer.loadAround(this.player.x, this.player.z, 2, 9);
       this.active = true;
       this.giganto.load(data.giganto);
+      this.biolizard.load(data.biolizard);
       restoreTitanAchievements(this,data.giganto);
       this.lastAutoSave = this.elapsed;
       if (this.player.health <= 0) {
@@ -654,6 +660,7 @@ class Game {
     return cloneState({
       format: 1,
       giganto: this.giganto.export(),
+      biolizard: this.biolizard.export(),
       dimension: this.dimension,
       realms: Object.fromEntries(
         Object.entries(this.realms).map(([dim, state]) => [
@@ -715,6 +722,7 @@ class Game {
     try {
       await this.save();
       this.multiplayer?.disconnect();
+      this.biolizard?.hide();
       this.active = false;
       this.ui.title();
     } catch (e) {
@@ -1581,6 +1589,10 @@ class Game {
     this.achievementView.frame(dt);
     this.endJournal.frame();
     this.verity.frame(dt);
+    if (this.active && this.biolizard?.active) {
+      this.biolizard.frame(dt);
+      return;
+    }
     if(!this.multiplayer?.watch.target){this.controller?.frame(dt);this.touch?.frame(dt);}
     if (this.active && this.giganto?.active) {
       this.multiplayer?.frame(now,dt);
@@ -1591,6 +1603,7 @@ class Game {
       return;
     }
     this.giganto?.overworld(dt);
+    this.biolizard?.overworld(dt);
     if (
       this.active &&
       (this.running ||

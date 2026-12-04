@@ -1,0 +1,7 @@
+Shadow (Sonic X Shadow Generations)
+User-supplied GLB by Guilherme Navarro (guinavarro.al).
+Source: https://sketchfab.com/3d-models/shadow-sonic-x-shadow-generations-7c0a7ff34e444ebd9ebaff97c6e703b0
+License stated in GLB metadata: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Original supplied geometry, textures and skeleton are preserved. DCSMCRAFT adds procedural skeletal animation at runtime. Sonic and Shadow are characters of SEGA.
+Biolizard and its chamber are original reference recreations; no extracted boss assets or soundtrack are included.

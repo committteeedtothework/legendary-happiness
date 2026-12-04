@@ -43,3 +43,6 @@ src/verity-model-data.js
 
 # Rebuilt from the user-supplied encounter recording.
 src/verity-audio-data.js
+
+# Rebuilt from the supplied Shadow GLB.
+src/shadow-model-data.js

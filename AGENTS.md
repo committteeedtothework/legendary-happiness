@@ -105,3 +105,11 @@ world generation, supplied media, main and the deployed mobile release.
 Separate source/download branch publishing remains authorized. Describe any
 unverified choreography accurately; do not claim a video match without viewing
 the relevant source footage.
+
+The current user authorizes a separate Shadow versus Biolizard encounter inspired
+by Sonic Adventure 2, web/reference-image research, the supplied Shadow GLB and
+new animation, and a visible Overworld Rift in Time and Space Anomaly entrance.
+The fight and its controls/rendering/audio remain separate from Overworld play
+and existing Titan arenas. Necessary save, input, catalog, build, verification and
+separate release updates are in scope; main/mobile and other supplied assets,
+world generation, existing saves and encounter tuning remain unchanged.

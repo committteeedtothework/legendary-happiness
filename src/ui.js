@@ -878,6 +878,7 @@ export class UI {
     this.refreshSaveStatus();
   }
   pause(message = "") {
+    if (this.game.biolizard?.active) return this.game.biolizard.pauseMenu();
     if (this.game.giganto?.active) return this.game.giganto.pauseMenu();
     this.game.running = false;
     this.setScreen(

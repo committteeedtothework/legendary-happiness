@@ -14,6 +14,14 @@ import { findCaveFloor } from "./cave-life.js";
 // Add each new encounter here. The menu and dispatch share these definitions.
 export const ENCOUNTERS = [
   {
+    id: "biolizard",
+    name: "Biolizard · Shadow",
+    dimension: "overworld",
+    description: "Open a Rift in Time and Space Anomaly to a separate arena.",
+    unavailable: (g) => g.multiplayer?.connected ? "Available in singleplayer." : "",
+    summon: (g) => g.biolizard?.summonRift() || false,
+  },
+  {
     id: "giganto",
     name: "Giganto",
     dimension: "overworld",
@@ -234,6 +242,8 @@ export function encounterUnavailable(g, entry) {
   if (
     g.giganto?.active ||
     g.giganto?.pending ||
+    g.biolizard?.active ||
+    g.biolizard?.pending ||
     activeTrial(g) ||
     danceLocked(g.player)
   )

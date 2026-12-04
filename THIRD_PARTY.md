@@ -123,3 +123,7 @@ Electron 45.3.0 is distributed under its MIT license with Chromium and other com
 ## Gameplay polish — 2.22.0
 
 Animal vocal models and critical-star geometry are original synthesized/procedural assets. Minecraft Wiki and Animal Diversity Web were consulted for mechanics and species-call descriptions; no media or source code was copied. See GAMEPLAY-POLISH.md for reference links.
+
+## User-supplied Shadow model
+
+Shadow (Sonic X Shadow Generations), by Guilherme Navarro (guinavarro.al). GLB metadata identifies CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Source: https://sketchfab.com/3d-models/shadow-sonic-x-shadow-generations-7c0a7ff34e444ebd9ebaff97c6e703b0 . Supplied geometry, textures and skeleton are unchanged; DCSMCRAFT adds procedural skeletal animation. See public/models/shadow/NOTICE.txt and SHADOW-BIOLIZARD.md.

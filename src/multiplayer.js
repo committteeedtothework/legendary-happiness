@@ -196,6 +196,8 @@ export class Multiplayer {
     this.pending = new Map();
   }
   async connect({ server, name, invite, hubToken, friendsOnly=false }) {
+    if (this.game.biolizard?.active || this.game.biolizard?.pending)
+      throw new Error("Return from the Biolizard encounter before opening co-op.");
     if (this.game.giganto?.active)
       throw new Error(
         "Return from the singleplayer Titan encounter before opening co-op.",

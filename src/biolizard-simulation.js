@@ -1,0 +1,526 @@
+// Isolated Adventure 2 inspired encounter. No Overworld entities or inventory.
+export const BIO = Object.freeze({
+  health: 6,
+  inner: 22,
+  outer: 33,
+  jump: 12,
+  gravity: 27,
+});
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const angleDelta = (a, b) =>
+  Math.atan2(Math.sin(a - b), Math.cos(a - b));
+const emit = (s, type, extra = {}) => s.events.push({ type, ...extra });
+export function biolizardSession() {
+  return {
+    schema: 1,
+    time: 0,
+    stage: "intro",
+    age: 0,
+    hp: BIO.health,
+    rings: 30,
+    bossYaw: 0,
+    cycle: 0,
+    shot: 0,
+    invulnerable: 0,
+    action: "idle",
+    actionAge: 0,
+    player: {
+      angle: 0,
+      radius: 28,
+      x: 0,
+      y: 0,
+      z: 28,
+      vy: 0,
+      speed: 0,
+      yaw: Math.PI,
+    },
+    projectiles: [],
+    eggs: [],
+    scattered: [],
+    collected: [],
+    events: [],
+    previous: {},
+    hits: 0,
+    damage: 0,
+    rail: null,
+    homing: null,
+    returnReady: false,
+  };
+}
+function stage(s, value) {
+  s.stage = value;
+  s.age = 0;
+  s.shot = 0;
+  emit(s, "stage", { stage: value });
+}
+export function weakPoint(s) {
+  return {
+    x: Math.sin(s.bossYaw) * -1,
+    y: 8.6,
+    z: Math.cos(s.bossYaw) * -1,
+    kind: "core",
+  };
+}
+export function railStart(s) {
+  return {
+    x: Math.sin(s.bossYaw) * 23,
+    y: 1.4,
+    z: Math.cos(s.bossYaw) * 23,
+    kind: "rail",
+  };
+}
+export function biolizardTargets(s) {
+  const p = s.player;
+  const targets =
+    s.stage === "exposed"
+      ? [railStart(s)]
+      : ["eggs", "gravity"].includes(s.stage)
+        ? s.eggs.filter((e) => !e.used).map((e) => ({ ...e, kind: "egg" }))
+        : [];
+  if (["exposed", "eggs", "gravity"].includes(s.stage))
+    targets.push(weakPoint(s));
+  return targets
+    .filter((t) => {
+      const distance = Math.hypot(t.x - p.x, t.y - p.y, t.z - p.z);
+      if (t.kind === "core")
+        return (
+          !s.rail &&
+          (s.stage === "exposed" ? p.y > 6 : p.y > 5) &&
+          distance < 14
+        );
+      if (t.kind === "rail") return !s.rail && p.y > 0.2 && distance < 8;
+      return !s.rail && p.y > 0.2 && distance < 14 && t.y > p.y - 0.4;
+    })
+    .sort((a, b) =>
+      a.kind === "core"
+        ? -1
+        : b.kind === "core"
+          ? 1
+          : Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) -
+            Math.hypot(b.x - p.x, b.y - p.y, b.z - p.z),
+    );
+}
+function startEggs(s, gravity = false) {
+  stage(s, gravity ? "gravity" : "eggs");
+  s.eggs = [];
+  for (let path = 0; path < 6; path++)
+    for (let i = 0; i < 3; i++) {
+      const angle = (path * Math.PI) / 3 + s.bossYaw,
+        r = 21 - i * 5.4;
+      s.eggs.push({
+        id: path * 3 + i,
+        x: Math.sin(angle) * r,
+        y: 2.5 + i * 2.45,
+        z: Math.cos(angle) * r,
+        used: false,
+      });
+    }
+  if (gravity) {
+    s.player.y = Math.max(2.8, s.player.y);
+    s.player.vy = 1;
+  }
+}
+export function hurtBiolizardPlayer(s, cause) {
+  if (
+    s.invulnerable > 0 ||
+    ["intro", "victory", "defeat", "hit"].includes(s.stage) ||
+    s.homing ||
+    s.rail
+  )
+    return false;
+  s.damage++;
+  s.invulnerable = 2.1;
+  s.action = "hurt";
+  s.actionAge = 0;
+  if (!s.rings) {
+    stage(s, "defeat");
+    emit(s, "defeat");
+    return true;
+  }
+  const lost = Math.min(20, s.rings);
+  s.rings = 0;
+  s.scattered = Array.from({ length: lost }, (_, i) => ({
+    angle: s.player.angle + (i - lost / 2) * 0.025,
+    radius: clamp(s.player.radius + Math.sin(i * 2.4) * 2, 23, 32),
+    age: 0,
+  }));
+  emit(s, "damage", { cause });
+  return true;
+}
+function coreHit(s) {
+  s.hp = Math.max(0, s.hp - 1);
+  s.hits++;
+  s.projectiles = [];
+  s.eggs = [];
+  s.rail = null;
+  s.homing = null;
+  s.player.radius = 28;
+  s.player.x = Math.sin(s.player.angle) * 28;
+  s.player.z = Math.cos(s.player.angle) * 28;
+  s.player.y = 1.8;
+  s.player.vy = 5;
+  s.invulnerable = 2.5;
+  stage(s, s.hp ? "hit" : "victory");
+  emit(s, "boss-hit");
+}
+function projectile(s) {
+  const angle = s.player.angle;
+  s.projectiles.push({
+    x: Math.sin(s.bossYaw) * 18,
+    z: Math.cos(s.bossYaw) * 18,
+    y: s.shot % 2 ? 1.9 : 0.6,
+    vx: 0,
+    vz: 0,
+    age: 0,
+    high: !!(s.shot % 2),
+  });
+  const q = s.projectiles.at(-1),
+    d = Math.hypot(s.player.x - q.x, s.player.z - q.z) || 1,
+    speed = 13 + (6 - s.hp) * 1.2;
+  q.vx = ((s.player.x - q.x) / d) * speed;
+  q.vz = ((s.player.z - q.z) / d) * speed;
+  q.targetAngle = angle;
+  s.shot++;
+  emit(s, "shot", { high: q.high });
+}
+export function stepBiolizard(s, input = {}, dt = 1 / 60) {
+  if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) return;
+  s.events = [];
+  const fresh = (k) => !!input[k] && !s.previous[k];
+  const jump = fresh("jump"),
+    attack = fresh("attack"),
+    p = s.player;
+  s.previous = { jump: !!input.jump, attack: !!input.attack };
+  if (["victory", "defeat"].includes(s.stage)) {
+    s.age += dt;
+    s.returnReady = s.stage === "victory" && s.age > 2.5;
+    return;
+  }
+  s.time += dt;
+  s.age += dt;
+  s.actionAge += dt;
+  s.invulnerable = Math.max(0, s.invulnerable - dt);
+  if (s.stage === "intro") {
+    if (s.age > 3.5) stage(s, "chase");
+    return;
+  }
+  if (s.stage === "hit") {
+    if (s.age > 1.7) {
+      s.cycle++;
+      stage(s, s.hp === 1 ? "gravity" : "chase");
+      if (s.hp === 1) startEggs(s, true);
+    }
+    return;
+  }
+  if (s.homing) {
+    const h = s.homing;
+    h.age += dt;
+    const t = clamp(h.age / 0.24, 0, 1),
+      a = t * t * (3 - 2 * t);
+    for (const k of ["x", "y", "z"])
+      p[k] = h.from[k] + (h.to[k] - h.from[k]) * a;
+    s.action = "homing";
+    if (t >= 1) {
+      s.homing = null;
+      p.angle = Math.atan2(p.x, p.z);
+      p.radius = Math.hypot(p.x, p.z);
+      if (h.to.kind === "core") coreHit(s);
+      else if (h.to.kind === "rail") {
+        s.rail = { age: 0, from: { x: p.x, y: p.y, z: p.z } };
+        emit(s, "grind");
+      } else {
+        const egg = s.eggs.find((e) => e.id === h.to.id);
+        if (egg) egg.used = true;
+        p.vy = 7.5;
+        emit(s, "egg");
+      }
+    }
+    return;
+  }
+  if (s.rail) {
+    s.rail.age += dt;
+    const t = clamp(s.rail.age / 1.15, 0, 1),
+      to = weakPoint(s);
+    p.x = s.rail.from.x + (to.x - s.rail.from.x) * t;
+    p.z = s.rail.from.z + (to.z - s.rail.from.z) * t;
+    p.y = 1.4 + 7.6 * t;
+    s.action = "grind";
+    if (t >= 1) {
+      s.rail = null;
+      p.angle = Math.atan2(p.x, p.z);
+      p.radius = Math.hypot(p.x, p.z);
+      p.vy = 4.5;
+      emit(s, "launch");
+    }
+    return;
+  }
+  const airborne = p.y > 0.08;
+  if ((attack || (jump && airborne)) && !s.homing) {
+    const target = biolizardTargets(s)[0];
+    if (target) {
+      s.homing = { age: 0, from: { x: p.x, y: p.y, z: p.z }, to: target };
+      s.action = "homing";
+      s.actionAge = 0;
+      emit(s, "homing");
+      return;
+    }
+  }
+  if (jump && !airborne) {
+    p.vy = BIO.jump;
+    s.action = "jump";
+    s.actionAge = 0;
+    emit(s, "jump");
+  }
+  const mx = clamp(Number(input.x) || 0, -1, 1),
+    my = clamp(Number(input.y) || 0, -1, 1),
+    n = Math.max(1, Math.hypot(mx, my));
+  const speed = input.slide ? 8 : input.boost ? 19 : 12;
+  p.speed += (Math.hypot(mx, my) * speed - p.speed) * Math.min(1, dt * 10);
+  p.angle += (((mx / n) * speed) / Math.max(10, p.radius)) * dt;
+  const inner =
+    s.stage === "gravity"
+      ? 9
+      : airborne && ["eggs", "exposed"].includes(s.stage)
+        ? 0.5
+        : BIO.inner;
+  p.radius = clamp(p.radius - (my / n) * speed * dt, inner, BIO.outer);
+  p.x = Math.sin(p.angle) * p.radius;
+  p.z = Math.cos(p.angle) * p.radius;
+  if (s.stage === "gravity") {
+    p.vy += (input.jump ? 5 : 1.3) * dt;
+    p.vy = clamp(p.vy - 1.2 * dt, -1.8, 2.5);
+    p.y = clamp(p.y + p.vy * dt, 2.8, 11);
+  } else {
+    p.y = Math.max(0, p.y + p.vy * dt);
+    p.vy -= BIO.gravity * dt;
+    if (p.y === 0) p.vy = 0;
+  }
+  if (mx || my)
+    p.yaw = Math.atan2(
+      mx * Math.cos(p.angle) - my * Math.sin(p.angle),
+      -mx * Math.sin(p.angle) - my * Math.cos(p.angle),
+    );
+  if (s.action !== "hurt" || s.actionAge > 0.5)
+    s.action =
+      p.y > 0.15
+        ? "jump"
+        : input.slide
+          ? "slide"
+          : p.speed > 1
+            ? "skate"
+            : "idle";
+  if (s.stage === "chase") {
+    s.bossYaw += clamp(
+      angleDelta(p.angle, s.bossYaw),
+      -dt * (0.42 + (6 - s.hp) * 0.04),
+      dt * (0.42 + (6 - s.hp) * 0.04),
+    );
+    const head = Math.abs(angleDelta(p.angle, s.bossYaw)),
+      tail = Math.abs(angleDelta(p.angle, s.bossYaw + Math.PI));
+    if (
+      (head < 0.16 || tail < 0.14) &&
+      p.radius < 29 &&
+      p.y < 2.7 &&
+      s.age > 1.5
+    )
+      hurtBiolizardPlayer(s, head < tail ? "mouth" : "tail");
+    if (s.age > 9.5 - (6 - s.hp) * 0.45)
+      stage(s, s.hp < 6 ? "barrage" : "exposed");
+  } else if (s.stage === "barrage") {
+    if (s.age > 0.8 + s.shot * 0.72 && s.shot < 6 + (6 - s.hp)) projectile(s);
+    if (s.age > 6.8 + (6 - s.hp) * 0.4) {
+      if (s.hp <= 3) startEggs(s);
+      else stage(s, "exposed");
+    }
+  } else if (s.stage === "exposed" && s.age > 13) stage(s, "chase");
+  else if (s.stage === "eggs" && s.age > 20) {
+    s.eggs = [];
+    stage(s, "chase");
+  } else if (s.stage === "gravity") {
+    if (s.age > 0.9 + s.shot * 1.3) projectile(s);
+    if (s.age > 30) {
+      startEggs(s, true);
+      s.shot = 0;
+    }
+  }
+  for (const q of s.projectiles) {
+    q.age += dt;
+    q.x += q.vx * dt;
+    q.z += q.vz * dt;
+    if (
+      Math.hypot(q.x - p.x, q.z - p.z) < 1.3 &&
+      Math.abs(q.y - (p.y + (input.slide ? 0.35 : 0.9))) <
+        (input.slide ? 0.4 : 1.05)
+    )
+      hurtBiolizardPlayer(s, "energy");
+  }
+  s.projectiles = s.projectiles.filter(
+    (q) => q.age < 5 && Math.hypot(q.x, q.z) < 42,
+  );
+  // The two narrow water channels divide the circular walkway.
+  const channel = Math.min(
+    Math.abs(angleDelta(p.angle, Math.PI / 2)),
+    Math.abs(angleDelta(p.angle, -Math.PI / 2)),
+  );
+  if (channel < 0.032 && p.y < 0.25 && s.stage !== "gravity") {
+    hurtBiolizardPlayer(s, "water");
+    p.y = 0.6;
+    p.vy = 7;
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = (i * Math.PI) / 16,
+      r = 31;
+    if (
+      !s.collected.includes(i) &&
+      Math.hypot(p.x - Math.sin(a) * r, p.z - Math.cos(a) * r) < 1.5 &&
+      p.y < 1.5
+    ) {
+      s.collected.push(i);
+      s.rings++;
+      emit(s, "ring");
+    }
+  }
+  s.scattered = s.scattered.filter((r) => {
+    r.age += dt;
+    if (
+      r.age > 0.6 &&
+      p.y < 1.8 &&
+      Math.hypot(
+        p.x - Math.sin(r.angle) * r.radius,
+        p.z - Math.cos(r.angle) * r.radius,
+      ) < 1.8
+    ) {
+      s.rings++;
+      emit(s, "ring");
+      return false;
+    }
+    return r.age < 8;
+  });
+}
+// Reject malformed records wholesale; a bad arena checkpoint cannot damage a world.
+export function restoreBiolizardSession(data) {
+  if (!data || data.schema !== 1) return null;
+  try {
+    const s = JSON.parse(JSON.stringify(data));
+    if (
+      ![
+        "intro",
+        "chase",
+        "barrage",
+        "exposed",
+        "eggs",
+        "gravity",
+        "hit",
+        "victory",
+        "defeat",
+      ].includes(s.stage)
+    )
+      return null;
+    if (
+      !Number.isInteger(s.hp) ||
+      s.hp < 0 ||
+      s.hp > 6 ||
+      !Number.isInteger(s.rings) ||
+      s.rings < 0 ||
+      s.rings > 999
+    )
+      return null;
+    if ((s.stage === "victory") !== (s.hp === 0)) return null;
+    for (const k of ["cycle", "shot", "hits", "damage"])
+      if (!Number.isInteger(s[k]) || s[k] < 0 || s[k] > 1e6) return null;
+    if (
+      !["idle", "jump", "skate", "slide", "homing", "grind", "hurt"].includes(
+        s.action,
+      )
+    )
+      return null;
+    for (const n of [
+      s.time,
+      s.age,
+      s.bossYaw,
+      s.invulnerable,
+      s.actionAge,
+      s.player?.x,
+      s.player?.y,
+      s.player?.z,
+      s.player?.vy,
+      s.player?.angle,
+      s.player?.radius,
+      s.player?.yaw,
+      s.player?.speed,
+    ])
+      if (!Number.isFinite(n) || Math.abs(n) > 1e7) return null;
+    if (
+      Math.hypot(s.player.x, s.player.z) > 40 ||
+      s.player.y < 0 ||
+      s.player.y > 16
+    )
+      return null;
+    for (const k of ["projectiles", "eggs", "scattered", "collected"])
+      if (!Array.isArray(s[k]) || s[k].length > 100) return null;
+    for (const q of [...s.projectiles, ...s.eggs])
+      if (
+        ![q.x, q.y, q.z].every(Number.isFinite) ||
+        Math.hypot(q.x, q.z) > 65 ||
+        q.y < 0 ||
+        q.y > 20
+      )
+        return null;
+    for (const q of s.projectiles)
+      if (
+        ![q.vx, q.vz, q.age].every(Number.isFinite) ||
+        Math.hypot(q.vx, q.vz) > 100 ||
+        q.age < 0 ||
+        q.age > 6
+      )
+        return null;
+    for (const e of s.eggs)
+      if (
+        !Number.isInteger(e.id) ||
+        e.id < 0 ||
+        e.id > 17 ||
+        typeof e.used !== "boolean"
+      )
+        return null;
+    for (const r of s.scattered)
+      if (
+        ![r.angle, r.radius, r.age].every(Number.isFinite) ||
+        r.radius < 20 ||
+        r.radius > 34 ||
+        r.age < 0 ||
+        r.age > 9
+      )
+        return null;
+    if (s.collected.some((n) => !Number.isInteger(n) || n < 0 || n > 31))
+      return null;
+    s.collected = [...new Set(s.collected)];
+    s.invulnerable = Math.max(0, Math.min(2.5, s.invulnerable));
+    if (
+      s.rail &&
+      (!Number.isFinite(s.rail.age) ||
+        ![s.rail.from?.x, s.rail.from?.y, s.rail.from?.z].every(
+          Number.isFinite,
+        ))
+    )
+      return null;
+    if (
+      s.homing &&
+      (!Number.isFinite(s.homing.age) ||
+        ![
+          s.homing.from?.x,
+          s.homing.from?.y,
+          s.homing.from?.z,
+          s.homing.to?.x,
+          s.homing.to?.y,
+          s.homing.to?.z,
+        ].every(Number.isFinite) ||
+        !["core", "rail", "egg"].includes(s.homing.to.kind))
+    )
+      return null;
+    s.events = [];
+    s.previous = {};
+    return s;
+  } catch {
+    return null;
+  }
+}

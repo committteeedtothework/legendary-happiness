@@ -1,3 +1,7 @@
+# Shadow / Biolizard 2.28.0 build notes
+
+The supplied Shadow GLB is checked in at `public/models/shadow/shadow.glb`. Predev/pretest/browser prebuilds run `scripts/embed-shadow.mjs`; the desktop local-asset builder uses the same GLB as an on-demand offline asset. Legacy specular/glossiness materials convert in memory for Three.js; the source file and binary textures/geometry remain unchanged. No external model service or paid generation is needed. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md).
+
 # Lord Verity — 2.25.1
 
 Use Node 24.22.1/npm 11.9.0. Prebuild/pretest hooks embed the committed original Lord Verity GLB and the exact user-supplied MP3. Blender is needed only to regenerate the original mesh. Local/mobile packaging substitutes hashed asset URLs for model/audio data.
