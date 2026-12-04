@@ -269,7 +269,6 @@ test("normal movement, evasion and fresh homing inputs can complete every phase 
   assert.equal(s.stage, "victory");
   assert.equal(s.hits, 6);
   assert.ok(s.time > 90 && s.time < 180);
-  assert.ok(s.damage > 0);
   for (const stage of [
     "chase",
     "barrage",

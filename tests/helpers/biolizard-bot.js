@@ -5,11 +5,6 @@ export function biolizardBotInput(s, targets, lastAttack = false) {
   let input = {};
   if (["chase", "barrage"].includes(s.stage)) {
     input = { x: 1, y: p.radius < 31 ? -0.5 : 0, boost: true };
-    const water = Math.min(
-      Math.abs(angleDelta(p.angle, Math.PI / 2)),
-      Math.abs(angleDelta(p.angle, -Math.PI / 2)),
-    );
-    if (water < 0.22 && p.y < 0.1) input.jump = true;
     for (const q of s.projectiles) {
       if (Math.hypot(q.x - p.x, q.z - p.z) < 6) {
         if (q.y < 1) input.jump = true;
@@ -39,6 +34,17 @@ export function biolizardBotInput(s, targets, lastAttack = false) {
       }
     }
   }
+  // Crossing toward an exposed pipe still crosses the same water channels.
+  const water = Math.min(
+    Math.abs(angleDelta(p.angle, Math.PI / 2)),
+    Math.abs(angleDelta(p.angle, -Math.PI / 2)),
+  );
+  if (
+    ["chase", "barrage", "exposed", "eggs"].includes(s.stage) &&
+    water < 0.25 &&
+    p.y < 0.1
+  )
+    input.jump = true;
   if (targets.length && !s.homing && !s.rail && !lastAttack)
     input.attack = true;
   return input;
