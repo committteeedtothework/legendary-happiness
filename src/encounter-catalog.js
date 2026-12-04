@@ -18,7 +18,12 @@ export const ENCOUNTERS = [
     name: "Biolizard · Shadow",
     dimension: "overworld",
     description: "Open a Rift in Time and Space Anomaly to a separate arena.",
-    unavailable: (g) => g.multiplayer?.connected ? "Available in singleplayer." : "",
+    unavailable: (g) =>
+      g.multiplayer?.connected
+        ? "Available in singleplayer."
+        : g.biolizard?.collapse
+          ? "Resume play to let the rift close."
+          : "",
     summon: (g) => g.biolizard?.summonRift() || false,
   },
   {

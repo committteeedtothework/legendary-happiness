@@ -249,6 +249,11 @@ test("the encounter catalog opens the anomaly and refuses overlapping or network
   g.biolizard.active = true;
   assert.match(encounterUnavailable(g, entry), /current encounter/);
   g.biolizard.active = false;
+  g.biolizard.collapse = {};
+  assert.match(encounterUnavailable(g, entry), /let the rift close/);
+  assert.equal(summonEncounter(g, "biolizard").ok, false);
+  assert.equal(summons, 1);
+  g.biolizard.collapse = null;
   g.multiplayer = { connected: true };
   assert.match(encounterUnavailable(g, entry), /singleplayer/);
 });
