@@ -39,7 +39,7 @@ try{
  assert.equal(await page.evaluate(()=>dcsmcraft.player.verityDance.id),before.id);
  await page.waitForFunction(()=>dcsmcraft.verity.music.media&&!dcsmcraft.verity.music.media.paused);
  assert.ok(await page.evaluate(()=>dcsmcraft.verity.music.media.offset>=77.6));
- await page.evaluate(()=>{dcsmcraft.world.settlements['lord-verity'].active.age=2.4+140.8058-.1;});
+ await page.evaluate(()=>{dcsmcraft.world.settlements['lord-verity'].active.age=2.4+140.8058-.1;dcsmcraft.verity.music.media.currentTime=140.8058-.1;});
  await page.waitForFunction(()=>!dcsmcraft.player.verityDance&&dcsmcraft.verity.music.state==='idle',null,{timeout:45000});
  const after=await page.evaluate(()=>({x:dcsmcraft.player.x,y:dcsmcraft.player.y,z:dcsmcraft.player.z,camera:dcsmcraft.cameraMode,music:dcsmcraft.verity.music.state}));
  assert.equal(after.x,before.x);assert.equal(after.z,before.z);assert.equal(after.camera,before.camera);assert.equal(after.music,'idle');assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
