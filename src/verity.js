@@ -7,6 +7,9 @@ import {
   verityNoteIndex,
   verityHitBeat,
   verityStickStep,
+  verityBeat,
+  verityBeatCount,
+  verityBeatTime,
 } from "./verity-simulation.js";
 import { VerityMusic } from "./verity-music.js";
 import { buttonName, inputDevice } from "./input-prompts.js";
@@ -61,12 +64,12 @@ export class VerityEncounter {
       ["left", "←"],
       ["kick", "↑"],
       ["right", "→"],
-      ["clap", "Clap"],
+      ["clap", "↓"],
     ]) {
       const b = document.createElement("button");
       b.textContent = text;
       b.type = "button";
-      b.setAttribute("aria-label", step);
+      b.setAttribute("aria-label", step === "kick" ? "up" : step === "clap" ? "down" : step);
       b.onpointerdown = (e) => {
         e.preventDefault();
         if (this.touchPointers.has(step)) return;
@@ -138,7 +141,16 @@ export class VerityEncounter {
     const time =
       (this.renderDance?.time ?? d.time) +
       (eventTime - (this.renderedAt ?? eventTime)) / 1000;
-    if (verityHitBeat(d, step, time) < 0) return false;
+    if (verityHitBeat(d, step, time) < 0) {
+      if (d.phase === "dance" && verityNoteIndex(d) < verityBeatCount(d)) {
+        const expected = VERITY.steps[verityNoteIndex(d) % VERITY.steps.length];
+        const offset = d.choreography === 1 ? 0 : VERITY.beatOffset;
+        const error = time - verityBeatTime(d, Math.round((time - offset) / verityBeat(d)));
+        this.inputFeedback = { text: step !== expected ? "FOLLOW THE HIGHLIGHTED INPUT" : error < 0 ? "EARLY" : "LATE", until: now + 450 };
+      }
+      return false;
+    }
+    this.inputFeedback = null;
     if (this.g.multiplayer?.isGuest)
       return this.g.multiplayer.command("verity", { step, time });
     const ok = scoreVerityStep(this.g, this.g.player, step, time);
@@ -154,12 +166,14 @@ export class VerityEncounter {
       this.stickStep = verityStickStep(g.controller?.raw?.move, null);
       g.resetControls();
       this.music.begin(d.id, {
+        deferPlay: d.choreography === 2 && d.phase === "arrival",
         resumeAt:
           (g.world.settlements?.["lord-verity"]?.active?.age || 0) >
           VERITY.arrival
-            ? g.world.settlements["lord-verity"].active.age
+            ? g.world.settlements["lord-verity"].active.age - (d.choreography === 2 ? VERITY.arrival : 0)
             : 0,
       });
+      this.musicLoadingAt = performance.now();
       g.mouseDown = g.rightMouseDown = false;
       g.mining = 0;
       g.audio.music?.silence();
@@ -172,7 +186,8 @@ export class VerityEncounter {
       this.music.state === "error" ? "Music Options" : "Play Song";
     this.hud.hidden = !active;
     this.touch.hidden = !active || !g.running || inputDevice(g) !== "touch";
-    this.music.update(active, g.running && g.ui.screen === "play");
+    this.music.deferPlay = active && d.choreography === 2 && d.phase === "arrival";
+    this.music.update(active, g.running && g.ui.screen === "play" && !this.music.deferPlay);
     this.media.hidden =
       !active ||
       !g.running ||
@@ -197,19 +212,23 @@ export class VerityEncounter {
         d.time + 0.1,
         (this.visualTime || d.time) + dt,
       );
+    if (d.phase === "dance" && d.choreography === 2 && this.music.mode === "supplied" &&
+        this.music.state === "playing" && !this.music.media?.paused && Number.isFinite(this.music.media?.currentTime))
+      this.visualTime = this.music.media.currentTime;
     this.renderDance = { ...d, time: this.visualTime };
     this.renderedAt = performance.now();
     const phase = this.hud.querySelector(".verity-phase");
     phase.textContent =
       d.phase === "arrival" ? "READY" : d.phase === "bow" ? "COMPLETE" : "";
-    const beat = Math.min(VERITY.beats - 1, nextVerityBeat(this.renderDance));
+    const count = verityBeatCount(d);
+    const beat = Math.min(count - 1, nextVerityBeat(this.renderDance));
     const note = verityNoteIndex(d);
     this.hud.style.setProperty(
       "--verity-timing",
       String(
         Math.max(
           0,
-          1 - Math.abs(beat * VERITY.beat - this.visualTime) / VERITY.good,
+          1 - Math.abs(verityBeatTime(d, beat) - this.visualTime) / VERITY.good,
         ),
       ),
     );
@@ -226,26 +245,40 @@ export class VerityEncounter {
               clap: `${buttonName(g, "down")} / ${buttonName(g, "jump")}`,
             }
           : device === "touch"
-            ? { left: "←", right: "→", kick: "↑", clap: "Clap" }
+            ? { left: "←", right: "→", kick: "↑", clap: "↓" }
             : { left: "A / ←", right: "D / →", kick: "W / ↑", clap: "S / ↓" };
       this.hud.querySelector(".verity-notes").innerHTML = Array.from(
         { length: 4 },
         (_, i) => {
           const step = VERITY.steps[(note + i) % VERITY.steps.length];
-          return `<span class="verity-note ${i ? "" : "current"}"><b>${esc(controls[step])}</b><small>${step === "kick" ? "Kick" : step === "clap" ? "Clap" : step === "left" ? "Left" : "Right"}</small></span>`;
+          return `<span class="verity-note ${i ? "" : "current"}"><b>${esc(controls[step])}</b><small>${step === "kick" ? "Up" : step === "clap" ? "Down" : step === "left" ? "Left" : "Right"}</small></span>`;
         },
       ).join("");
     }
-    this.hud.querySelector("progress").value = Math.min(VERITY.beats, note);
+    this.hud.querySelector("progress").max = count;
+    this.hud.querySelector("progress").value = Math.min(count, note);
+    this.hud.querySelector(".verity-notes").hidden = note >= count;
     this.hud.querySelector(".verity-feedback").textContent =
-      d.feedbackUntil > d.time ? d.feedback || "" : "";
+      this.inputFeedback?.until > performance.now() ? this.inputFeedback.text : d.feedbackUntil > d.time ? d.feedback || "" : "";
     this.hud.querySelector(".verity-score").textContent =
-      `${d.score || 0} / ${VERITY.beats * 2}`;
+      `${d.score || 0} / ${count * 2}`;
+    if (note >= count) phase.textContent = "COMPLETE";
+  }
+  authoritativeAge(record) {
+    const music = this.music;
+    if (record.choreography !== 2 || record.phase !== "dance" || this.id !== record.id ||
+        !this.g.running || music.mode !== "supplied" || !this.g.settings.musicEnabled || music.volume() <= 0) return null;
+    if (music.state === "loading" && performance.now() - this.musicLoadingAt < 8000) return record.age;
+    if (music.media?.ended) return VERITY.arrival + VERITY.songDuration;
+    if (music.state === "playing" && !music.media?.paused && Number.isFinite(music.media?.currentTime))
+      return VERITY.arrival + Math.min(VERITY.songDuration, music.media.currentTime);
+    return null;
   }
   clear() {
     document.querySelector("#app").classList.remove("verity-dancing");
     this.music.stop();
     this.id = null;
+    this.inputFeedback = null;
     this.heldKeys.clear();
     this.touchPointers.clear();
     this.touch

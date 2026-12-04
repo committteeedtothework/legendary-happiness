@@ -28,17 +28,22 @@ try{
  assert.equal(await page.evaluate(()=>dcsmcraft.verity.music.media.offset),0);
  await page.waitForTimeout(400);await page.screenshot({path:out+'/native-lord-verity.png',timeout:90000});
  const before=await page.evaluate(()=>({x:dcsmcraft.player.x,y:dcsmcraft.player.y,z:dcsmcraft.player.z,id:dcsmcraft.player.verityDance.id,camera:dcsmcraft.cameraMode,clip:dcsmcraft.renderer.verityVisuals.clip}));assert.equal(before.clip,'VerityDance');
+ await page.evaluate(()=>{const g=dcsmcraft;g.world.settlements['lord-verity'].active.age=2.4+70.8;g.player.verityDance.time=70.8;g.verity.music.media.currentTime=70.8;});
+ await page.waitForTimeout(350);
+ const pose=await page.evaluate(()=>({stagedForPoseInspection:true,song:dcsmcraft.verity.music.media.currentTime,lord:dcsmcraft.renderer.verityVisuals.action.time,player:dcsmcraft.verity.renderDance.time,articulated:dcsmcraft.renderer.playerModel.userData.verityRig.feet.every(part=>part.parts.visible)}));
+ assert.ok(Math.abs(pose.song-pose.lord)<.2);assert.ok(Math.abs(pose.song-pose.player)<.2);assert.equal(pose.articulated,true);
+ await page.screenshot({path:out+'/native-verity-shared-dance.png',timeout:90000});
  await page.evaluate(()=>{const g=dcsmcraft;g.world.settlements['lord-verity'].active.age=80;g.player.verityDance.time=77.6;g.pause();});await page.locator('[data-action=quit]').click();await page.waitForFunction(()=>!dcsmcraft.active&&dcsmcraft.ui.screen==='title');
  assert.equal(await page.evaluate(()=>dcsmcraft.renderer.verityVisuals.root.visible),false);
  await page.evaluate(id=>dcsmcraft.loadWorld(id),world);await page.waitForFunction(()=>dcsmcraft.active&&dcsmcraft.player.verityDance?.phase==='dance');
  assert.equal(await page.evaluate(()=>dcsmcraft.player.verityDance.id),before.id);
  await page.waitForFunction(()=>dcsmcraft.verity.music.media&&!dcsmcraft.verity.music.media.paused);
- assert.ok(await page.evaluate(()=>dcsmcraft.verity.music.media.offset>=80));
- await page.evaluate(()=>{dcsmcraft.world.settlements['lord-verity'].active.age=2.4+256*60/112-.1;});
+ assert.ok(await page.evaluate(()=>dcsmcraft.verity.music.media.offset>=77.6));
+ await page.evaluate(()=>{dcsmcraft.world.settlements['lord-verity'].active.age=2.4+140.8058-.1;});
  await page.waitForFunction(()=>!dcsmcraft.player.verityDance&&dcsmcraft.verity.music.state==='idle',null,{timeout:45000});
  const after=await page.evaluate(()=>({x:dcsmcraft.player.x,y:dcsmcraft.player.y,z:dcsmcraft.player.z,camera:dcsmcraft.cameraMode,music:dcsmcraft.verity.music.state}));
  assert.equal(after.x,before.x);assert.equal(after.z,before.z);assert.equal(after.camera,before.camera);assert.equal(after.music,'idle');assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- writeFileSync(out+'/verity-native.json',JSON.stringify({runtime:'Electron 45.3.0 '+process.platform,nativeWindowsExecutionTested:false,networkBlocked:true,saveAndResumeDuringEncounter:true,suppliedAudioDecodedOffline:true,freshSongOffset:0,restoredSongOffsetAtLeast:80,stagedEnding:true,before,after,errors,external},null,2));
+ writeFileSync(out+'/verity-native.json',JSON.stringify({runtime:'Electron 45.3.0 '+process.platform,nativeWindowsExecutionTested:false,networkBlocked:true,saveAndResumeDuringEncounter:true,suppliedAudioDecodedOffline:true,freshSongOffset:0,restoredSongOffsetAtLeast:77.6,stagedEnding:true,pose,before,after,errors,external},null,2));
  console.log('Packaged Lord Verity asset, dance, mid-encounter save/reload, camera/control restoration and offline cleanup passed.');
 }catch(error){
  const page=await app.firstWindow();

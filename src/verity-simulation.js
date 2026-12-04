@@ -3,9 +3,11 @@ import { collides } from "./physics.js";
 import { playerActors } from "./pvp.js";
 
 export const VERITY = Object.freeze({
-  bpm: 112,
-  beat: 60 / 112,
-  beats: 256,
+  bpm: 104,
+  beat: 60 / 104,
+  beats: 244,
+  songDuration: 140.8058,
+  beatOffset: .08,
   arrival: 2.4,
   departure: 3,
   firstVisit: 1800,
@@ -15,6 +17,10 @@ export const VERITY = Object.freeze({
   good: 0.22,
   steps: ["left", "right", "kick", "clap", "left", "right", "kick", "clap"],
 });
+export const verityBeat = (dance) => dance?.choreography === 1 ? 60 / 112 : VERITY.beat;
+export const verityBeatTime = (dance, beat) => beat * verityBeat(dance) + (dance?.choreography === 1 ? 0 : VERITY.beatOffset);
+export const verityBeatCount = (dance) => dance?.choreography === 1 ? 256 : VERITY.beats;
+export const verityDanceDuration = (dance) => dance?.choreography === 1 ? 256 * 60 / 112 : VERITY.songDuration;
 export const danceLocked = (p) =>
   !!p?.verityDance && ["arrival", "dance", "bow"].includes(p.verityDance.phase);
 const validPosition = (p) => p && [p.x, p.y, p.z].every(Number.isFinite);
@@ -27,6 +33,7 @@ export function verityRecord(world) {
       next: Math.max(0, world.tick || 0) + VERITY.firstVisit,
       visits: 0,
     };
+  if (s.active && !s.active.choreography) s.active.choreography = 1;
   return s;
 }
 function actors(g) {
@@ -72,7 +79,7 @@ export function findVeritySpot(g, p) {
     if (!Number.isFinite(y) || Math.abs(y - p.y) > 1.6) continue;
     const q = { x, y: y + 0.02, z };
     if (
-      !collides(g.world, q, 2.65, 1.1) &&
+      !collides(g.world, q, 3.0, 1.45) &&
       BLOCKS[g.world.get(x, y - 0.05, z)]?.solid &&
       !g.world.raycast(
         { x: p.x, y: p.y + 1.1, z: p.z },
@@ -103,6 +110,7 @@ export function summonVerity(g) {
     id: `verity:${s.visits}`,
     age: 0,
     phase: "arrival",
+    choreography: 2,
     participants: [],
     yaw: Math.atan2(who.player.x - q.x, who.player.z - q.z),
   };
@@ -112,7 +120,7 @@ export function clearVerityDance(p) {
   delete p.verityDance;
 }
 export const VERITY_DURATION =
-  VERITY.arrival + VERITY.beat * VERITY.beats + VERITY.departure;
+  VERITY.arrival + VERITY.songDuration + VERITY.departure;
 export const VERITY_KEYS = Object.freeze({
   KeyA: "left",
   ArrowLeft: "left",
@@ -127,7 +135,7 @@ export const VERITY_KEYS = Object.freeze({
 });
 export function verityNoteIndex(d) {
   const note = Number.isInteger(d?.note) ? d.note : d?.used?.length || 0;
-  return Math.min(VERITY.beats, Math.max(0, note));
+  return Math.min(verityBeatCount(d), Math.max(0, note));
 }
 export function verityInputTime(d, time = d?.time) {
   const current = Number.isFinite(d?.time) ? d.time : 0;
@@ -138,20 +146,20 @@ export function verityInputTime(d, time = d?.time) {
 export function nextVerityBeat(d) {
   let beat = Math.max(
     0,
-    Math.ceil(((d?.time || 0) - VERITY.good) / VERITY.beat),
+    Math.ceil(((d?.time || 0) - VERITY.good - (d?.choreography === 1 ? 0 : VERITY.beatOffset)) / verityBeat(d)),
   );
-  while (beat < VERITY.beats && d?.used?.includes(beat)) beat++;
+  while (beat < verityBeatCount(d) && d?.used?.includes(beat)) beat++;
   return beat;
 }
 export function verityHitBeat(d, step, time = d?.time) {
-  if (!d || d.phase !== "dance" || verityNoteIndex(d) >= VERITY.beats)
+  if (!d || d.phase !== "dance" || verityNoteIndex(d) >= verityBeatCount(d))
     return -1;
   if (step !== VERITY.steps[verityNoteIndex(d) % VERITY.steps.length])
     return -1;
   const inputTime = verityInputTime(d, time);
-  const beat = Math.round(inputTime / VERITY.beat);
-  if (beat < 0 || beat >= VERITY.beats || d.used?.includes(beat)) return -1;
-  return Math.abs(inputTime - beat * VERITY.beat) <= VERITY.good ? beat : -1;
+  const beat = Math.round((inputTime - (d.choreography === 1 ? 0 : VERITY.beatOffset)) / verityBeat(d));
+  if (beat < 0 || beat >= verityBeatCount(d) || d.used?.includes(beat)) return -1;
+  return Math.abs(inputTime - verityBeatTime(d, beat)) <= VERITY.good ? beat : -1;
 }
 export function verityStickStep(move, previous) {
   const x = move?.x || 0,
@@ -171,7 +179,7 @@ export function scoreVerityStep(g, p, step, time = p.verityDance?.time) {
   const d = p.verityDance,
     beat = verityHitBeat(d, step, time);
   if (beat < 0) return false;
-  const error = Math.abs(verityInputTime(d, time) - beat * VERITY.beat);
+  const error = Math.abs(verityInputTime(d, time) - verityBeatTime(d, beat));
   d.note = verityNoteIndex(d) + 1;
   (d.used ||= []).push(beat);
   d.score =
@@ -205,11 +213,12 @@ export function tickVerity(g, { dropItem } = {}) {
     return;
   }
   const r = s.active;
-  r.age += 0.05;
+  const clock = g.verity?.authoritativeAge?.(r);
+  r.age = Number.isFinite(clock) ? Math.max(r.age, clock) : r.age + .05;
   r.phase =
     r.age < VERITY.arrival
       ? "arrival"
-      : r.age < VERITY.arrival + VERITY.beat * VERITY.beats
+      : r.age < VERITY.arrival + verityDanceDuration(r)
         ? "dance"
         : "bow";
   for (const a of people) {
@@ -233,6 +242,7 @@ export function tickVerity(g, { dropItem } = {}) {
       p.verityDance = {
         id: r.id,
         phase: "arrival",
+        choreography: r.choreography || 1,
         time: 0,
         score: 0,
         note: 0,
@@ -261,6 +271,7 @@ export function tickVerity(g, { dropItem } = {}) {
     const d = p.verityDance;
     if (!d) continue;
     d.phase = r.phase;
+    d.choreography = r.choreography || 1;
     d.time = Math.max(0, r.age - VERITY.arrival);
     if (!safeSupport(g, p)) {
       clearVerityDance(p);
@@ -268,7 +279,7 @@ export function tickVerity(g, { dropItem } = {}) {
     }
     if (r.phase === "bow" && !d.rewarded) {
       d.rewarded = true;
-      if (d.score >= VERITY.beats) {
+      if (d.score >= verityBeatCount(d)) {
         p.xp = (p.xp || 0) + 5;
         const stack = makeStack("emerald", 1),
           left = a.inventory?.add(stack);
@@ -286,7 +297,7 @@ export function tickVerity(g, { dropItem } = {}) {
     }
   }
   if (
-    r.age >= VERITY.arrival + VERITY.beat * VERITY.beats + VERITY.departure ||
+    r.age >= VERITY.arrival + verityDanceDuration(r) + VERITY.departure ||
     !people.some((a) => a.player.verityDance?.id === r.id)
   ) {
     for (const a of people)
@@ -318,5 +329,6 @@ export function cleanDanceVisual(d) {
     id: d.id,
     phase: d.phase,
     time: Math.max(0, Math.min(VERITY_DURATION, d.time)),
+    ...([1,2].includes(d.choreography) ? { choreography: d.choreography } : {}),
   };
 }

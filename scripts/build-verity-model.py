@@ -3,8 +3,8 @@
 Reference appearance: Horror Skunx / Lord Verity, documented in LORD-VERITY.md.
 This is a new mesh, not the creator's or a Sketchfab author's original asset.
 """
-import bpy, math, json
-from mathutils import Vector, Matrix
+import bpy, math, json, bisect
+from mathutils import Vector, Matrix, Euler
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,13 +23,12 @@ def material(name, color, roughness=.5, metallic=0):
 ivory=material('Ivory wool',(.89,.86,.78),.65)
 white=material('White shirt',(.98,.98,.93),.62)
 gold=material('Gold satin',(.91,.58,.075),.3,.2)
-skin=material('Warm brown skin',(.32,.175,.082),.68)
-lip=material('Smile edges',(.19,.076,.033),.7)
-hair=material('Swept umber hair',(.038,.019,.009),.78)
-hairlight=material('Hair ridges',(.065,.032,.014),.78)
-black=material('Eye sockets',(.006,.004,.002),.88)
+skin=material('Ochre skin',(.48,.285,.105),.78)
+lip=material('Sculpted creases',(.29,.155,.053),.84)
+black=material('Recessed eyes',(.021,.017,.01),.5)
 shoe=material('Polished shoes',(.035,.021,.011),.27)
 teeth=material('Ivory teeth',(.95,.89,.69),.38)
+mouth=material('Mouth interior',(.007,.003,.001),.95)
 bone_defs={
  'Root':((0,0,0),(0,0,.2),None),
  'Hips':((0,0,1.05),(0,0,1.25),'Root'),
@@ -47,6 +46,8 @@ for side,s in [('L',-1),('R',1)]:
      f'Shin.{side}':((s*.12,0,.60),(s*.12,0,.12),f'Thigh.{side}'),
      f'Foot.{side}':((s*.12,0,.12),(s*.12,-.18,.065),f'Shin.{side}'),
     })
+bone_defs['Jaw']=((0,.01,2.125),(0,-.09,2.04),'Head')
+bone_defs['Cane']=((-.855,-.04,1.48),(-.855,-.04,.95),'Hand.L')
 arm_data=bpy.data.armatures.new('Lord Verity skeleton');rig=bpy.data.objects.new('LordVerity',arm_data)
 bpy.context.collection.objects.link(rig);bpy.context.view_layer.objects.active=rig;rig.select_set(True)
 bpy.ops.object.mode_set(mode='EDIT')
@@ -121,26 +122,37 @@ def strand(name,points,radius,mat,bone='Head'):
     bpy.context.view_layer.objects.active=o;o.select_set(True);bpy.ops.object.convert(target='MESH');o.select_set(False)
     return bind(o,bone,mat)
 
-def tooth(name,loc,scale,angle):
+def tooth(name,loc,scale,angle,bone='Head'):
     bpy.ops.mesh.primitive_cube_add(size=1,location=loc);o=bpy.context.object;o.name=name;o.scale=scale
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     bevel=o.modifiers.new('Rounded enamel','BEVEL');bevel.width=.003;bevel.segments=3
     bpy.ops.object.modifier_apply(modifier=bevel.name);o.rotation_euler.y=angle
-    return bind(o,'Head',teeth)
+    return bind(o,bone,teeth)
+
+def recess(obj,name,loc,scale,tilt=0):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=20,location=loc)
+    cutter=bpy.context.object;cutter.name=name;cutter.scale=scale;cutter.rotation_euler.y=tilt
+    bpy.context.view_layer.objects.active=obj
+    boolean=obj.modifiers.new(name,'BOOLEAN');boolean.operation='DIFFERENCE';boolean.object=cutter
+    bpy.ops.object.modifier_apply(modifier=boolean.name);bpy.data.objects.remove(cutter,do_unlink=True)
+    obj.vertex_groups['Head'].add(list(range(len(obj.data.vertices))),1,'REPLACE')
+    for f in obj.data.polygons:f.use_smooth=True
 
 # A tailored, tapered silhouette with actual lapels, seams and coat tails.
 loft('Fitted jacket',[(1.19,.18,.106,.025),(1.31,.19,.12,.02),(1.48,.205,.135,.02),(1.67,.255,.14,.018),(1.80,.27,.12,.015),(1.87,.15,.09,.01)],ivory,'Chest')
 ellipsoid('Waistcoat',(0,-.123,1.46),(.176,.035,.31),gold,'Spine')
 patch('Shirt front',[(-.095,-.148,1.83),(.095,-.148,1.83),(.055,-.17,1.49),(-.055,-.17,1.49)],[(0,1,2,3)],white,'Chest')
 for side,s in [('L',-1),('R',1)]:
-    patch('Jacket lapel '+side,[(s*.095,-.15,1.83),(s*.25,-.11,1.73),(s*.14,-.18,1.51),(s*.035,-.18,1.60)],[(0,1,2,3)],white,'Chest')
+    patch('Notched lapel '+side,[(s*.075,-.145,1.85),(s*.22,-.115,1.77),(s*.17,-.153,1.70),(s*.205,-.14,1.67),(s*.055,-.18,1.41),(s*.09,-.181,1.62)],[(0,1,2,3,4,5)],white,'Chest')
     patch('Collar '+side,[(0,-.17,1.81),(s*.108,-.14,1.86),(s*.13,-.185,1.76),(s*.055,-.195,1.72)],[(0,1,2,3)],white,'Neck')
-    patch('Coat tail '+side,[(s*.025,-.105,1.39),(s*.23,-.09,1.45),(s*.255,.035,.91),(s*.07,-.005,.87)],[(0,1,2,3)],ivory,'Hips')
-    ellipsoid('Shoulder '+side,(s*.25,0,1.79),(.12,.12,.13),ivory,'UpperArm.'+side)
+    patch('Long front coat '+side,[(s*.075,-.125,1.43),(s*.205,-.09,1.48),(s*.28,-.065,.77),(s*.10,-.10,.70)],[(0,1,2,3)],ivory,'Hips')
+    patch('Long back coat '+side,[(s*.01,.13,1.43),(s*.20,.09,1.44),(s*.27,.13,.74),(s*.025,.17,.70)],[(0,1,2,3)],ivory,'Hips')
+    patch('Side coat '+side,[(s*.20,-.09,1.44),(s*.20,.09,1.44),(s*.27,.13,.74),(s*.28,-.065,.77)],[(0,1,2,3)],ivory,'Hips')
+    ellipsoid('Tailored shoulder '+side,(s*.25,0,1.79),(.103,.109,.112),ivory,'UpperArm.'+side)
     tube('Sleeve '+side,(s*.27,0,1.80),(s*.56,0,1.65),.11,.078,ivory,'UpperArm.'+side)
     tube('Forearm sleeve '+side,(s*.56,0,1.65),(s*.81,-.035,1.52),.078,.055,ivory,'Forearm.'+side)
-    for j in range(3):
-        a=Vector((s*.29,0,1.79)).lerp(Vector((s*.56,0,1.65)),.18+j*.2)
+    for j in range(2):
+        a=Vector((s*.29,0,1.79)).lerp(Vector((s*.56,0,1.65)),.34+j*.28)
         b=a+Vector((s*.025,0,-.012));tube('Gold sleeve braid '+side+str(j),a,b,.112-j*.004,.112-j*.004,gold,'UpperArm.'+side)
     ellipsoid('Elbow '+side,(s*.56,0,1.65),(.077,.077,.078),ivory,'Forearm.'+side,16,8)
     a=Vector((s*.56,0,1.65));b=Vector((s*.81,-.035,1.52));axis=(b-a).normalized()
@@ -155,7 +167,8 @@ for side,s in [('L',-1),('R',1)]:
     ellipsoid('Trouser knee '+side,(s*.12,0,.60),(.074,.08,.08),ivory,'Shin.'+side,16,8)
     tube('Trouser shin '+side,(s*.12,0,.60),(s*.12,0,.12),.074,.059,ivory,'Shin.'+side,1.08)
     tube('Gold trouser seam '+side,(s*.205,0,1.05),(s*.181,0,.61),.007,.006,gold,'Thigh.'+side)
-    ellipsoid('Shoe '+side,(s*.12,-.075,.075),(.081,.18,.073),shoe,'Foot.'+side)
+    ellipsoid('White dress shoe '+side,(s*.12,-.075,.075),(.081,.185,.065),white,'Foot.'+side)
+    tube('Gold shoe welt '+side,(s*.12,-.075,.025),(s*.12,-.075,.034),.08,.08,gold,'Foot.'+side,1.95)
     ellipsoid('Spat '+side,(s*.12,-.015,.14),(.068,.089,.075),white,'Foot.'+side)
     for j in range(3):ellipsoid('Spat button '+side+str(j),(s*.185,-.026,.09+j*.035),(.009,.011,.008),gold,'Foot.'+side,8,6)
 ellipsoid('Tie knot',(0,-.20,1.73),(.04,.022,.045),gold,'Chest',12,8)
@@ -166,47 +179,46 @@ patch('Pocket square',[(-.198,-.133,1.683),(-.185,-.139,1.72),(-.165,-.147,1.695
 strand('Waistcoat watch chain',[(.04,-.172,1.45),(.07,-.178,1.38),(.135,-.162,1.36),(.17,-.143,1.43)],.0035,gold,'Spine')
 tube('Neck',(0,0,1.85),(0,0,2.04),.068,.075,skin,'Neck')
 
-# A longer gaunt face, hollow sockets and a curved two-row grin.
-loft('Sculpted head',[(1.97,.07,.065,-.018),(2.005,.112,.098,-.02),(2.05,.145,.115,-.008),(2.12,.173,.13,0),(2.23,.18,.132,.005),(2.33,.169,.12,.01),(2.39,.13,.10,.01),(2.405,.06,.06,.01)],skin,'Head')
+# Bald, elongated ochre head, with sockets physically carved into the skull.
+head=loft('Bald sculpted head',[(1.975,.064,.066,-.029),(2.005,.098,.09,-.032),(2.055,.13,.11,-.017),(2.13,.155,.125,0),(2.23,.163,.133,.007),(2.34,.16,.122,.01),(2.405,.136,.103,.012),(2.425,.07,.065,.012)],skin,'Head')
+for s in [-1,1]:recess(head,'Recessed eye socket',(s*.077,-.119,2.267),(.064,.063,.073),-s*.16)
+recess(head,'Recessed mouth',(0,-.13,2.105),(.158,.091,.066))
+jaw=head.vertex_groups.new(name='Jaw')
+for v in head.data.vertices:
+    amount=max(0,min(1,(2.135-v.co.z)/.09))
+    if amount:
+        jaw.add([v.index],amount,'REPLACE');head.vertex_groups['Head'].add([v.index],1-amount,'REPLACE')
+ellipsoid('Deep mouth interior',(0,-.071,2.10),(.143,.068,.052),mouth,'Head',28,16)
 for s in [-1,1]:
-    ellipsoid('Cheekbone',(s*.133,-.085,2.16),(.046,.041,.061),skin,'Head',24,14)
-    ellipsoid('Socket rim',(s*.082,-.112,2.245),(.069,.027,.067),lip,'Head',28,16)
-    eye=ellipsoid('Hollow eye',(s*.082,-.133,2.247),(.056,.014,.053),black,'Head',28,16);eye.rotation_euler.y=-s*.13
-    strand('Sculpted brow',[(s*.024,-.14,2.303),(s*.077,-.142,2.316),(s*.139,-.103,2.302)],.013,skin)
-    strand('Lower socket fold',[(s*.032,-.136,2.20),(s*.085,-.134,2.187),(s*.132,-.109,2.206)],.004,lip)
-    ellipsoid('Ear',(s*.179,.005,2.205),(.026,.025,.052),skin,'Head',20,12)
-    ellipsoid('Ear fold',(s*.192,-.016,2.205),(.012,.008,.031),lip,'Head',16,10)
-    strand('Smile crease',[(s*.058,-.147,2.167),(s*.10,-.136,2.15),(s*.15,-.107,2.17)],.004,lip)
-ellipsoid('Nose bridge',(0,-.129,2.222),(.025,.027,.064),skin,'Head',24,16)
-ellipsoid('Nose tip',(0,-.169,2.174),(.032,.03,.026),skin,'Head',24,16)
-for s in [-1,1]:ellipsoid('Nostril',(s*.019,-.184,2.161),(.009,.004,.005),lip,'Head',12,8)
+    ellipsoid('Cheekbone',(s*.124,-.08,2.17),(.034,.029,.056),skin,'Head',24,14)
+    eye=ellipsoid('Inset dark eye',(s*.077,-.094,2.268),(.046,.015,.055),black,'Head',28,16);eye.rotation_euler.y=-s*.16
+    strand('Sculpted brow',[(s*.024,-.128,2.322),(s*.071,-.133,2.344),(s*.127,-.085,2.332)],.009,skin)
+    strand('Lower socket fold',[(s*.035,-.125,2.208),(s*.08,-.121,2.195),(s*.124,-.091,2.218)],.003,lip)
+    strand('Smile crease',[(s*.058,-.132,2.18),(s*.10,-.12,2.157),(s*.14,-.085,2.176)],.003,lip)
+    strand('Temple crease',[(s*.128,-.084,2.32),(s*.146,-.065,2.275),(s*.14,-.069,2.23)],.0025,lip)
+ellipsoid('Long nose bridge',(0,-.119,2.227),(.027,.035,.063),skin,'Head',24,16)
+ellipsoid('Broad nose tip',(0,-.155,2.18),(.036,.034,.026),skin,'Head',24,16)
+for s in [-1,1]:ellipsoid('Nostril',(s*.02,-.181,2.171),(.01,.004,.006),lip,'Head',12,8)
 verts=[];faces=[]
 for i in range(33):
     t=(i-16)/16;x=t*.151;y=-.153+.046*t*t
     verts.extend([(x,y,2.119+.036*abs(t)**1.5),(x,y-.001,2.042+.113*abs(t)**2)])
     if i:faces.append((2*i-2,2*i,2*i+1,2*i-1))
-surface('Curved grin cavity',verts,faces,black,'Head')
-for i in range(13):
-    t=(i-6)/6;x=t*.135;y=-.162+.043*t*t;h=.032-.017*abs(t)**1.5
-    tooth('Upper tooth '+str(i),(x,y,2.119+.036*abs(t)**1.5-h/2),(.0185-.005*abs(t),.014,h),-t*.28)
-    tooth('Lower tooth '+str(i),(x,y+.001,2.047+.098*abs(t)**2+h*.31),(.018-.005*abs(t),.012,h*.62),t*.33)
-strand('Lower smile edge',[(-.15,-.11,2.156),(-.10,-.14,2.071),(0,-.156,2.038),(.10,-.14,2.071),(.15,-.11,2.156)],.005,lip)
-
-# Swept-back locks frame the face and give the hat a believable hairline.
-for s in [-1,1]:
-    for j in range(7):
-        y=-.075+j*.029
-        strand('Side swept hair',[(s*.14,y,2.395),(s*(.18+.004*j),y+.014,2.32),(s*(.18+.002*j),y+.025,2.22),(s*.165,y+.043,2.09+.012*j)],.022,hair if j%2 else hairlight)
-    for j in range(4):
-        x=s*(.035+j*.032)
-        strand('Swept fringe',[(x,.0,2.402),(x,-.09,2.38),(x+s*.027,-.126,2.331+j*.005)],.014,hair)
+surface('Curved grin cavity',verts,faces,mouth,'Head')
+for i in range(10):
+    t=(i-4.5)/4.5;x=t*.127;y=-.156+.043*t*t;h=.036-.012*abs(t)+.004*math.sin(i*2.3)
+    tooth('Crooked upper tooth '+str(i),(x,y,2.119+.032*abs(t)**1.5-h/2),(.022-.004*abs(t),.016,h),-t*.24+.11*math.sin(i*2.4))
+for i in range(9):
+    t=(i-4)/4;x=t*.12;y=-.157+.042*t*t;h=.023+.003*math.sin(i*1.7)
+    tooth('Crooked lower tooth '+str(i),(x,y,2.049+.087*abs(t)**2+h*.31),(.021-.003*abs(t),.014,h),t*.3+.13*math.sin(i*2.1),'Jaw')
+strand('Lower smile edge',[(-.15,-.11,2.156),(-.10,-.14,2.071),(0,-.156,2.038),(.10,-.14,2.071),(.15,-.11,2.156)],.005,lip,'Jaw')
 
 # Broad fedora with pinched crown, curled brim and continuous gold band.
 verts=[];faces=[];N=64
 for j,r in enumerate([.51,.68,.86,1]):
     for i in range(N):
         a=i*math.tau/N
-        verts.append((.335*r*math.cos(a),.01+.27*r*math.sin(a),2.392+.026*r*r*math.cos(a)**2-.026*r*r*max(0,-math.sin(a))))
+        verts.append((.37*r*math.cos(a),.01+.285*r*math.sin(a),2.392+.027*r*r*math.cos(a)**2-.025*r*r*max(0,-math.sin(a))))
         if j:faces.append(((j-1)*N+i,(j-1)*N+(i+1)%N,j*N+(i+1)%N,j*N+i))
 brim=surface('Curled fedora brim',verts,faces,ivory,'Head');solid=brim.modifiers.new('Felt thickness','SOLIDIFY');solid.thickness=.012
 bpy.context.view_layer.objects.active=brim;bpy.ops.object.modifier_apply(modifier=solid.name)
@@ -214,11 +226,27 @@ loft('Pinched fedora crown',[(2.391,.178,.143,.012),(2.435,.176,.14,.012),(2.51,
 loft('Continuous gold hatband',[(2.405,.179,.144,.012),(2.415,.18,.145,.012),(2.442,.177,.142,.012),(2.447,.175,.14,.012)],gold,'Head')
 ellipsoid('Hat ribbon knot',(-.175,-.013,2.427),(.013,.041,.02),gold,'Head',16,10)
 
+# The cane appears in the creator's opening, shuffle, lean and solo passages.
+tube('Cane shaft',(-.855,-.04,1.47),(-.855,-.04,.055),.012,.01,shoe,'Cane')
+ellipsoid('Cane gold handle',(-.855,-.04,1.49),(.032,.032,.032),gold,'Cane',20,12)
+tube('Cane ferrule',(-.855,-.04,.055),(-.855,-.04,.08),.012,.012,gold,'Cane')
+
 # Join geometry into one draw mesh while retaining materials and bone groups.
 bpy.ops.object.select_all(action='DESELECT')
 for o in parts:o.select_set(True)
 bpy.context.view_layer.objects.active=parts[0];bpy.ops.object.join();mesh=bpy.context.object;mesh.name='LordVerity_SkinnedMesh'
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
+# Subtle original vertex pigmentation gives the ochre skin an organic surface.
+# Vertex colors remain self-contained and require no external texture fetch.
+colors=mesh.data.color_attributes.new(name='SkinTone',type='BYTE_COLOR',domain='CORNER')
+for polygon in mesh.data.polygons:
+    is_skin=mesh.data.materials[polygon.material_index]==skin
+    for loop in polygon.loop_indices:
+        v=mesh.data.vertices[mesh.data.loops[loop].vertex_index].co
+        shade=.965+.035*math.sin(v.x*251+v.y*93+v.z*181)*math.sin(v.x*117-v.y*203+v.z*97)
+        colors.data[loop].color=(*[c*shade for c in skin.diffuse_color[:3]],1) if is_skin else (1,1,1,1)
+node=skin.node_tree.nodes.new('ShaderNodeVertexColor');node.layer_name='SkinTone'
+skin.node_tree.links.new(node.outputs['Color'],skin.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
 mod=mesh.modifiers.new('Skin','ARMATURE');mod.object=rig;mesh.parent=rig
 rig['asset_origin']='Original DCSMCRAFT reference recreation; not the original Horror Skunx or Sketchfab mesh.'
 rig['reference']='https://www.youtube.com/watch?v=lhCPiauHI-g'
@@ -229,70 +257,109 @@ def make_action(name,seconds,pose):
     for frame in range(0,round(seconds*28)+1):
         bpy.context.scene.frame_set(frame)
         t=frame/28
-        for b in rig.pose.bones:b.rotation_mode='XYZ';b.rotation_euler=(0,0,0);b.location=(0,0,0)
+        for b in rig.pose.bones:b.rotation_mode='XYZ';b.rotation_euler=(0,0,0);b.location=(0,0,0);b.scale=(1,1,1)
         bpy.context.view_layer.update()
         pose(t)
         for b in rig.pose.bones:
             b.keyframe_insert(data_path='rotation_euler',frame=frame)
             b.keyframe_insert(data_path='location',frame=frame)
+            b.keyframe_insert(data_path='scale',frame=frame)
     track=rig.animation_data.nla_tracks.new();track.name=name;track.strips.new(name,0,action);track.mute=True
     rig.animation_data.action=None
 
-def arm_to(side,s,target):
-    name='UpperArm.'+side;upper=rig.pose.bones[name];lower=rig.pose.bones['Forearm.'+side]
-    shoulder=Vector(bone_defs[name][0]);hand=Vector(target)
-    first=(Vector(bone_defs[name][1])-shoulder).length
-    second=(Vector(bone_defs['Forearm.'+side][1])-Vector(bone_defs['Forearm.'+side][0])).length
-    delta=hand-shoulder;distance=min(first+second-.001,max(.05,delta.length));axis=delta.normalized()
+choreography=json.loads((ROOT/'src/verity-choreography-data.json').read_text())
+times=[frame['time'] for frame in choreography['frames']]
+canonical=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
+canonical_inverse=canonical.inverted()
+
+def rotation(angles):
+    return canonical@Euler(angles,'XYZ').to_matrix().to_4x4()@canonical_inverse
+
+def around(point,rot):
+    return Matrix.Translation(Vector(point))@rot@Matrix.Translation(-Vector(point))
+
+def interpolate(a,b,u):
+    if isinstance(a,dict):return {k:interpolate(a[k],b[k],u) for k in a}
+    if isinstance(a,list):return [interpolate(v,w,u) for v,w in zip(a,b)]
+    return a+(b-a)*u
+
+def timeline_pose(t):
+    i=max(0,min(len(times)-2,bisect.bisect_right(times,t)-1))
+    a,b=choreography['frames'][i:i+2]
+    return interpolate(a['lord'],b['lord'],max(0,min(1,(t-a['time'])/max(.00001,b['time']-a['time']))))
+
+def orient_bone(name,direction):
+    rest=(Vector(bone_defs[name][1])-Vector(bone_defs[name][0])).normalized()
+    turn=rest.rotation_difference(direction.normalized())
+    return (turn@arm_data.bones[name].matrix_local.to_quaternion()).to_matrix().to_4x4()
+
+def limb_to(upper_name,lower_name,anchor,target,pole):
+    upper=rig.pose.bones[upper_name];lower=rig.pose.bones[lower_name]
+    first=(Vector(bone_defs[upper_name][1])-Vector(bone_defs[upper_name][0])).length
+    second=(Vector(bone_defs[lower_name][1])-Vector(bone_defs[lower_name][0])).length
+    delta=target-anchor;axis=delta.normalized();distance=max(abs(first-second)+.002,min(first+second-.002,delta.length))
     along=(first*first-second*second+distance*distance)/(2*distance)
-    outward=Vector((s,0,0));outward=(outward-axis*axis.dot(outward)).normalized()
-    elbow=shoulder+axis*along+outward*math.sqrt(max(0,first*first-along*along))
-    upper.matrix=Matrix.Translation(shoulder)@(elbow-shoulder).to_track_quat('Y','Z').to_matrix().to_4x4()
+    outward=Vector(pole);outward=(outward-axis*axis.dot(outward)).normalized()
+    elbow=anchor+axis*along+outward*math.sqrt(max(0,first*first-along*along))
+    upper.matrix=Matrix.Translation(anchor)@orient_bone(upper_name,elbow-anchor)
     bpy.context.view_layer.update()
-    lower.matrix=Matrix.Translation(elbow)@(hand-elbow).to_track_quat('Y','Z').to_matrix().to_4x4()
+    lower.matrix=Matrix.Translation(elbow)@orient_bone(lower_name,target-elbow)
     bpy.context.view_layer.update()
-    palm=rig.pose.bones['Hand.'+side]
-    palm.matrix=Matrix.Translation(hand)@Vector((s*.045,-.015,-.13)).to_track_quat('Y','Z').to_matrix().to_4x4()
 
-def dance(t):
-    beat=t*112/60;wave=math.sin(beat*math.pi);cycle=(beat%8)/8
-    rig.pose.bones['Hips'].location.z=.025*math.sin(beat*math.tau)
-    rig.pose.bones['Hips'].location.x=.018*wave
-    rig.pose.bones['Hips'].rotation_euler.y=.11*wave
-    rig.pose.bones['Spine'].rotation_euler.y=-.07*wave
-    rig.pose.bones['Head'].rotation_euler.z=.06*wave
+def apply_pose(p):
+    move=p['root'];leg=.98
+    base=around((0,0,.06),rotation([p['lean'],0,0]))@Matrix.Translation(Vector((move[0]*leg,-move[2]*leg,move[1]*leg)))
+    hips=base@around((0,0,1.1),rotation(p['hips']))
+    torso=hips@around((0,0,1.1),rotation(p['torso']))
+    head_pose=torso@around((0,0,2.01),rotation(p['head']))
+    for name,matrix in [('Hips',hips),('Spine',torso),('Chest',torso),('Neck',torso),('Head',head_pose)]:
+        rig.pose.bones[name].matrix=matrix@arm_data.bones[name].matrix_local
+        bpy.context.view_layer.update()
+    rig.pose.bones['Jaw'].matrix=head_pose@around((0,.01,2.125),rotation([p['jaw'],0,0]))@arm_data.bones['Jaw'].matrix_local
     bpy.context.view_layer.update()
-    for side,s in [('L',-1),('R',1)]:
-        phase=beat+(0 if s==-1 else 1);kick=max(0,math.sin(phase*math.pi))
-        rig.pose.bones['Thigh.'+side].rotation_euler.x=-.42*kick
-        rig.pose.bones['Thigh.'+side].rotation_euler.y=s*.08
-        rig.pose.bones['Shin.'+side].rotation_euler.x=.22*kick
-        rig.pose.bones['Foot.'+side].rotation_euler.x=-.18*kick
-        clap=math.sin((beat%1)*math.pi) if cycle>.75 else 0
-        hip=(s*.27,-.11,1.33);front=(s*(.15-.105*clap),-.32,1.67)
-        def smooth(v):
-            v=min(1,max(0,v));return v*v*(3-2*v)
-        blend=smooth((cycle-.6875)*16)*(1-smooth((cycle-.9375)*16))
-        target=tuple(hip[i]*(1-blend)+front[i]*blend for i in range(3))
-        arm_to(side,s,target)
+    for i,(side,s) in enumerate([('L',-1),('R',1)]):
+        hand=p['hands'][i];reach=.632
+        shoulder=torso@Vector((s*.25,0,1.81))
+        target=torso@Vector((hand[0]*.25,-hand[2]*reach,1.1+hand[1]*.71))
+        limb_to('UpperArm.'+side,'Forearm.'+side,shoulder,target,(s,0,-.2))
+        direction=torso.to_3x3()@Vector((p['palms'][i][0],-p['palms'][i][2],p['palms'][i][1]))
+        rig.pose.bones['Hand.'+side].matrix=Matrix.Translation(target)@orient_bone('Hand.'+side,direction)
+        bpy.context.view_layer.update()
+        if side=='L':
+            visible=max(.00001,min(1,p['cane']))
+            length=max(.05,target.z-.065)/1.425
+            rig.pose.bones['Cane'].matrix=Matrix.Translation(target)@orient_bone('Cane',Vector((0,0,-1)))@Matrix.Diagonal((visible,length*visible,visible,1))
+            bpy.context.view_layer.update()
+        foot=p['feet'][i];ankle=Vector((foot[0]*.12,-foot[2]*leg,.12+max(0,foot[1])*leg))
+        anchor=hips@Vector((s*.12,0,1.1))
+        limb_to('Thigh.'+side,'Shin.'+side,anchor,ankle,(s*.15,-1,0))
+        pitch=p['footPitch'][i]
+        direction=Vector((0,-.18*math.cos(pitch),-.055-.18*math.sin(pitch)))
+        rig.pose.bones['Foot.'+side].matrix=Matrix.Translation(ankle)@orient_bone('Foot.'+side,direction)
 
-def idle(t):
-    rig.pose.bones['Chest'].rotation_euler.x=.012*math.sin(t*math.pi)
-    rig.pose.bones['Head'].rotation_euler.z=.016*math.sin(t*math.pi)
-    for side,s in [('L',-1),('R',1)]:arm_to(side,s,(s*.31,-.02,1.19))
+def remastered_idle(t):
+    p=timeline_pose(0);p['hands']=[[-1.3,.4,.1],[1.05,.32,.16]]
+    p['palms']=[[0,-1,.12],[0,-1,.12]];p['head']=[.012*math.sin(t*math.pi),0,0]
+    p['torso']=[.01*math.sin(t*math.pi),0,0];p['cane']=1;p['jaw']=.018
+    apply_pose(p)
 
-def bow(t):
-    a=math.sin(min(1,t/2)*math.pi);rig.pose.bones['Spine'].rotation_euler.x=.52*a
-    rig.pose.bones['Head'].rotation_euler.x=.20*a
-    for side,s in [('L',-1),('R',1)]:arm_to(side,s,(s*.31,-.02,1.19))
+def remastered_bow(t):
+    p=timeline_pose(0);a=math.sin(min(1,t/3)*math.pi)
+    p['hands']=[[-1.3,.4,.1],[1.05,.32,.16]];p['palms']=[[0,-1,.12],[0,-1,.12]]
+    p['head']=[.16*a,0,0];p['torso']=[.50*a,0,0];p['cane']=1;p['jaw']=.018
+    apply_pose(p)
 
-make_action('Idle',2,idle);make_action('VerityDance',60/112*8,dance);make_action('Bow',2,bow)
+mesh.hide_set(True)
+make_action('Idle',2,remastered_idle)
+make_action('VerityDance',choreography['duration'],lambda t:apply_pose(timeline_pose(t)))
+make_action('Bow',3,remastered_bow)
+mesh.hide_set(False)
 for track in rig.animation_data.nla_tracks:track.mute=False
 bpy.context.scene.frame_set(0)
-for b in rig.pose.bones:b.rotation_euler=(0,0,0);b.location=(0,0,0)
+for b in rig.pose.bones:b.rotation_euler=(0,0,0);b.location=(0,0,0);b.scale=(1,1,1)
 out=ROOT/'public/models/verity';out.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT');mesh.select_set(True);rig.select_set(True)
 bpy.ops.export_scene.gltf(filepath=str(out/'lord-verity.glb'),export_format='GLB',use_selection=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_apply=False,export_extras=True)
 triangles=sum(len(p.vertices)-2 for p in mesh.data.polygons)
-(out/'model-info.json').write_text(json.dumps({'origin':'original reference recreation','triangles':triangles,'bones':len(bone_defs),'clips':['Idle','VerityDance','Bow'],'height':2.58,'reference':'https://sketchfab.com/3d-models/high-poly-model-lord-verity-8c39adaebb0e4f7aa6694b941caa7e10'},indent=2)+'\n')
+(out/'model-info.json').write_text(json.dumps({'origin':'original reference recreation','triangles':triangles,'bones':len(bone_defs),'clips':['Idle','VerityDance','Bow'],'height':2.58,'choreography':choreography['version'],'bpm':choreography['bpm'],'danceDuration':choreography['duration'],'reference':'User-supplied creator image and Horror Skunx music video/tutorial','sources':choreography['sources']},indent=2)+'\n')
 print('VERITY_MODEL',triangles,'triangles',len(bone_defs),'bones')

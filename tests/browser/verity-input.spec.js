@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { B } from "../../src/data.js";
+import { VERITY } from "../../src/verity-simulation.js";
 
 async function startDance(page) {
   await page.addInitScript(() =>
@@ -52,16 +53,16 @@ async function startDance(page) {
   );
 }
 async function atBeat(page, beat) {
-  await page.evaluate((beat) => {
+  await page.evaluate((time) => {
     const g = dcsmcraft,
       d = g.player.verityDance;
-    d.time = (beat * 60) / 112;
+    d.time = time;
     g.world.settlements["lord-verity"].active.age = 2.4 + d.time;
     g.verity.visualTime = d.time;
     g.verity.lastTime = d.time;
     g.verity.renderDance = { ...d };
     g.verity.renderedAt = performance.now();
-  }, beat);
+  }, beat * VERITY.beat + VERITY.beatOffset);
 }
 async function note(page) {
   return page.evaluate(() => dcsmcraft.player.verityDance.note || 0);
@@ -184,7 +185,7 @@ test.describe("touch dance presses", () => {
       g.verity.renderDance = { ...d };
       g.verity.renderedAt = performance.now();
       const accepted = g.verity.input("right");
-      d.time = 60 / 112;
+      d.time = 60 / 104;
       g.world.settlements["lord-verity"].active.age = 2.4 + d.time;
       g.verity.frame(1 / 60);
       const after = d.note;

@@ -5122,3 +5122,5 @@ input[type="range"]::-moz-range-thumb {
 }
 .encounter-list h3 { margin: 0 0 8px; }
 .encounter-list p { flex: 1; }
+
+.world-browser-controls{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}.world-browser-controls input{flex:1;min-width:160px}.world-browser-controls select{flex:0 1 190px;min-width:130px}

@@ -90,6 +90,28 @@ test("a delayed import cannot start after quitting, and a paused encounter never
   assert.equal(created[0].playCount, 0);
   music.stop();
 });
+test("the remastered encounter prepares during Ready, starts at zero with the dance and catches up after muting", async (t) => {
+  const { game, music, created } = fixture(t);
+  game.settings.verityMusic = "supplied";
+  game.world.settlements["lord-verity"] = { active: { choreography: 2, age: VERITY.arrival } };
+  await music.begin("new", { deferPlay: true });
+  assert.equal(created[0].playCount, 0);
+  assert.equal(created[0].currentTime, 0);
+  music.deferPlay = false;
+  music.update(true, true);
+  await Promise.resolve();
+  assert.equal(created[0].playCount, 1);
+  created[0].duration = VERITY.songDuration;
+  created[0].currentTime = 12;
+  game.settings.musicEnabled = false;
+  music.update(true, true);
+  game.world.settlements["lord-verity"].active.age = VERITY.arrival + 15;
+  game.settings.musicEnabled = true;
+  music.update(true, true);
+  await Promise.resolve();
+  assert.ok(Math.abs(created[0].currentTime - 15) < 1e-9);
+  assert.equal(created[0].paused, false);
+});
 test("bow fades the track, muted/off settings do not create media, and the supplied recording remains an explicit music option", async (t) => {
   const { game, music, created } = fixture(t);
   game.settings.verityMusic = "off";
@@ -105,7 +127,8 @@ test("bow fades the track, muted/off settings do not create media, and the suppl
   game.world.settlements["lord-verity"] = {
     active: {
       phase: "bow",
-      age: VERITY.arrival + VERITY.beats * VERITY.beat + 1.35,
+      choreography: 2,
+      age: VERITY.arrival + VERITY.songDuration + 1.35,
     },
   };
   music.update(true, true);

@@ -1,12 +1,19 @@
 {
   "origin": "original reference recreation",
-  "triangles": 61476,
-  "bones": 18,
+  "triangles": 54936,
+  "bones": 20,
   "clips": [
     "Idle",
     "VerityDance",
     "Bow"
   ],
   "height": 2.58,
-  "reference": "https://sketchfab.com/3d-models/high-poly-model-lord-verity-8c39adaebb0e4f7aa6694b941caa7e10"
+  "choreography": 2,
+  "bpm": 104,
+  "danceDuration": 140.8058,
+  "reference": "User-supplied creator image and Horror Skunx music video/tutorial",
+  "sources": [
+    "https://www.facebook.com/RealHorrorSkunx/videos/lord-verity-master-of-humanity-song-verity/1590571452522578/",
+    "https://www.facebook.com/RealHorrorSkunx/videos/lord-verity-dance-tutorial-lordverity-verity/1112768507907187/"
+  ]
 }

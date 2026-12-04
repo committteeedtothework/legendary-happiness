@@ -1,4 +1,5 @@
 import {VerityEncounter} from './verity.js';
+import {loadWorldOnce} from './world-load.js';
 import {danceLocked} from './verity-simulation.js';
 import {FriendsClient} from "./friends-client.js";
 import {combatTargets} from "./pvp.js";
@@ -561,7 +562,12 @@ class Game {
         10000,
       );
   }
-  async loadWorld(id) {
+  loadWorld(id) {
+    return loadWorldOnce(this, id, (worldId) => this.restoreSavedWorld(worldId));
+  }
+  async restoreSavedWorld(id) {
+    this.running = false;
+    this.resetControls();
     this.multiplayer?.disconnect();
     if (this.multiplayer) this.multiplayer.isGuest = false;
     this.ui.loading("Loading world…");
@@ -780,6 +786,7 @@ class Game {
     this.renderer.animator.reset();
   }
   resume() {
+    if (this.ui.screen === "loading" && (this.loadingWorld || this.ui.creatingWorld)) return;
     if (this.multiplayer?.isGuest && !this.multiplayer.connected) {
       this.ui.toast(
         "The host is offline. Leave this session and rejoin with an invitation.",

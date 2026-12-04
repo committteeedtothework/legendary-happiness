@@ -1,5 +1,5 @@
 import { prepareVerityTrack, VerityTrack } from "./verity-track.js";
-import { VERITY } from "./verity-simulation.js";
+import { VERITY, verityDanceDuration } from "./verity-simulation.js";
 import { VERITY_AUDIO } from "./verity-audio-data.js";
 import { LocalMusicLibrary } from "./local-music.js";
 
@@ -41,8 +41,9 @@ export class VerityMusic {
     this.token = 0;
     this.state = "idle";
   }
-  async begin(id, { resumeAt = 0 } = {}) {
+  async begin(id, { resumeAt = 0, deferPlay = false } = {}) {
     this.stop();
+    this.deferPlay = deferPlay;
     this.id = id;
     const token = ++this.token,
       mode = this.g.settings.verityMusic || "supplied";
@@ -89,7 +90,7 @@ export class VerityMusic {
           },
           { once: true },
         );
-        if (!this.g.running || this.g.ui.screen !== "play") {
+        if (!this.g.running || this.g.ui.screen !== "play" || this.deferPlay) {
           this.state = "paused";
           this.paused = true;
           return;
@@ -116,7 +117,7 @@ export class VerityMusic {
           width: 320,
           height: 200,
           videoId: VERITY_SONG.id,
-          playerVars: { autoplay: 1, playsinline: 1, controls: 1, rel: 0 },
+          playerVars: { autoplay: this.deferPlay ? 0 : 1, playsinline: 1, controls: 1, rel: 0 },
           events: {
             onReady: (e) => {
               if (token !== this.token) {
@@ -129,6 +130,7 @@ export class VerityMusic {
                 this.g.running &&
                 this.g.ui.screen === "play" &&
                 this.g.settings.musicEnabled &&
+                !this.deferPlay &&
                 this.volume() > 0
               )
                 e.target.playVideo();
@@ -148,6 +150,7 @@ export class VerityMusic {
               if (
                 !this.g.running ||
                 !this.g.settings.musicEnabled ||
+                this.deferPlay ||
                 this.volume() <= 0
               )
                 e.target.pauseVideo();
@@ -196,6 +199,7 @@ export class VerityMusic {
         token !== this.token ||
         !this.g.running ||
         !this.g.settings.musicEnabled ||
+        this.deferPlay ||
         this.volume() <= 0
       )
         return;
@@ -204,7 +208,7 @@ export class VerityMusic {
       frame.title = "Master of Humanity — Horror Skunx";
       frame.width = "320";
       frame.height = "200";
-      const age = this.g.world?.settlements?.["lord-verity"]?.active?.age || 0;
+      const age = this.age();
       frame.src = `https://www.youtube-nocookie.com/embed/${VERITY_SONG.id}?autoplay=1&playsinline=1&controls=1&enablejsapi=1&rel=0&start=${Math.max(0, Math.floor(age))}`;
       frame.allow = "autoplay; encrypted-media; picture-in-picture";
       frame.referrerPolicy = "strict-origin-when-cross-origin";
@@ -267,7 +271,7 @@ export class VerityMusic {
       r?.phase === "bow"
         ? Math.max(
             0,
-            1 - (r.age - (VERITY.arrival + VERITY.beats * VERITY.beat)) / 2.7,
+            1 - (r.age - (VERITY.arrival + verityDanceDuration(r))) / 2.7,
           )
         : 1;
     return Math.max(
@@ -293,20 +297,22 @@ export class VerityMusic {
     }
   }
   age() {
-    return Math.max(
-      0,
-      this.g.world?.settlements?.["lord-verity"]?.active?.age || 0,
-    );
+    const record = this.g.world?.settlements?.["lord-verity"]?.active;
+    return Math.max(0, (record?.age || 0) - (record?.choreography === 2 ? VERITY.arrival : 0));
   }
   seekLocal(media) {
     if (Number.isFinite(media.duration) && media.duration > 0)
       media.currentTime = this.age() % media.duration;
   }
   async play() {
+    if (this.deferPlay || this.state === "loading") return;
     if (this.media) {
       const media = this.media,
         token = this.token;
       try {
+        if ((this.mutedPause || this.g.multiplayer?.connected) && this.mode === "supplied" && Number.isFinite(media.duration))
+          media.currentTime = Math.min(this.age(), media.duration);
+        this.mutedPause = false;
         await media.play();
         if (token !== this.token) {
           media.pause();
@@ -324,7 +330,7 @@ export class VerityMusic {
       this.player.playVideo?.();
     } else if (this.id) {
       api = null;
-      await this.begin(this.id);
+      await this.begin(this.id, { resumeAt: this.age(), deferPlay: this.deferPlay });
     }
   }
   update(active, running) {
@@ -343,6 +349,7 @@ export class VerityMusic {
     const enabled =
       this.g.settings.musicEnabled && volume > 0 && this.mode !== "off";
     if (!running || !enabled) {
+      if (!enabled) this.mutedPause = true;
       if (!this.paused) {
         this.media?.pause();
         this.player?.pauseVideo?.();
@@ -374,5 +381,7 @@ export class VerityMusic {
     this.state = "idle";
     this.error = "";
     this.paused = false;
+    this.deferPlay = false;
+    this.mutedPause = false;
   }
 }

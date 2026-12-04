@@ -1,4 +1,5 @@
 import { ENCOUNTERS, encounterUnavailable, summonEncounter } from "./encounter-catalog.js";
+import { browseWorlds } from "./world-browser.js";
 import {openWorldRules} from "./world-rules-ui.js";
 import {WORLD_RULES} from "./world-rules.js";
 import {dropCursorStack,collectMatching,sortBackpack} from "./inventory-qol.js";
@@ -150,6 +151,7 @@ export class UI {
       if (action === "create") this.create();
       if (action === "title") this.title();
       if (action === "worlds") this.worlds();
+      if (action === "save-current") this.saveCurrent(button);
       if (action === "guide") {
         if (this.screen === "settings") this.optionSubpage = "guide";
         this.guide();
@@ -342,6 +344,10 @@ export class UI {
       }
     });
     this.overlay.addEventListener("change", (e) => {
+      if (e.target.id === "world-sort") {
+        this.worldOrder = e.target.value;
+        this.renderWorldList();
+      }
       if (
         e.target.tagName === "SELECT" ||
         ["radio", "checkbox"].includes(e.target.type)
@@ -363,6 +369,10 @@ export class UI {
         this.importWorld(e.target.files[0]);
     });
     this.overlay.addEventListener("input", (e) => {
+      if (e.target.id === "world-search") {
+        this.worldQuery = e.target.value;
+        this.renderWorldList();
+      }
       if (e.target.type === "range") {
         this.game.audio.unlock();
         this.game.audio.menu("slide");
@@ -524,6 +534,7 @@ export class UI {
     return "";
   }
   setScreen(screen, html) {
+    this.screenVersion = (this.screenVersion || 0) + 1;
     this.skinPreview?.dispose();
     this.skinPreview = null;
     this.inventoryPreview?.dispose();
@@ -549,9 +560,10 @@ export class UI {
       "title",
       `${this.header()}<main class="title-layout block-title"><section class="hero"><h1><span class="sr-only">DCSMCRAFT</span>${menuLogo().replace('role="img" aria-label="DCSMCRAFT"', 'aria-hidden="true"')}</h1><div class="title-splash-space"><div class="title-splash">${esc(this.titleSplash)}</div></div></section><section class="world-panel"><h2 class="sr-only">Singleplayer</h2><div id="recent-world"></div><button class="primary wide saved-worlds" data-action="worlds">Singleplayer <span id="world-count">0</span></button><div class="title-button-grid"><button class="secondary" data-action="multiplayer">Multiplayer</button><button class="secondary" data-action="friends">Friends</button></div><button class="primary wide" data-action="create">Create New World</button><div class="title-button-grid"><button class="secondary" data-action="settings">Options</button><button class="secondary" data-action="guide">Controls</button></div><div class="title-button-grid"><button class="secondary" data-action="skins">Skins</button>${window.dcsmcraftDesktop ? '<button class="secondary" data-action="quit-desktop">Quit Game</button>' : window.DCSMCRAFT_HTML_SOURCE ? '<button class="secondary" data-action="download-game">Save game HTML</button>' : this.game.mobileApp ? '<button class="secondary" data-action="mobile-app">Mobile & Offline</button>' : '<button class="secondary" data-action="guide">Controls</button>'}</div></section></main><footer class="title-footer"><div class="footer-line"><span>v${VERSION}</span><button data-action="features">About</button></div></footer>`,
     );
+    const version = this.screenVersion;
     try {
       const worlds = await this.game.store.list();
-      if (this.screen !== "title") return;
+      if (this.screen !== "title" || this.screenVersion !== version) return;
       this.overlay.querySelector("#world-count").textContent = worlds.length;
       if (worlds.length) {
         const w = worlds[0];
@@ -725,21 +737,52 @@ export class UI {
   async worlds() {
     this.setScreen(
       "worlds",
-      `${this.header()}<main class="dialog list-dialog"><div class="dialog-top"><button class="close" data-action="title" aria-label="Close">×</button></div><h2>Your Worlds</h2><p class="muted">Saved on this device, in this browser. Export a backup before clearing browser data.</p><div id="world-list" class="world-list">Loading worlds…</div><div class="world-list-actions"><button class="primary" data-action="create">Create New World</button><label class="import-button">Import backup<input id="import-world" type="file" accept="application/json,.json" hidden/></label></div></main>`,
+      `${this.header()}<main class="dialog list-dialog"><div class="dialog-top"><button class="close" data-action="title" aria-label="Close">×</button></div><h2>Your Worlds</h2><p class="muted">Saved on this device. Export a backup before clearing browser data.</p><div class="world-browser-controls"><input id="world-search" type="search" aria-label="Search worlds or seeds" placeholder="Search worlds or seeds" value="${esc(this.worldQuery || "")}" autocomplete="off"><select id="world-sort" aria-label="Sort worlds"><option value="recent" ${this.worldOrder !== "name" ? "selected" : ""}>Recently played</option><option value="name" ${this.worldOrder === "name" ? "selected" : ""}>Name</option></select></div><div id="world-list" class="world-list">Loading worlds…</div><div class="world-list-actions"><button class="primary" data-action="create">Create New World</button><label class="import-button">Import backup<input id="import-world" type="file" accept="application/json,.json" hidden/></label></div></main>`,
     );
+    this.worldEntries = null;
+    const version = this.screenVersion;
     try {
       const worlds = await this.game.store.list();
-      if (this.screen !== "worlds") return;
-      this.overlay.querySelector("#world-list").innerHTML = worlds.length
+      if (this.screen !== "worlds" || this.screenVersion !== version) return;
+      this.worldEntries = worlds;
+      this.renderWorldList();
+    } catch (e) {
+      if (this.screenVersion === version) this.error(e.message);
+    }
+  }
+  renderWorldList() {
+    if (this.screen !== "worlds" || !this.worldEntries) return;
+    const worlds = browseWorlds(this.worldEntries, this.worldQuery, this.worldOrder);
+    this.overlay.querySelector("#world-list").innerHTML = worlds.length
         ? worlds
             .map(
               (w) =>
                 `<article class="world-row"><div class="world-thumb">${cube}</div><div class="world-details"><h3>${esc(w.name)}</h3><p>${esc(w.mode)} · Day ${w.day} · Seed ${esc(w.seed)}</p><small>${new Date(w.updated).toLocaleString()}</small></div><button class="primary small" data-action="load" data-id="${esc(w.id)}">Play →</button><button class="icon-button" data-action="export" data-id="${esc(w.id)}" title="Export world backup">↓</button><button class="icon-button" data-action="delete" data-id="${esc(w.id)}" title="Delete world">×</button></article>`,
             )
             .join("")
-        : `<div class="empty-state">${cube}<h3>No saved worlds yet.</h3><p>Create New World to fill this shelf.</p></div>`;
-    } catch (e) {
-      this.error(e.message);
+        : this.worldEntries.length
+          ? '<p class="empty-state" role="status">No matching worlds. Try another name or seed.</p>'
+          : `<div class="empty-state">${cube}<h3>No saved worlds yet.</h3><p>Create New World to fill this shelf.</p></div>`;
+  }
+  async saveCurrent(button) {
+    const g = this.game;
+    if (!g.active || g.multiplayer?.isGuest || this.manualSave) return;
+    this.manualSave = true;
+    button.disabled = true;
+    button.textContent = "Saving…";
+    try {
+      const outcome = await g.save();
+      this.toast(outcome?.status === "durable"
+        ? "World saved."
+        : "Saved for this session. Export a backup to keep it.", 5000);
+    } catch (error) {
+      this.toast("Save failed: " + error.message, 7000);
+    } finally {
+      this.manualSave = false;
+      if (button.isConnected) {
+        button.disabled = false;
+        button.textContent = "Save World";
+      }
     }
   }
   async importWorld(file) {
@@ -839,7 +882,7 @@ export class UI {
     this.game.running = false;
     this.setScreen(
       "pause",
-      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions"><button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
+      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
     );
   }
   worldTools() {
@@ -934,6 +977,7 @@ export class UI {
     }
   }
   back() {
+    if (this.screen === "loading" && this.game.loadingWorld) return;
     if (
       [
         "video",

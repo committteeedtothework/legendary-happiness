@@ -1,3 +1,17 @@
+# Verity remaster and player improvements — 2.27.0
+
+All **1,062 Node tests pass**. Focused checks cover the measured 104 BPM/0.08-second grid, full-song choreography data, finite 20-bone GLB animation, animated cane visibility, planted standing feet/cane orientation, and exact restoration of player mesh/armor/held-item visibility without extra ordinary draw calls. Active saved visits retain the previous 112 BPM/256-note scoring and completed-input cursor.
+
+All five real Chromium browser checks pass: Save World/search/sort/load races, fresh keyboard/controller inputs and saved cursor, held/early touch rejection, model/local-MP3 lifecycle, and the entire unaccelerated supplied-song encounter with pause/resume and a fresh next-visit start. The checked pause playhead and simulation clock differ by about 0.078 seconds. No JavaScript errors or YouTube requests occurred in the full run.
+
+The creator's official music video and tutorial were accessed and inspected. Audio-envelope comparison against the unchanged supplied MP3 measures a 0.08-second offset at about 0.9994 normalized correlation. LORD-VERITY.md records source links, reference timestamps and the manual retargeting method. Research videos are not distributed.
+
+Regressions cover searchable/naturally sorted worlds, sharing repeated load requests, retry after load failure, and dispatching an edited chunk when earlier frame preparation consumes the time budget. Other supplied assets, save storage, world generation and both pure Titan simulations remain hash-verified. The remaster uses protocol 9; matching clients/relay are required. Main and the deployed mobile version remain unchanged.
+
+Versioned browser, application/payload and packaged Linux verification reports accompany the release downloads. Windows executables are unsigned, and native Windows execution remains unverified on this Linux host. Browser tests use software WebGL and touch emulation. The source workflow now uses the GitHub runner's installed Chrome rather than the failing Chromium dependency-download step.
+
+## Previous validation
+
 # Lord Verity refinement and clear sound — 2.26.1
 
 All **1,056 Node tests pass**. The updated original GLB retains 18 bones, named Idle/VerityDance/Bow clips and finite animated bounds. Its dance loop passes a start/end pose continuity check. The original supplied recording, unrelated assets, world generation, save storage and Titan simulations remain hash-verified.

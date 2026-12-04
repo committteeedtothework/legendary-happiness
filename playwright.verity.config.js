@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 import base from "./playwright.config.js";
 export default defineConfig({
   ...base,
-  testMatch: ["verity.spec.js", "verity-input.spec.js"],
+  testMatch: ["verity.spec.js", "verity-input.spec.js", "player-qol.spec.js"],
   timeout: 180000,
   use: { ...base.use, trace: "off", actionTimeout: 30000 },
   reporter: [

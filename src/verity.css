@@ -34,3 +34,5 @@
 }
 
 .verity-note.current{position:relative;overflow:hidden}.verity-note.current::after{content:"";position:absolute;bottom:0;left:0;height:3px;width:calc(var(--verity-timing,0) * 100%);background:#ffe297}.verity-dancing #verity-touch button.held{background:#8d783b;border-color:#fff5ca}
+
+#verity-hud .verity-notes[hidden]{display:none}

@@ -96,7 +96,7 @@ export function loadAround(r, x, z, radius, budget = 1) {
   const pending = new Set(
     [...r.jobs.values()].filter((j) => j.epoch === r.epoch).map((j) => j.key),
   );
-  let built = 0,
+  let built = 0, dispatched = 0,
     incomplete = false;
   // Existing edited meshes take priority over streaming new terrain.
   const edited = r.plan.filter(
@@ -141,7 +141,7 @@ export function loadAround(r, x, z, radius, budget = 1) {
     } else {
       if (
         r.jobs.size >= Math.max(2, r.workers.length * 2) ||
-        performance.now() - streamStart > 3
+        (dispatched > 0 && performance.now() - streamStart > 3)
       )
         break;
       const slot = r.workers.find((s) => !s.busy);
@@ -189,6 +189,7 @@ export function loadAround(r, x, z, radius, budget = 1) {
         },
         snapshot.transfers,
       );
+      dispatched++;
     }
   }
   if (budget === 1 && r.workers.length && !r.workerFallback)

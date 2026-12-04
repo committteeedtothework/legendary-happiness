@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { AnimationMixer, Box3 } from "three";
+import { AnimationMixer, Box3, Matrix4, Vector3 } from "three";
 import { fixture } from "./multiplayer-fixture.js";
 import {
   VERITY,
@@ -13,6 +13,9 @@ import {
   verityInputTime,
   verityHitBeat,
   verityStickStep,
+  verityBeat,
+  verityBeatCount,
+  verityDanceDuration,
   cleanDanceVisual,
   verityRecord,
   summonVerity,
@@ -58,14 +61,16 @@ test("Lord Verity uses a real skinned GLB, distinct materials and stable named i
     if (o.isSkinnedMesh) meshes.push(o);
   });
   assert.ok(meshes.length >= 4);
-  assert.equal(meshes[0].skeleton.bones.length, 18);
+  assert.equal(meshes[0].skeleton.bones.length, 20);
   const materials = new Set(meshes.map((m) => m.material.name));
-  assert.ok(materials.has("Swept umber hair") && materials.has("Ivory teeth"));
-  assert.ok(Math.abs(asset.animations[1].duration - VERITY.beat * 8) < 0.035);
+  assert.ok(materials.has("Ochre skin") && materials.has("Ivory teeth"));
+  assert.ok([...materials].every((name) => !/hair/i.test(name)));
+  assert.ok(meshes.some((m) => m.material.name === "Ochre skin" && m.geometry.attributes.color));
+  assert.ok(Math.abs(asset.animations[1].duration - VERITY.songDuration) < 0.035);
   const mixer = new AnimationMixer(asset.scene),
     action = mixer.clipAction(asset.animations[1]);
   action.play();
-  for (const t of [0, 0.25, 0.75, 1.25, 2.1, 3.6]) {
+  for (const t of [0, 3.5, 7, 14, 23, 33, 42, 48, 57, 70, 95, 120, 138]) {
     mixer.setTime(t);
     asset.scene.updateMatrixWorld(true);
     for (const m of meshes) m.computeBoundingBox();
@@ -77,13 +82,23 @@ test("Lord Verity uses a real skinned GLB, distinct materials and stable named i
     );
     assert.ok(b.max.y - b.min.y < 3.8 && b.max.x - b.min.x < 4);
   }
-  // The clap returns to the hip pose before the next cycle, without a seam snap.
-  mixer.setTime(0.001);
-  const start = meshes[0].skeleton.bones.map((b) => b.quaternion.clone());
-  mixer.setTime(asset.animations[1].duration - 0.001);
-  meshes[0].skeleton.bones.forEach((b, i) => {
-    assert.ok(b.quaternion.angleTo(start[i]) < 0.035, b.name);
-  });
+  const bones = meshes[0].skeleton.bones;
+  const cane = bones.find((b) => b.name === "Cane"), jaw = bones.find((b) => b.name === "Jaw");
+  assert.ok(cane && jaw);
+  mixer.setTime(42);
+  assert.ok(cane.scale.x > .9);
+  mixer.setTime(70);
+  assert.ok(cane.scale.x < .01);
+  action.stop();
+  mixer.clipAction(asset.animations[0]).play();
+  mixer.setTime(0);
+  asset.scene.updateMatrixWorld(true);
+  for (const name of ["Cane", "FootL", "FootR"]) {
+    const index = bones.findIndex((bone) => bone.name === name);
+    const transform = new Matrix4().multiplyMatrices(bones[index].matrixWorld, meshes[0].skeleton.boneInverses[index]);
+    const direction = new Vector3(0, -1, 0).transformDirection(transform);
+    assert.ok(direction.distanceTo(new Vector3(0, -1, 0)) < .001, name + " standing orientation");
+  }
 });
 test("a visit spawns safely without editing terrain and catches only eligible players nearby", () => {
   const { game: g, peer } = setup(),
@@ -184,8 +199,8 @@ test("the dance resolves, rewards once, preserves inventory/camera position, sav
 });
 
 test("dance notes wait for accepted presses and timing windows never overlap", () => {
-  assert.ok(VERITY_DURATION > 140 && VERITY_DURATION < 145);
-  assert.equal(VERITY.beats, 256);
+  assert.ok(VERITY_DURATION > 146 && VERITY_DURATION < 147);
+  assert.equal(VERITY.beats, 244);
   assert.equal(VERITY_KEYS.KeyS, "clap");
   assert.equal(VERITY_KEYS.ArrowDown, "clap");
   assert.equal(VERITY_KEYS.Space, "clap");
@@ -197,7 +212,7 @@ test("dance notes wait for accepted presses and timing windows never overlap", (
   const p = { verityDance: d };
   assert.equal(cleanDanceVisual(d).time, 100);
   assert.equal(verityNoteIndex(d), 0);
-  d.time = VERITY.beat - 0.29;
+  d.time = VERITY.beat + VERITY.beatOffset - 0.29;
   assert.equal(verityHitBeat(d, "right"), -1);
   assert.equal(verityHitBeat(d, "left"), -1);
   d.time = VERITY.beat;
@@ -228,6 +243,24 @@ test("dance timing interpolation is bounded and old saved notes retain their sco
   assert.equal(d.note, 4);
   assert.equal(d.score, 7);
   assert.deepEqual(d.used, [0, 2, 3, 5]);
+});
+test("an active visit from the previous release retains its 112 BPM clock, 256 notes and saved progress", () => {
+  const { game: g } = setup();
+  assert.equal(summonVerity(g), true);
+  for (let i = 0; i < 51; i++) tickVerity(g);
+  const record = verityRecord(g.world).active;
+  delete record.choreography;
+  delete g.player.verityDance.choreography;
+  g.player.verityDance.note = 17;
+  g.player.verityDance.score = 29;
+  tickVerity(g);
+  const dance = g.player.verityDance;
+  assert.equal(dance.choreography, 1);
+  assert.equal(verityBeat(dance), 60 / 112);
+  assert.equal(verityBeatCount(dance), 256);
+  assert.equal(verityDanceDuration(dance), 256 * 60 / 112);
+  assert.equal(dance.note, 17);
+  assert.equal(dance.score, 29);
 });
 
 test("dance locking blocks analog stick/touch motion and the raw keyboard fallback, then restores movement", () => {

@@ -96,3 +96,12 @@ its animations without the supplied high-poly asset, and explicitly requests
 uploading the new version and providing direct download links. Separate source
 and download branches and both Windows editions remain authorized. Preserve
 other assets, saves, main and the deployed mobile version.
+
+The current user explicitly authorizes a bald Lord Verity model matching the
+attached creator image, researching the official music video and tutorial,
+remastering Verity and player dance animation, and game-wide reproducible bug
+fixes and player-focused quality-of-life improvements. Preserve saved worlds,
+world generation, supplied media, main and the deployed mobile release.
+Separate source/download branch publishing remains authorized. Describe any
+unverified choreography accurately; do not claim a video match without viewing
+the relevant source footage.

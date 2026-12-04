@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.27.0 — Verity remaster and player improvements
+
+A bald Lord Verity reference recreation, full-song animation rebuilt from Horror Skunx's music video/tutorial, articulated player dancing, and a corrected 104 BPM clock synchronized with the supplied song. Existing active visits keep their previous scoring and saved progress. See [LORD-VERITY.md](LORD-VERITY.md).
+
+Pause now offers Save World. Saved worlds support name/seed search and natural name/recent sorting. Repeated Play clicks share one load, loading cannot resume an unfinished world, and late world-list responses cannot overwrite a newer screen. Edited terrain keeps reaching workers when frame preparation runs over budget.
+
+[Download DCSMCRAFT 2.27.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.27.0). The Windows Portable EXE includes its runtime; the Windows HTML launcher uses installed Edge or Chrome. Both keep their existing save profiles. Use backup export/import when switching editions. Multiplayer requires matching 2.27.0 clients and a protocol 9 relay. Main and the deployed mobile version remain unchanged.
+
+## Previous release
+
 # DCSMCRAFT 2.26.1 — Lord Verity and clearer sound
 
 Lord Verity has a refined original animated model with a gaunt face, wide grin, dark hair, curved fedora and more detailed white-and-gold suit. The dance loop returns smoothly from clapping. Sound effects have clearer presence while retaining soft attacks and releases.

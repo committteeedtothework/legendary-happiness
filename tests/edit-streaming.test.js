@@ -51,7 +51,7 @@ test("loaded-cell snapshots are independent transferable copies and applying the
     assert.deepEqual(target.chunks.get(key).data, c.data);
   }
 });
-test("ordinary edited chunks dispatch once to workers before missing terrain, with no synchronous remesh or detached game data", () => {
+test("ordinary edited chunks dispatch before missing terrain even after frame preparation consumes its budget, without synchronous remeshing", (t) => {
   const world = warm();
   world.set(8, 180, 8, B.stone);
   const sent = [];
@@ -84,6 +84,9 @@ test("ordinary edited chunks dispatch once to workers before missing terrain, wi
     worldAnimations: { removeChunk() {} },
   });
   r.rebuild = () => assert.fail("Edits must not remesh on the main thread");
+  const start = performance.now();
+  let reads = 0;
+  t.mock.method(performance, "now", () => start + (reads++ ? 8 : 0));
   r.loadAround(8, 8, 2);
   assert.equal(sent[0][0].key, "0,0");
   assert.equal(sent[0][0].chunks.length, 9);

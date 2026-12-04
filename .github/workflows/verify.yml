@@ -21,7 +21,12 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:standalone
-      - run: npx playwright install --with-deps chromium
+      - name: Use the runner's installed Chrome
+        run: |
+          browser_path="$(command -v google-chrome || command -v chromium || true)"
+          test -n "$browser_path"
+          "$browser_path" --version
+          echo "CHROMIUM_PATH=$browser_path" >> "$GITHUB_ENV"
       - run: npm run test:smoke
       - uses: actions/upload-artifact@v4
         if: failure()
