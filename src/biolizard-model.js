@@ -13,7 +13,7 @@ export function loadBiolizardModel() {
     }));
 }
 export class BiolizardActor {
-  constructor(asset, gl) {
+  constructor(asset, gl, quality = 3) {
     this.root = new T.Group();
     this.root.name = "Supplied Biolizard — sebyseb, articulated";
     this.model = clone(asset.scene);
@@ -33,7 +33,10 @@ export class BiolizardActor {
       m.roughness = /003[6-9]/.test(m.name) ? 0.35 : 0.82;
       m.metalness = /003[6-8]/.test(m.name) ? 0.42 : 0.02;
       if (m.map)
-        m.map.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+        m.map.anisotropy = Math.min(
+          quality >= 3 ? 8 : 1,
+          gl.capabilities.getMaxAnisotropy(),
+        );
       if (m.name.startsWith("Tex_0039")) {
         m.emissive.set(0xff344e);
         m.emissiveMap = m.map;

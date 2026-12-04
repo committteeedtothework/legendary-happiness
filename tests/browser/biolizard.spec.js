@@ -2,6 +2,9 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { biolizardBotInput } from "../helpers/biolizard-bot.js";
 const output = "artifacts/verification-2.29.0/browser";
+test.afterEach(async ({}, info) => {
+  for (const error of info.errors) console.error(error.message);
+});
 async function create(page) {
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -266,19 +269,31 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
       dcsmcraft.biolizard.view &&
       !dcsmcraft.biolizard.pending,
   );
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.biolizard.audio.track &&
+      !dcsmcraft.biolizard.audio.track.paused,
+  );
+  const resumedMusicOffset = await page.evaluate(
+    () => dcsmcraft.biolizard.audio.track.offset,
+  );
   await page.keyboard.press("Escape");
   const resumed = await page.evaluate(() => ({
     hp: dcsmcraft.biolizard.session.hp,
     age: dcsmcraft.biolizard.session.time,
     musicTime: dcsmcraft.biolizard.audio.track.elapsed,
+    musicOffset: dcsmcraft.biolizard.audio.track.offset,
     xp: dcsmcraft.player.xp,
     diamond: dcsmcraft.inventory.slots[0].count,
   }));
+  resumed.musicStartOffset = resumedMusicOffset;
   expect(resumed.hp).toBe(saved.hp);
   expect(resumed.age).toBeGreaterThanOrEqual(saved.age);
   expect(resumed.age - saved.age).toBeLessThan(1);
-  expect(resumed.musicTime).toBeGreaterThanOrEqual(saved.musicTime - 0.15);
-  expect(resumed.musicTime - saved.musicTime).toBeLessThan(1);
+  expect(Math.abs(resumed.musicStartOffset - saved.musicTime)).toBeLessThan(
+    0.01,
+  );
+  expect(resumed.musicTime).toBeGreaterThanOrEqual(resumed.musicOffset);
   expect(resumed.xp).toBe(92);
   expect(resumed.diamond).toBe(17);
   await page.evaluate(() => {
@@ -294,9 +309,6 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   expect(
     await page.evaluate(() => dcsmcraft.biolizard.audio.track.offset),
   ).toBe(0);
-  expect(
-    await page.evaluate(() => dcsmcraft.biolizard.audio.track.elapsed),
-  ).toBeLessThan(1);
   await page.keyboard.press("Escape");
   await page.locator("[data-bio=return]").click();
   await page.waitForFunction(

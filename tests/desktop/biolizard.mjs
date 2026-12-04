@@ -52,6 +52,7 @@ try {
       ambientSounds: false,
     });
     dcsmcraft.renderer.applyGraphics();
+    dcsmcraft.ui.saveSettings();
   });
   await page.locator("[data-action=create]").click();
   await page.locator("[name=seed]").fill("Wildflower");
@@ -175,9 +176,18 @@ try {
     null,
     { timeout: 30000 },
   );
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.biolizard.audio.track &&
+      !dcsmcraft.biolizard.audio.track.paused,
+  );
+  const resumedMusicOffset = await page.evaluate(
+    () => dcsmcraft.biolizard.audio.track.offset,
+  );
   await page.keyboard.press("Escape");
   const resumed = await page.evaluate(() => ({
     musicTime: dcsmcraft.biolizard.audio.track.elapsed,
+    musicOffset: dcsmcraft.biolizard.audio.track.offset,
     hp: dcsmcraft.biolizard.session.hp,
     time: dcsmcraft.biolizard.session.time,
     phase: dcsmcraft.biolizard.session.stage,
@@ -186,10 +196,11 @@ try {
     tick: dcsmcraft.tickCount,
     worldTime: dcsmcraft.time,
   }));
+  resumed.musicStartOffset = resumedMusicOffset;
   assert.equal(resumed.hp, saved.hp);
   assert.ok(
-    resumed.musicTime >= saved.musicTime - 0.15 &&
-      resumed.musicTime - saved.musicTime < 1,
+    Math.abs(resumed.musicStartOffset - saved.musicTime) < 0.01 &&
+      resumed.musicTime >= resumed.musicStartOffset,
     JSON.stringify({ saved, resumed }),
   );
   assert.ok(resumed.time >= saved.time && resumed.time - saved.time < 1);

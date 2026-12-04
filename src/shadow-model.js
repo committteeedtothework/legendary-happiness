@@ -16,7 +16,7 @@ export function loadShadowModel() {
     }));
 }
 export class ShadowAvatar {
-  constructor(asset, gl) {
+  constructor(asset, gl, quality = 3) {
     // One encounter instance owns this parsed scene. Dispose without destroying the cached source.
     this.root = new T.Group();
     this.root.name = "Supplied Shadow — Guilherme Navarro";
@@ -53,7 +53,7 @@ export class ShadowAvatar {
             : 0.78;
         if (o.material.map && gl)
           o.material.map.anisotropy = Math.min(
-            8,
+            quality >= 3 ? 8 : 1,
             gl.capabilities.getMaxAnisotropy(),
           );
         o.frustumCulled = false;

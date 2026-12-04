@@ -164,10 +164,11 @@ export class BiolizardView {
     this.floorMaterial = standard(0xa4a19a);
     this.floorMaterial.map = stoneTexture();
     this.floorMaterial.map.anisotropy = Math.min(
-      8,
+      (game.settings.graphics || 3) >= 3 ? 8 : 1,
       game.renderer.gl.capabilities.getMaxAnisotropy(),
     );
-    this.floorMaterial.bumpMap = this.floorMaterial.map;
+    this.floorMaterial.bumpMap =
+      (game.settings.graphics || 3) >= 2 ? this.floorMaterial.map : null;
     this.floorMaterial.bumpScale = 0.1;
     // Real, visible gaps across the walkway match the simulated water channels.
     for (const start of [0.036, Math.PI + 0.036]) {
@@ -361,7 +362,11 @@ export class BiolizardView {
       4.4,
       -36,
     );
-    this.boss = new BiolizardActor(bossAsset, game.renderer.gl);
+    this.boss = new BiolizardActor(
+      bossAsset,
+      game.renderer.gl,
+      game.settings.graphics || 3,
+    );
     this.rail = tube(
       this.boss.root,
       Array.from({ length: 41 }, (_, i) => {
@@ -375,7 +380,11 @@ export class BiolizardView {
     this.coreLight.position.set(0, 8.6, -1);
     this.boss.root.add(this.coreLight);
     this.scene.add(this.boss.root);
-    this.avatar = new ShadowAvatar(asset, game.renderer.gl);
+    this.avatar = new ShadowAvatar(
+      asset,
+      game.renderer.gl,
+      game.settings.graphics || 3,
+    );
     this.scene.add(this.avatar.root, this.avatar.ground);
     this.rings = [];
     const rg = new T.TorusGeometry(0.48, 0.13, 8, 18),
@@ -547,6 +556,7 @@ export class BiolizardView {
       materials = new Set(),
       textures = new Set();
     this.scene.traverse((o) => {
+      o.shadow?.dispose();
       if (o.userData.sharedShadow || o.userData.sharedBiolizard) {
         o.skeleton?.dispose();
         if (o.userData.actorMaterialOwned)
