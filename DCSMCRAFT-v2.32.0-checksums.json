@@ -1,0 +1,26 @@
+{
+  "DCSMCRAFT-2.32.0-Portable.exe": {
+    "bytes": 234776949,
+    "sha256": "fa56d3f906302ee59c65fbc0a48423f5aebb9bdb8bca1c95de7604b85552abf5"
+  },
+  "DCSMCRAFT-Browser-2.32.0.zip": {
+    "bytes": 129513437,
+    "sha256": "5533c33e5142f95a90c70efd56a9ab6081ce83cf1ea62db33456e5e419dca9cf"
+  },
+  "DCSMCRAFT-Windows-HTML-2.32.0.zip": {
+    "bytes": 129571850,
+    "sha256": "2e7efb69b224ab49da8ef1e0353d0b2f4e3990f1b2c17f6313005ad50be33b75"
+  },
+  "DCSMCRAFT-Windows-HTML-2.32.0-verification.json": {
+    "bytes": 355,
+    "sha256": "401458bfee154f69a8ece1f99b89426f892412e64cc3e25902683499589f5120"
+  },
+  "dcsmcraft-source-v2.32.0.zip": {
+    "bytes": 130213946,
+    "sha256": "97675b2e01e1aaf7d834c339bc4bb4c42b00e73d9ebd19ea1f923d159c42a0ce"
+  },
+  "DCSMCRAFT-Verification-2.32.0.zip": {
+    "bytes": 4688701,
+    "sha256": "5b9a0623aace6e9510ad9766292c2ae3421b7aea1376be1d6cc17562bf092c0e"
+  }
+}
