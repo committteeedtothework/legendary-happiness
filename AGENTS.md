@@ -138,3 +138,10 @@ Biolizard attack tuning, telegraphs, visuals/audio cues and compatibility fixes.
 Preserve supplied originals, music playback, other encounters, saved worlds,
 main and deployed mobile. Separate Windows/source/download releases remain
 authorized by the ongoing publishing request.
+
+The 2.32.0 request explicitly authorizes ambient occlusion and lighting/shadow
+improvements in both Giganto and Wyvern, replacing Biolizard's ring volleys
+with individual mouth-fired energy balls, and a real press-driven Shadow slide
+with momentum, reduced collision height and compatible checkpoints. Preserve
+Titan combat tuning, supplied originals, saved worlds, main and deployed mobile.
+Separate source/download publishing and both Windows packages remain authorized.

@@ -1,3 +1,11 @@
+# Arena lighting and slide update — 2.32.0
+
+Use Node 24.22.1 and npm 11.9.0. No dependencies or supplied media have changed. Run `npm test`, then `npx playwright test --config playwright.arena-lighting.config.js` and `npx playwright test --config playwright.biolizard.config.js` sequentially. The Titan captures stage live arenas to check AO depth ranges, quality/off toggles, shadows and renderer restoration. The Biolizard suite uses fresh real device inputs for slides, checkpoints and a complete unaccelerated keyboard-driven fight.
+
+Build with the existing Electron, standalone HTML and legacy Windows launcher commands. Run `node tests/desktop/biolizard.mjs` against the matching packaged Linux app before compressing the Windows portable EXE. Verify its extracted application matches the tested runtime. Keep timed GPU checks separate from portable compression. Do not rebuild or deploy mobile.
+
+## Earlier build notes
+
 # Biolizard energy and animation — 2.31.0
 
 Use Node 24.22.1/npm 11.9.0. Existing standalone, Windows HTML launcher and Electron commands remain valid. Plasma spheres and lightning are locally generated and instanced; no additional model/audio service or paid assets are needed. The committed derivative rig is rebuilt with Blender 4.3.2 and `scripts/rig-biolizard.py`, followed by `node scripts/embed-biolizard.mjs`.

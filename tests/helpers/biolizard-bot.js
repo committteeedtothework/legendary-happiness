@@ -19,29 +19,19 @@ export function biolizardBotInput(s, targets, lastAttack = false) {
     const channel = Math.abs(near) < Math.abs(far) ? near : far;
     input = { x: Math.abs(channel) < 0.18 ? Math.sign(channel) || 1 : 0 };
     const threats = s.projectiles
-      .filter((q) => q.kind === "pulse")
-      .map((q) => ({
-        high: q.high,
-        eta: (p.radius - q.ringRadius) / q.speed,
-        remains: q.ringRadius < p.radius + (q.high ? 2.4 : 1.55),
-      }));
-    if (s.volley)
+      .filter((q) => q.kind === "mouth" && !q.passed)
+      .map((q) => ({ eta: Math.hypot(p.x - q.x, p.z - q.z) / q.speed }));
+    if (s.volley) {
+      const x = Math.sin(s.volley.angle) * 23,
+        z = Math.cos(s.volley.angle) * 23;
       threats.push({
-        high: s.volley.high,
-        eta: 0.72 - s.volley.age + (p.radius - 18) / 20,
-        remains: true,
+        eta: 0.72 - s.volley.age + Math.hypot(p.x - x, p.z - z) / 22,
       });
-    for (const t of threats)
-      if (t.remains) {
-        if (t.high && t.eta < 0.45) input.slide = true;
-        else if (!t.high && t.eta < 0.55 && t.eta > -0.05 && p.y < 0.1)
-          input.jump = true;
-      }
-    for (const q of s.projectiles)
-      if (q.kind !== "pulse" && Math.hypot(q.x - p.x, q.z - p.z) < 6) {
-        if (q.high) input.slide = true;
-        else input.jump = true;
-      }
+    }
+    if (threats.some((t) => t.eta < 0.25)) {
+      input.slide = true;
+      input.x = Math.sign(channel) || 1;
+    }
   } else if (s.stage === "exposed") {
     const a = angleDelta(s.bossYaw, p.angle);
     input = {

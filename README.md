@@ -1,3 +1,15 @@
+# DCSMCRAFT 2.32.0 — Arena lighting and Shadow sliding
+
+Giganto and Wyvern now share stronger contact ambient occlusion with correct camera-depth reconstruction, fitted soft shadows and stabilized shadow focus. Wyvern gains a more directional sun/fill balance and restrained environment light. Arena quality/AO/shadow controls remain separate from the Overworld.
+
+Biolizard's ground barrage now charges and fires one large, lightning-wreathed energy ball from its mouth at a time. It guides toward Shadow instead of forming a ring of copies. Slide underneath it; ordinary walking, circling and sprinting are caught. The airborne finale keeps its existing aimed bolts.
+
+Press Ctrl / the controller crouch button / touch Slide to start a 1.15-second slide. Shadow carries entry momentum, coasts down, can steer gently and can jump-cancel after the initial tuck. Holding the button does not restart the move. Slide collision follows the active move rather than the held key. Old ring-wave checkpoints migrate to one ball; active slide checkpoints restore safely.
+
+[Download 2.32.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.32.0). Both Windows editions remain available. Supplied originals, music, saved worlds, main and deployed mobile are preserved. Windows packages are unsigned; native Windows launch is unverified on this Linux builder.
+
+## Previous release
+
 # DCSMCRAFT 2.31.0 — Dark matter volleys
 
 The Biolizard charges larger plasma spheres with animated lightning and sends expanding waves across the entire walkway. High waves require sliding; low waves require a timed jump. Circling or sprinting cannot bypass them. Clear charge anticipation and launch spacing let you read each attack.

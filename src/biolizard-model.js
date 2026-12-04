@@ -102,8 +102,8 @@ export class BiolizardActor {
       const charge = s.volley
         ? T.MathUtils.smoothstep(s.volley.age, 0, 0.72)
         : 0;
-      // Projectiles carry their simulation age across checkpoint restore. A
-      // volley contains many orbs; the youngest age represents one launch.
+      // Projectiles carry their simulation age across checkpoint restore. The
+      // youngest projectile age represents the latest mouth launch.
       const launchAge =
         s.shot > 0
           ? Math.min(Infinity, ...(s.projectiles || []).map((q) => q.age))

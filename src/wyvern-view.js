@@ -1,3 +1,4 @@
+import { TitanContactAO, arenaAOEnabled } from "./titan-ao.js";
 import {titanTargetContact} from "./titan-targeting.js";
 import {titanMoveShot,titanCameraTransport} from "./titan-move-camera.js";
 import {ribbonMeshData} from "./wyvern-platforms.js";
@@ -6,7 +7,7 @@ import {wyvernRoutePoint} from "./wyvern-route.js";
 import {wyvernPassages} from "./wyvern-passages.js";
 import { wyvernQtePose, wyvernShotOffset } from "./wyvern-counter-view.js";
 import { SonicJumpBall } from "./sonic-jump-ball.js";
-import { stabilizeTitanShadow } from "./titan-shadow.js";
+import { fitArenaShadow } from "./titan-shadow.js";
 import * as T from "three";
 import { WyvernSpeedFX } from "./wyvern-speed-fx.js";
 import { WyvernMissiles } from "./wyvern-missiles.js";
@@ -119,9 +120,9 @@ export class WyvernView {
     this.camera.position.set(115, 105, 220);
     this.speedFX = new WyvernSpeedFX(this.camera);
     this.look = new T.Vector3(0, 55, 0);
-    this.hemi = new T.HemisphereLight("#d3edff", "#815c3c", 1.7);
+    this.hemi = new T.HemisphereLight("#d3edff", "#6b5746", 0.95);
     this.scene.add(this.hemi);
-    this.light = new T.DirectionalLight("#fff1d0", 3.5);
+    this.light = new T.DirectionalLight("#fff1d0", 3.7);
     this.light.position.set(-140, 230, 100);
     this.light.target.position.set(0, 40, 0);
     this.scene.add(this.light, this.light.target);
@@ -136,7 +137,7 @@ export class WyvernView {
     this.light.shadow.camera.updateProjectionMatrix();
     this.light.shadow.bias = -0.00012;
     this.light.shadow.normalBias = 0.055;
-    this.rim = new T.DirectionalLight("#88c8fa", 1.1);
+    this.rim = new T.DirectionalLight("#88c8fa", 0.85);
     this.rim.position.set(100, 50, -150);
     this.scene.add(this.rim, this.rim.target);
     this.pmrem = new T.PMREMGenerator(game.renderer.gl);
@@ -591,6 +592,10 @@ export class WyvernView {
       p = s.avatar,
       w = s.wyvern,
       quality = arenaQuality(s.config, this.game.settings);
+    this.hemi.intensity = s.config.lighting === false ? 1.15 : 0.95;
+    this.light.intensity = s.config.lighting === false ? 2.4 : 3.7;
+    this.rim.intensity = s.config.lighting === false ? 0.35 : 0.85;
+    this.scene.environmentIntensity = s.config.lighting === false ? 0.8 : 0.62;
     this.speedFX.update(s,quality);
     this.terrainRockQuality.value=quality>=2?1:0;
     const frame = wyvernFlightFrame(s);
@@ -931,7 +936,10 @@ export class WyvernView {
       gl.shadowMap.type=T.PCFSoftShadowMap;
       const size =
         quality >= 3 && s.config.shadowQuality === "high" ? Math.min(4096,gl.capabilities.maxTextureSize) : s.config.shadowQuality === "low" ? 1024 : 2048;
-      stabilizeTitanShadow(this.light,worldHead,new T.Vector3(-140,230,100),size);
+      const actor = this.sonic.getWorldPosition(new T.Vector3()),
+        focus = worldHead.clone().lerp(actor, 0.25);
+      fitArenaShadow(this.light,focus,new T.Vector3(-140,230,100),size,
+        192 + Math.min(128, actor.distanceTo(worldHead) * 0.25));
       if (this.shadowSize !== size) {
         this.light.shadow.map?.dispose();
         this.light.shadow.map = null;
@@ -942,11 +950,13 @@ export class WyvernView {
         const w = gl.domElement.width,
           h = gl.domElement.height,
           scale = s.config.renderScale || 1,
-          key = [w, h, scale, s.config.antialiasing].join(":");
+          key = [w, h, scale, s.config.antialiasing, s.config.ambientOcclusion].join(":");
         if (!this.composer || key !== this.postKey) {
           this.composer?.dispose();
           this.bloom?.dispose();
           this.aa?.dispose();
+          this.aoPass?.dispose();
+          this.outputPass?.dispose();
           this.composer = new EffectComposer(
             gl,
             new T.WebGLRenderTarget(
@@ -961,6 +971,9 @@ export class WyvernView {
             Math.max(1, (h * scale) | 0),
           );
           this.composer.addPass(new RenderPass(this.scene, this.camera));
+          this.aoPass = new TitanContactAO(this.scene, this.camera,
+            s.config.ambientOcclusion === "high" ? "high" : "low");
+          this.composer.addPass(this.aoPass);
           this.bloom = new UnrealBloomPass(
             new T.Vector2(w * scale, h * scale),
             0.2,
@@ -972,12 +985,15 @@ export class WyvernView {
             this.aa = new SMAAPass();
             this.composer.addPass(this.aa);
           }
-          this.composer.addPass(new OutputPass());
+          this.outputPass = new OutputPass();
+          this.composer.addPass(this.outputPass);
           this.postKey = key;
         }
+        this.aoPass.enabled = arenaAOEnabled(s.config, quality, gl.extensions.has("EXT_color_buffer_float"));
+        this.aoActive = this.aoPass.enabled;
         this.bloom.strength = s.config.bloomIntensity ?? 0.26;
         this.composer.render(dt);
-      } else gl.render(this.scene, this.camera);
+      } else { this.aoActive = false; gl.render(this.scene, this.camera); }
     } finally {
       gl.setRenderTarget(old.target);
       gl.toneMapping = old.tone;
@@ -997,6 +1013,8 @@ export class WyvernView {
     this.composer?.dispose();
     this.bloom?.dispose();
     this.aa?.dispose();
+    this.aoPass?.dispose();
+    this.outputPass?.dispose();
     this.env?.dispose();
     this.pmrem?.dispose();
     this.light.shadow.map?.dispose();

@@ -1,3 +1,11 @@
+# 2.32.0 verification
+
+Focused simulation checks cover single mouth-ball launches, charge/shot exclusivity, guided-shot dodge policies across the walkway, fresh slide presses, actual travel/coasting, jump cancellation, active-slide restore and legacy ring-wave migration. The input-only policy can finish six weak-point hits without changing health, timer, stage or position. Rendering checks cover one plasma sphere with attached lightning, correct AO clip planes during Giganto's metre conversion, renderer cleanup and both Titan arenas with AO/shadows enabled and disabled.
+
+`reference/arena-lighting-preserved-2.31.0.json` guards 346 supplied assets, Titan combat/traversal systems, world storage and Overworld rendering files. The original Shadow/Biolizard models and full supplied music are retained. Browser evidence distinguishes staged lighting/device checks from the complete live fight. Native Windows launch and physical-controller/GPU performance remain unverified on this Linux machine.
+
+## Earlier verification
+
 # Biolizard energy and animation — 2.31.0
 
 Focused checks exercise charged high/low wave ordering and spacing, radial coverage, standing/circling/sprinting failure, successful sliding, jump clearance, valid/corrupt wave checkpoints and instanced energy/lightning geometry. Rift checks verify the delayed once-only burst, frozen paused time, slow debris and complete disposal. Existing whole-fight input policy completes six hits without state edits.

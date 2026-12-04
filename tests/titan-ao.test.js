@@ -58,7 +58,10 @@ test("arena contact shading scales its buffers and is disabled by low quality, m
     assert.equal(pass.width, 640 * scale);
     assert.equal(pass.height, 400 * scale);
     assert.equal(pass.kernel.length, kernel);
-    assert.equal(pass.ssaoMaterial.uniforms.titanAOStrength.value, 0.55);
+    assert.equal(
+      pass.ssaoMaterial.uniforms.titanAOStrength.value,
+      quality === "high" ? 0.82 : 0.7,
+    );
     pass.setSize(0, 0);
     assert.equal(pass.width, 1);
     pass.dispose();
@@ -126,4 +129,31 @@ test("contact pass restores renderer, override and all hidden effects even after
   assert.equal(r.target, target);
   assert.equal(r.color, 0x123456);
   assert.equal(r.alpha, 0.25);
+});
+
+test("AO reconstructs depth with current clip planes after a metre-scale camera change", () => {
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(67, 1, 0.42, 4480),
+    pass = new TitanContactAO(scene, camera, "high");
+  const old = SSAOPass.prototype.render;
+  SSAOPass.prototype.render = function () {
+    assert.equal(this.ssaoMaterial.uniforms.cameraFar.value, 4480);
+    assert.equal(this.ssaoMaterial.uniforms.cameraNear.value, 0.42);
+    assert.ok(Math.abs(this.maxDistance * (4480 - 0.42) - 14) < 1e-8);
+  };
+  const r = {
+    autoClear: true,
+    shadowMap: { enabled: true },
+    getRenderTarget: () => null,
+    getClearColor: (c) => c.set(0),
+    getClearAlpha: () => 1,
+    setRenderTarget() {},
+    setClearColor() {},
+  };
+  try {
+    pass.render(r);
+  } finally {
+    SSAOPass.prototype.render = old;
+    pass.dispose();
+  }
 });

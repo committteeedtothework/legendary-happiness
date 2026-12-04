@@ -1,5 +1,7 @@
 // The current request authorizes sound design and encounter-menu entry points.
+// 2.32.0 explicitly authorizes these Titan rendering changes; simulations remain guarded.
 export const soundEncounterAuthorized = new Set([
+  "src/giganto-view.js", "src/wyvern-view.js", "src/titan-ao.js", "src/titan-shadow.js",
   "src/main.js",
   "src/terrain-streaming.js",
   "src/verity.css",

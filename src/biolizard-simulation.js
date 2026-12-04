@@ -8,13 +8,23 @@ export const BIO = Object.freeze({
 });
 export const BIO_ENERGY = Object.freeze({
   charge: 0.72,
-  interval: 1.8,
+  interval: 2.2,
+  speed: 22,
+  turnRate: 5.5,
+  mouthRadius: 23,
   startRadius: 18,
   endRadius: 40,
   highY: 3.05,
   highRadius: 1.9,
   lowY: 1.08,
   lowRadius: 1.08,
+});
+export const BIO_SLIDE = Object.freeze({
+  duration: 1.15,
+  cooldown: 0.18,
+  speed: 16,
+  endSpeed: 8,
+  height: 0.64,
 });
 export function biolizardEnergyProfile(high) {
   return high
@@ -49,6 +59,8 @@ export function biolizardSession() {
       speed: 0,
       yaw: Math.PI,
     },
+    slide: null,
+    slideCooldown: 0,
     volley: null,
     projectiles: [],
     eggs: [],
@@ -68,6 +80,7 @@ function stage(s, value) {
   s.age = 0;
   s.shot = 0;
   s.volley = null;
+  s.slide = null;
   emit(s, "stage", { stage: value });
 }
 export function weakPoint(s) {
@@ -156,6 +169,7 @@ export function hurtBiolizardPlayer(s, cause) {
     s.rail
   )
     return false;
+  s.slide = null;
   s.damage++;
   s.invulnerable = 2.1;
   s.action = "hurt";
@@ -191,23 +205,28 @@ function coreHit(s) {
   stage(s, s.hp ? "hit" : "victory");
   emit(s, "boss-hit");
 }
-function pulse(s, high) {
-  const profile = biolizardEnergyProfile(high);
+function mouthProjectile(s) {
+  const a = s.bossYaw,
+    x = Math.sin(a) * BIO_ENERGY.mouthRadius,
+    z = Math.cos(a) * BIO_ENERGY.mouthRadius,
+    yaw = Math.atan2(s.player.x - x, s.player.z - z),
+    speed = BIO_ENERGY.speed + (6 - s.hp) * 0.4;
   s.projectiles.push({
-    kind: "pulse",
-    x: 0,
-    z: 0,
-    y: profile.y,
-    vx: 0,
-    vz: 0,
+    kind: "mouth",
+    x,
+    z,
+    y: BIO_ENERGY.highY,
+    vx: Math.sin(yaw) * speed,
+    vz: Math.cos(yaw) * speed,
     age: 0,
-    high,
-    speed: 18.5 + (6 - s.hp) * 0.4,
-    ringRadius: BIO_ENERGY.startRadius,
+    high: true,
+    speed,
     volleyId: s.shot,
+    passed: false,
+    passAge: 0,
   });
   s.shot++;
-  emit(s, "shot", { high });
+  emit(s, "shot", { high: true });
 }
 function projectile(s) {
   const angle = s.player.angle;
@@ -231,7 +250,7 @@ function projectile(s) {
 }
 export function latchedBiolizardInput(s, input, presses) {
   const result = { ...input };
-  for (const action of ["jump", "attack"])
+  for (const action of ["jump", "attack", "slide"])
     if (presses.delete(action)) {
       s.previous[action] = false;
       result[action] = true;
@@ -243,9 +262,14 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
   s.events = [];
   const fresh = (k) => !!input[k] && !s.previous[k];
   const jump = fresh("jump"),
+    slidePressed = fresh("slide"),
     attack = fresh("attack"),
     p = s.player;
-  s.previous = { jump: !!input.jump, attack: !!input.attack };
+  s.previous = {
+    jump: !!input.jump,
+    attack: !!input.attack,
+    slide: !!input.slide,
+  };
   if (["victory", "defeat"].includes(s.stage)) {
     s.age += dt;
     s.returnReady = s.stage === "victory" && s.age > 2.5;
@@ -254,6 +278,7 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
   s.time += dt;
   s.age += dt;
   s.actionAge += dt;
+  s.slideCooldown = Math.max(0, (s.slideCooldown || 0) - dt);
   s.invulnerable = Math.max(0, s.invulnerable - dt);
   if (s.stage === "intro") {
     if (s.age > 3.5) stage(s, "chase");
@@ -320,18 +345,67 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
       return;
     }
   }
-  if (jump && !airborne) {
+  if (jump && !airborne && (!s.slide || s.slide.age > 0.22)) {
+    s.slide = null;
     p.vy = BIO.jump;
     s.action = "jump";
     s.actionAge = 0;
     emit(s, "jump");
   }
-  const previousRadius = p.radius;
-  const mx = clamp(Number(input.x) || 0, -1, 1),
+  const previousRadius = p.radius,
+    previousX = p.x,
+    previousZ = p.z;
+  let mx = clamp(Number(input.x) || 0, -1, 1),
     my = clamp(Number(input.y) || 0, -1, 1),
     n = Math.max(1, Math.hypot(mx, my));
-  const speed = input.slide ? 8 : input.boost ? 19 : 12;
-  p.speed += (Math.hypot(mx, my) * speed - p.speed) * Math.min(1, dt * 10);
+  if (
+    slidePressed &&
+    !airborne &&
+    !jump &&
+    !s.slide &&
+    !s.slideCooldown &&
+    (s.action !== "hurt" || s.actionAge > 0.5)
+  ) {
+    const yaw =
+      mx || my
+        ? Math.atan2(
+            mx * Math.cos(p.angle) - my * Math.sin(p.angle),
+            -mx * Math.sin(p.angle) - my * Math.cos(p.angle),
+          )
+        : p.yaw;
+    s.slide = { age: 0, yaw, speed: Math.max(BIO_SLIDE.speed, p.speed) };
+    s.actionAge = 0;
+    emit(s, "slide");
+  }
+  if (s.slide && s.slide.age >= BIO_SLIDE.duration) {
+    s.slide = null;
+    s.slideCooldown = BIO_SLIDE.cooldown;
+  }
+  let speed = input.boost ? 19 : 12;
+  if (s.slide) {
+    const d = s.slide;
+    d.age += dt;
+    // Preserve entry momentum, allow a small deliberate steer, and coast out.
+    if (mx || my) {
+      const wanted = Math.atan2(
+        mx * Math.cos(p.angle) - my * Math.sin(p.angle),
+        -mx * Math.sin(p.angle) - my * Math.cos(p.angle),
+      );
+      d.yaw += clamp(angleDelta(wanted, d.yaw), -dt * 1.4, dt * 1.4);
+    }
+    mx =
+      Math.sin(d.yaw) * Math.cos(p.angle) - Math.cos(d.yaw) * Math.sin(p.angle);
+    my =
+      -Math.sin(d.yaw) * Math.sin(p.angle) -
+      Math.cos(d.yaw) * Math.cos(p.angle);
+    n = 1;
+    speed =
+      d.speed +
+      (BIO_SLIDE.endSpeed - d.speed) * Math.min(1, d.age / BIO_SLIDE.duration);
+    p.speed = speed;
+    p.yaw = d.yaw;
+  } else
+    p.speed += (Math.hypot(mx, my) * speed - p.speed) * Math.min(1, dt * 10);
   p.angle += (((mx / n) * speed) / Math.max(10, p.radius)) * dt;
   const inner =
     s.stage === "gravity"
@@ -358,13 +432,7 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
     );
   if (s.action !== "hurt" || s.actionAge > 0.5)
     s.action =
-      p.y > 0.15
-        ? "jump"
-        : input.slide
-          ? "slide"
-          : p.speed > 1
-            ? "skate"
-            : "idle";
+      p.y > 0.15 ? "jump" : s.slide ? "slide" : p.speed > 1 ? "skate" : "idle";
   if (s.stage === "chase") {
     s.bossYaw += clamp(
       angleDelta(p.angle, s.bossYaw),
@@ -386,16 +454,17 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
     const count = s.hp <= 3 ? 5 : 4;
     if (
       !s.volley &&
+      !s.projectiles.length &&
       s.shot < count &&
       s.age >= 0.7 + s.shot * BIO_ENERGY.interval
     ) {
-      s.volley = { high: s.shot % 2 === 0, age: 0, angle: s.bossYaw };
+      s.volley = { high: true, age: 0, angle: s.bossYaw };
       emit(s, "charge", { high: s.volley.high });
     }
     if (s.volley) {
       s.volley.age += dt;
       if (s.volley.age >= BIO_ENERGY.charge) {
-        pulse(s, s.volley.high);
+        mouthProjectile(s);
         s.volley = null;
       }
     }
@@ -417,7 +486,40 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
   for (const q of s.projectiles) {
     const previousWaveRadius = q.ringRadius;
     q.age += dt;
-    if (q.kind === "pulse") {
+    if (q.kind === "mouth") {
+      const oldX = q.x,
+        oldZ = q.z;
+      if (!q.passed) {
+        const wanted = Math.atan2(p.x - q.x, p.z - q.z),
+          yaw = Math.atan2(q.vx, q.vz),
+          turned =
+            yaw +
+            clamp(
+              angleDelta(wanted, yaw),
+              -BIO_ENERGY.turnRate * dt,
+              BIO_ENERGY.turnRate * dt,
+            );
+        q.vx = Math.sin(turned) * q.speed;
+        q.vz = Math.cos(turned) * q.speed;
+      } else q.passAge += dt;
+      q.x += q.vx * dt;
+      q.z += q.vz * dt;
+      const rx = oldX - previousX,
+        rz = oldZ - previousZ,
+        dx = q.x - p.x - rx,
+        dz = q.z - p.z - rz,
+        t = clamp(-(rx * dx + rz * dz) / (dx * dx + dz * dz || 1), 0, 1),
+        closest = Math.hypot(rx + dx * t, rz + dz * t),
+        height = s.slide && p.y < 0.12 ? BIO_SLIDE.height : 1.8;
+      if (closest < BIO_ENERGY.highRadius + 0.34) {
+        q.passed = true;
+        if (
+          p.y + height > q.y - BIO_ENERGY.highRadius &&
+          p.y + 0.04 < q.y + BIO_ENERGY.highRadius
+        )
+          hurtBiolizardPlayer(s, "energy");
+      }
+    } else if (q.kind === "pulse") {
       const profile = biolizardEnergyProfile(q.high),
         thickness = profile.radius + 0.34;
       q.ringRadius = BIO_ENERGY.startRadius + q.speed * q.age;
@@ -426,7 +528,7 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
       const crossing =
         Math.min(before, after) <= thickness &&
         Math.max(before, after) >= -thickness;
-      const height = input.slide && p.y < 0.12 ? 0.64 : 1.8;
+      const height = s.slide && p.y < 0.12 ? BIO_SLIDE.height : 1.8;
       if (
         crossing &&
         p.y + height > profile.y - profile.radius &&
@@ -439,16 +541,17 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
       q.z += q.vz * dt;
       if (
         Math.hypot(q.x - p.x, q.z - p.z) < 1.5 &&
-        Math.abs(q.y - (p.y + (input.slide ? 0.35 : 0.9))) <
-          (input.slide ? 0.4 : 1.05)
+        Math.abs(q.y - (p.y + (s.slide ? 0.35 : 0.9))) < (s.slide ? 0.4 : 1.05)
       )
         hurtBiolizardPlayer(s, "energy");
     }
   }
   s.projectiles = s.projectiles.filter((q) =>
-    q.kind === "pulse"
-      ? q.ringRadius < BIO_ENERGY.endRadius
-      : q.age < 5 && Math.hypot(q.x, q.z) < 42,
+    q.kind === "mouth"
+      ? q.age < 4 && (!q.passed || q.passAge < 0.9) && Math.hypot(q.x, q.z) < 48
+      : q.kind === "pulse"
+        ? q.ringRadius < BIO_ENERGY.endRadius
+        : q.age < 5 && Math.hypot(q.x, q.z) < 42,
   );
   // The two narrow water channels divide the circular walkway.
   const channel = Math.min(
@@ -577,7 +680,21 @@ export function restoreBiolizardSession(data) {
     )
       return null;
     for (const q of s.projectiles) {
-      if (q.kind != null && q.kind !== "pulse") return null;
+      if (q.kind != null && !["pulse", "mouth"].includes(q.kind)) return null;
+      if (
+        q.kind === "mouth" &&
+        (q.high !== true ||
+          !Number.isFinite(q.speed) ||
+          q.speed < 18 ||
+          q.speed > 28 ||
+          typeof q.passed !== "boolean" ||
+          !Number.isFinite(q.passAge) ||
+          q.passAge < 0 ||
+          q.passAge > 1 ||
+          !Number.isInteger(q.volleyId) ||
+          q.volleyId < 0)
+      )
+        return null;
       if (
         q.kind === "pulse" &&
         (typeof q.high !== "boolean" ||
@@ -637,6 +754,38 @@ export function restoreBiolizardSession(data) {
         !["core", "rail", "egg"].includes(s.homing.to.kind))
     )
       return null;
+    if (s.slide == null) s.slide = null;
+    else if (
+      ![s.slide.age, s.slide.yaw, s.slide.speed].every(Number.isFinite) ||
+      s.slide.age < 0 ||
+      s.slide.age > BIO_SLIDE.duration + 0.1 ||
+      s.slide.speed < 0 ||
+      s.slide.speed > 30
+    )
+      return null;
+    s.slideCooldown ??= 0;
+    if (
+      !Number.isFinite(s.slideCooldown) ||
+      s.slideCooldown < 0 ||
+      s.slideCooldown > BIO_SLIDE.cooldown
+    )
+      return null;
+    // Convert old annular-wave checkpoints into one ball at their current front.
+    for (const q of s.projectiles)
+      if (q.kind === "pulse") {
+        const a = s.player.angle;
+        q.kind = "mouth";
+        q.x = Math.sin(a) * q.ringRadius;
+        q.z = Math.cos(a) * q.ringRadius;
+        q.y = BIO_ENERGY.highY;
+        q.high = true;
+        q.vx = Math.sin(a) * q.speed;
+        q.vz = Math.cos(a) * q.speed;
+        q.passed = q.ringRadius > s.player.radius;
+        q.passAge = 0;
+        delete q.ringRadius;
+      }
+    if (s.volley) s.volley.high = true;
     s.events = [];
     s.previous = {};
     return s;

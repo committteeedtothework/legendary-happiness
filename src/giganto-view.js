@@ -1,5 +1,6 @@
-import {titanTargetContact} from "./titan-targeting.js";
-import {SonicTraversalFX} from "./sonic-traversal-fx.js";
+import { fitArenaShadow } from "./titan-shadow.js";
+import { titanTargetContact } from "./titan-targeting.js";
+import { SonicTraversalFX } from "./sonic-traversal-fx.js";
 import { SonicJumpBall } from "./sonic-jump-ball.js";
 import { titanEmeraldPoint } from "./titan-metrics.js";
 import { TitanTechniqueFX } from "./titan-technique-fx.js";
@@ -178,7 +179,8 @@ export class TitanView {
     this.scene.add(this.ruins);
     this.impacts = new TitanImpactFX(this.scene);
     this.finale = new TitanFinaleView(this.scene);
-    this.jumpBall = new SonicJumpBall(this.scene);this.traversalFX=new SonicTraversalFX(this.scene);
+    this.jumpBall = new SonicJumpBall(this.scene);
+    this.traversalFX = new SonicTraversalFX(this.scene);
     this.sonic = makeSonic();
     this.boss = makeGiganto();
     this.emerald = makeEmerald();
@@ -806,7 +808,8 @@ export class TitanView {
       if (this.sonic.userData.imported) updateImportedSonic(this.sonic, s, dt);
       else poseSonic(this.sonic, s, dt);
     } else this.sonic.position.set(p.x, p.y + 0.12, p.z);
-    this.jumpBall.update(s,this.sonic,dt);this.traversalFX.update(s);
+    this.jumpBall.update(s, this.sonic, dt);
+    this.traversalFX.update(s);
     // Contact hit-stop must not drag planted feet with a moving world root.
     if (!freeze || s.boss?.walk) {
       if (this.boss.userData.imported) updateImportedGiganto(this.boss, s, dt);
@@ -865,7 +868,7 @@ export class TitanView {
     this.impacts.update(s);
     this.combatFlare.update(s, arenaQuality(s.config, g.settings));
     this.techniqueFX.update(s);
-    this.characterRim.intensity = s.config.lighting ? 0.85 : 0;
+    this.characterRim.intensity = s.config.lighting ? 0.65 : 0;
     if (!this.characterRimBound) {
       for (const rig of [this.sonic, this.boss])
         rig.traverse((o) => {
@@ -1118,7 +1121,7 @@ export class TitanView {
     }
     this.ripples.instanceMatrix.needsUpdate = true;
     this.cyloopState ||= {};
-    updateTitanCyloopMesh(this.cyloop,this.cyloopState,s);
+    updateTitanCyloopMesh(this.cyloop, this.cyloopState, s);
     this.arena.userData.quality = arenaQuality(s.config, g.settings);
     this.contactShadow.visible =
       !arenaAOEnabled(
@@ -1277,7 +1280,7 @@ export class TitanView {
           : titanCinematicShot(s, this.sonic.position);
     const moveShot = shot ? null : titanMoveShot(s);
     const closeGameplay =
-      ["combat","traversal","victory"].includes(s.stage) && !shot;
+      ["combat", "traversal", "victory"].includes(s.stage) && !shot;
     this.cameraFollow ||= {};
     const transport = titanCameraTransport(this.cameraFollow, s);
     if (!shot && this.camReady) {
@@ -1541,7 +1544,23 @@ export class TitanView {
     const shadows =
         s.config.shadowQuality !== "off" &&
         (s.config.shadowQuality !== "auto" || g.settings.shadows === true),
-      resolution = s.config.shadowQuality === "high" ? 4096 : s.config.shadowQuality === "low" ? 1024 : 2048;
+      resolution = Math.min(
+        gl.capabilities?.maxTextureSize || 4096,
+        s.config.shadowQuality === "high"
+          ? 4096
+          : s.config.shadowQuality === "low"
+            ? 1024
+            : 2048,
+      );
+    const focus = new T.Vector3(p.x * 0.35, 42 + p.y * 0.2, p.z * 0.35),
+      sunOffset = this.light.position.clone();
+    fitArenaShadow(
+      this.light,
+      focus,
+      sunOffset,
+      resolution,
+      105 + Math.min(100, Math.hypot(p.x, p.z) * 0.45),
+    );
     this.light.castShadow = shadows;
     if (this.light.shadow.mapSize.x !== resolution) {
       this.light.shadow.map?.dispose();
@@ -1679,7 +1698,8 @@ export class TitanView {
     }
   }
   dispose() {
-    this.jumpBall?.dispose();this.traversalFX?.dispose();
+    this.jumpBall?.dispose();
+    this.traversalFX?.dispose();
     this.finale?.dispose();
     this.disposed = true;
     disposeImportedRig(this.sonic);

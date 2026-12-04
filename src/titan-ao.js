@@ -7,10 +7,12 @@ export class TitanContactAO extends SSAOPass {
     super(scene, camera, 1, 1, quality === "high" ? 32 : 16);
     this.quality = quality;
     this.scale = quality === "high" ? 0.75 : 0.5;
-    this.kernelRadius = 3.2;
+    this.kernelRadius = quality === "high" ? 4.8 : 3.6;
     this.minDistance = 0.00006;
     this.maxDistance = 0.004;
-    this.ssaoMaterial.uniforms.titanAOStrength = { value: 0.55 };
+    this.ssaoMaterial.uniforms.titanAOStrength = {
+      value: quality === "high" ? 0.82 : 0.7,
+    };
     this.ssaoMaterial.fragmentShader =
       "uniform float titanAOStrength;\n" +
       this.ssaoMaterial.fragmentShader.replace(
@@ -60,6 +62,11 @@ export class TitanContactAO extends SSAOPass {
       renderer.setClearColor(color, alpha);
     }
   }
+  dispose() {
+    super.dispose();
+    this.ssaoMaterial.dispose();
+    this.normalRenderTarget.depthTexture?.dispose();
+  }
   setSize(width, height) {
     super.setSize(
       Math.max(1, Math.floor(width * (this.scale || 0.5))),
@@ -85,6 +92,15 @@ export class TitanContactAO extends SSAOPass {
         o.visible = false;
       }
     });
+    // Giganto's metre conversion changes clip planes during rendering;
+    // Wyvern's much longer camera range needs the same world-space falloff.
+    const range = this.camera.far - this.camera.near;
+    this.minDistance = 0.035 / range;
+    this.maxDistance = 14 / range;
+    for (const material of [this.ssaoMaterial, this.depthRenderMaterial]) {
+      material.uniforms.cameraNear.value = this.camera.near;
+      material.uniforms.cameraFar.value = this.camera.far;
+    }
     this.ssaoMaterial.uniforms.cameraProjectionMatrix.value.copy(
       this.camera.projectionMatrix,
     );

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { biolizardBotInput } from "../helpers/biolizard-bot.js";
-const output = "artifacts/verification-2.31.0/browser";
+const output = "artifacts/verification-2.32.0/browser";
 test.afterEach(async ({}, info) => {
   for (const error of info.errors) console.error(error.message);
 });
@@ -137,6 +137,44 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   await page.waitForFunction(
     () => dcsmcraft.biolizard.session.stage === "chase",
   );
+  // Staged clear ground isolates each real device's slide press from boss damage.
+  const prepareSlide = () =>
+    page.evaluate(() => {
+      const s = dcsmcraft.biolizard.session;
+      Object.assign(s, {
+        stage: "exposed",
+        age: 0,
+        slide: null,
+        slideCooldown: 0,
+        previous: {},
+        action: "idle",
+        projectiles: [],
+        volley: null,
+      });
+      Object.assign(s.player, {
+        x: 0,
+        z: 30,
+        radius: 30,
+        angle: 0,
+        y: 0,
+        vy: 0,
+        yaw: Math.PI / 2,
+        speed: 0,
+      });
+      return { x: s.player.x, z: s.player.z };
+    });
+  const keyboardStart = await prepareSlide();
+  await page.keyboard.press("ControlLeft");
+  await page.waitForFunction(() => !!dcsmcraft.biolizard.session.slide);
+  await page.waitForFunction(
+    (p) =>
+      Math.hypot(
+        dcsmcraft.biolizard.session.player.x - p.x,
+        dcsmcraft.biolizard.session.player.z - p.z,
+      ) > 2,
+    keyboardStart,
+  );
+  await page.screenshot({ path: output + "/shadow-slide.png" });
   await page.keyboard.down("KeyA");
   await page.waitForTimeout(250);
   expect(
@@ -197,6 +235,15 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
     await page.evaluate(() => dcsmcraft.biolizard.session.player.angle),
   ).toBeLessThan(angle);
   await expect(page.locator(".bio-controls")).toContainText("×");
+  await prepareSlide();
+  await page.evaluate(() => {
+    bioButtons[1] = 1;
+  });
+  await page.waitForFunction(() => !!dcsmcraft.biolizard.session.slide);
+  await page.evaluate(() => {
+    bioButtons[1] = 0;
+  });
+
   await page.evaluate(() => {
     bioButtons[9] = 1;
   });
@@ -245,6 +292,28 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   expect(
     await page.evaluate(() => dcsmcraft.biolizard.session.player.angle),
   ).toBeGreaterThan(touchAngle);
+  expect(await page.evaluate(() => dcsmcraft.biolizard.touchKeys.size)).toBe(0);
+  await prepareSlide();
+  const slideContact = await page
+      .locator("#biolizard-touch [data-key=ControlLeft]")
+      .boundingBox(),
+    slideCDP = await page.context().newCDPSession(page);
+  await slideCDP.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [
+      {
+        x: slideContact.x + slideContact.width / 2,
+        y: slideContact.y + slideContact.height / 2,
+        id: 9,
+      },
+    ],
+  });
+  await slideCDP.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await slideCDP.detach();
+  await page.waitForFunction(() => !!dcsmcraft.biolizard.session.slide);
   expect(await page.evaluate(() => dcsmcraft.biolizard.touchKeys.size)).toBe(0);
   const saved = await page.evaluate(async () => {
     const g = dcsmcraft;
@@ -356,7 +425,19 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   expect(errors).toEqual([]);
   writeFileSync(
     output + "/checkpoint-inputs.json",
-    JSON.stringify({ before, model, saved, resumed, closing, errors }, null, 2),
+    JSON.stringify(
+      {
+        before,
+        model,
+        saved,
+        resumed,
+        closing,
+        slideInputs: ["keyboard tap", "controller press", "touch tap"],
+        errors,
+      },
+      null,
+      2,
+    ),
   );
 });
 test("a full real-time fight completes all six hits through fresh keyboard inputs and restores the Overworld", async ({
@@ -419,10 +500,10 @@ test("a full real-time fight completes all six hits through fresh keyboard input
       lastAttack = false;
     window.bioSeen = [];
     window.bioEnergy = {
-      highVolleys: 0,
-      lowVolleys: 0,
+      mouthShots: 0,
+      maxBalls: 0,
       slideFrames: 0,
-      lowJumpPresses: 0,
+      slideStarts: 0,
     };
     const waves = new Set();
     window.bioDamageLog = [];
@@ -480,27 +561,24 @@ test("a full real-time fight completes all six hits through fresh keyboard input
         ? [{ kind: b.view.targetPoint.kind }]
         : [];
       for (const q of s.projectiles)
-        if (q.kind === "pulse") {
+        if (q.kind === "mouth") {
           const id = s.cycle + ":" + q.volleyId;
           if (!waves.has(id)) {
             waves.add(id);
-            if (q.high) bioEnergy.highVolleys++;
-            else bioEnergy.lowVolleys++;
+            bioEnergy.mouthShots++;
           }
         }
       if (
         s.action === "slide" &&
-        s.projectiles.some((q) => q.kind === "pulse" && q.high)
+        s.projectiles.some((q) => q.kind === "mouth" && q.high)
       )
         bioEnergy.slideFrames++;
       const i = bot(s, targets, lastAttack);
-      if (
-        i.jump &&
-        !held.has("Space") &&
-        (s.volley?.high === false ||
-          s.projectiles.some((q) => q.kind === "pulse" && !q.high))
-      )
-        bioEnergy.lowJumpPresses++;
+      bioEnergy.maxBalls = Math.max(
+        bioEnergy.maxBalls,
+        s.stage === "barrage" ? s.projectiles.length : 0,
+      );
+      if (i.slide && !held.has("ControlLeft")) bioEnergy.slideStarts++;
       lastAttack = !!i.attack;
       const next = new Set();
       if (i.x > 0) next.add("KeyD");
@@ -559,10 +637,10 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   expect(result.stage).toBe("victory");
   expect(result.hits).toBe(6);
   expect(result.damage).toBe(0);
-  expect(result.energy.highVolleys).toBeGreaterThan(0);
-  expect(result.energy.lowVolleys).toBeGreaterThan(0);
+  expect(result.energy.mouthShots).toBeGreaterThan(0);
+  expect(result.energy.maxBalls).toBe(1);
   expect(result.energy.slideFrames).toBeGreaterThan(0);
-  expect(result.energy.lowJumpPresses).toBeGreaterThan(0);
+  expect(result.energy.slideStarts).toBeGreaterThan(0);
   expect(result.time).toBeGreaterThan(90);
   for (const s of ["chase", "barrage", "exposed", "eggs", "gravity"])
     expect(result.seen).toContain(s);

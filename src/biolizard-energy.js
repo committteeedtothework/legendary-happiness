@@ -1,5 +1,5 @@
 import * as T from "three";
-import { BIO_ENERGY, biolizardEnergyProfile } from "./biolizard-simulation.js";
+import { BIO_ENERGY } from "./biolizard-simulation.js";
 
 const vertex = `attribute float energyPhase;attribute float energyHigh;
 varying vec3 local;varying vec3 facing;varying vec3 eye;varying float phase;varying float high;
@@ -25,7 +25,7 @@ export class BiolizardEnergy {
     this.root = new T.Group();
     this.root.name = "Biolizard dark matter — plasma spheres and lightning";
     this.quality = quality;
-    this.capacity = 256;
+    this.capacity = 32;
     const geometry = new T.SphereGeometry(
       1,
       quality >= 3 ? 20 : 12,
@@ -107,58 +107,54 @@ export class BiolizardEnergy {
       this.heights.setX(count, +!!high);
       count++;
     };
-    for (const q of s.projectiles) {
-      if (q.kind !== "pulse") {
-        add(q.x, q.y, q.z, 1.08, q.high, q.age);
-        continue;
-      }
-      const profile = biolizardEnergyProfile(q.high),
-        n = q.high ? 64 : 96,
-        offset = (q.volleyId || 0) * 0.083,
-        radius = q.ringRadius;
-      for (let i = 0; i < n; i++) {
-        const a = (i * Math.PI * 2) / n + offset,
-          next = ((i + 1) * Math.PI * 2) / n + offset;
-        add(
-          Math.sin(a) * radius,
-          profile.y,
-          Math.cos(a) * radius,
-          profile.radius,
-          q.high,
-          i * 0.17 + (q.volleyId || 0),
-        );
-        let last = [Math.sin(a) * radius, profile.y, Math.cos(a) * radius];
-        for (let j = 1; j <= 4; j++) {
-          const t = j / 4,
-            theta = a + (next - a) * t,
-            jitter =
-              j === 4 ? 0 : Math.sin(i * 17 + j * 43 + s.time * 13) * 0.32,
-            p = [
-              Math.sin(theta) * (radius + jitter),
-              profile.y +
-                jitter * 0.7 +
-                Math.sin(t * Math.PI) * profile.radius * 1.35,
-              Math.cos(theta) * (radius + jitter),
-            ];
-          if (line + 6 <= this.linePositions.length) {
-            this.linePositions.set(last, line);
-            this.linePositions.set(p, line + 3);
-            const color = q.high ? [0.35, 0.65, 1] : [0.8, 0.32, 1];
+    const orb = (x, y, z, radius, high, phase) => {
+      add(x, y, z, radius, high, phase);
+      // Three broken, animated arcs cling to this ball rather than joining
+      // copies around the arena. The visible radius matches collision.
+      for (let arc = 0; arc < 3; arc++) {
+        let previous;
+        for (let j = 0; j <= 16; j++) {
+          const theta =
+              (j / 16) * Math.PI * 1.7 + s.time * (1.1 + arc * 0.3) + phase,
+            r = radius * (1.08 + Math.sin(j * 19 + s.time * 24 + arc) * 0.08),
+            bend = Math.sin(theta * 3 + s.time * 8) * r * 0.14;
+          const point =
+            arc === 0
+              ? [x + Math.sin(theta) * r, y + Math.cos(theta) * r, z + bend]
+              : arc === 1
+                ? [x + bend, y + Math.cos(theta) * r, z + Math.sin(theta) * r]
+                : [x + Math.sin(theta) * r, y + bend, z + Math.cos(theta) * r];
+          if (previous && line + 6 <= this.linePositions.length) {
+            this.linePositions.set(previous, line);
+            this.linePositions.set(point, line + 3);
+            const color = high ? [0.4, 0.7, 1] : [0.8, 0.32, 1];
             this.lineColors.set(color, line);
             this.lineColors.set(color, line + 3);
             line += 6;
           }
-          last = p;
+          previous = point;
         }
       }
+    };
+    for (const q of s.projectiles) {
+      const legacy = q.kind === "pulse",
+        a = s.player.angle;
+      orb(
+        legacy ? Math.sin(a) * q.ringRadius : q.x,
+        q.y,
+        legacy ? Math.cos(a) * q.ringRadius : q.z,
+        q.kind === "mouth" || legacy ? BIO_ENERGY.highRadius : 1.08,
+        q.high,
+        q.age,
+      );
     }
     if (s.volley) {
       const t = Math.min(1, s.volley.age / BIO_ENERGY.charge),
         a = s.volley.angle;
-      add(
-        Math.sin(a) * 23,
-        1.65,
-        Math.cos(a) * 23,
+      orb(
+        Math.sin(a) * BIO_ENERGY.mouthRadius,
+        BIO_ENERGY.highY,
+        Math.cos(a) * BIO_ENERGY.mouthRadius,
         0.22 + t * 0.8,
         s.volley.high,
         s.time,
