@@ -52,6 +52,22 @@ const tick = (a, s, count = 90, dt = 1 / 60) => {
 };
 const point = (a, name) =>
   a.root.worldToLocal(a.byName(name).getWorldPosition(new T.Vector3()));
+const skinnedBounds = (a) => {
+  a.root.updateMatrixWorld(true);
+  const box = new T.Box3(),
+    v = new T.Vector3();
+  a.model.traverse((o) => {
+    if (!o.isSkinnedMesh) return;
+    o.skeleton.update();
+    const positions = o.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      v.fromBufferAttribute(positions, i);
+      o.applyBoneTransform(i, v);
+      box.expandByPoint(a.root.worldToLocal(o.localToWorld(v)));
+    }
+  });
+  return box;
+};
 
 test("real eyelid joints open persistently without altering the cached source skeleton or GLB", () => {
   const originalBones = [];
@@ -120,23 +136,150 @@ test("leg IK drives the true calf hierarchy and reaches targets under actor yaw/
   }
 });
 
-test("skating keeps overlapping low glides and a shorter, lifted recovery", () => {
+test("skating plants, glides and pushes on the floor with a compact inward recovery", () => {
   const samples = Array.from({ length: 100 }, (_, i) =>
     shadowSkateStroke(i / 100, 19),
   );
-  assert.equal(samples.filter((s) => s.glide).length, 64);
+  assert.ok(samples.filter((s) => s.glide).length >= 68);
+  assert.ok(samples.filter((s) => s.glide).length <= 75);
   assert.ok(samples.filter((s) => s.glide).every((s) => s.lift === 0));
-  assert.ok(Math.max(...samples.map((s) => s.lift)) > 0.16);
-  assert.ok(Math.max(...samples.map((s) => s.outward)) > 0.2);
-  assert.ok(
-    Math.abs(shadowSkateStroke(1 - 1e-7, 19).z - shadowSkateStroke(0, 19).z) <
-      1e-5,
-  );
+  const lift = Math.max(...samples.map((s) => s.lift));
+  assert.ok(lift > 0.06 && lift <= 0.11, "recovery stays below a running step");
+  assert.ok(Math.max(...samples.map((s) => s.outward)) > 0.24);
+  const push = samples.filter((s) => s.phase === "push");
+  for (let i = 1; i < push.length; i++) {
+    assert.ok(push[i].outward >= push[i - 1].outward);
+    assert.ok(push[i].z <= push[i - 1].z);
+    assert.ok(push[i].load <= push[i - 1].load);
+  }
+  for (const boundary of [0, 0.12, 0.4, 0.7, 1]) {
+    const before = shadowSkateStroke(boundary - 1e-7, 19),
+      after = shadowSkateStroke(boundary + 1e-7, 19);
+    for (const key of ["outward", "z", "lift", "toeOut", "load", "drive"])
+      assert.ok(
+        Math.abs(before[key] - after[key]) < 1e-5,
+        `${key} snaps at ${boundary}`,
+      );
+  }
   for (let i = 0; i < 100; i++)
     assert.ok(
       shadowSkateStroke(i / 100, 19).glide ||
         shadowSkateStroke(i / 100 + 0.5, 19).glide,
     );
+});
+
+test("real skating rig transfers weight over a bent support knee and alternates arm drive", () => {
+  const a = new ShadowAvatar(asset),
+    s = state();
+  s.action = "skate";
+  s.player.speed = 19;
+  tick(a, s);
+  let forward = -Infinity,
+    backward = Infinity;
+  for (let i = 0; i < 40; i++) {
+    // Settle the entry filters at each sampled pose of a complete stroke.
+    const cycle = i / 40;
+    for (let j = 0; j < 24; j++) {
+      a.phase = cycle - (0.68 + 19 * 0.043) / 60;
+      a.frame(s);
+    }
+    for (const [side, offset, sign] of [
+      ["L", 0, 1],
+      ["R", 0.5, -1],
+    ]) {
+      const stroke = shadowSkateStroke(cycle + offset, 19),
+        foot = point(a, "Foot_" + side),
+        hip = point(a, "Thigh_" + side),
+        knee = point(a, "Calf_" + side);
+      assert.ok(
+        foot.distanceTo(a.footTargets[side]) < 1e-5,
+        "IK retains reach",
+      );
+      if (stroke.glide) {
+        assert.ok(
+          Math.abs(foot.y - a.legs[side].rest.y) < 1e-5,
+          "support stays planted",
+        );
+        assert.ok(
+          Math.abs(point(a, "Toe_" + side).y - 0.108) < 0.003,
+          "sole pitch stays flat through push",
+        );
+      }
+      if (
+        stroke.load > 0.95 &&
+        shadowSkateStroke(cycle + offset + 0.5, 19).load < 0.1
+      ) {
+        assert.ok(
+          a.model.position.x * sign > 0.09,
+          "weight follows the loaded skate",
+        );
+        const bend = Math.PI - hip.sub(knee).angleTo(foot.clone().sub(knee));
+        assert.ok(bend > 0.8, "support knee stays flexed");
+      }
+    }
+    const drive = point(a, "Hand_L").z - point(a, "Hand_R").z;
+    forward = Math.max(forward, drive);
+    backward = Math.min(backward, drive);
+  }
+  assert.ok(
+    forward > 0.25 && backward < -0.25,
+    "one arm drives while the other trails",
+  );
+});
+
+test("turn lean follows signed yaw velocity, handles wraparound and releases on straight skating", () => {
+  const poses = [];
+  for (const sign of [-1, 1]) {
+    const a = new ShadowAvatar(asset),
+      s = state();
+    s.action = "skate";
+    s.player.speed = 19;
+    s.player.yaw = sign * (Math.PI - 0.01);
+    a.frame(s);
+    assert.equal(a.turn, 0);
+    for (let i = 0; i < 60; i++) {
+      s.player.yaw = Math.atan2(
+        Math.sin(s.player.yaw + sign / 30),
+        Math.cos(s.player.yaw + sign / 30),
+      );
+      a.frame(s);
+    }
+    assert.ok(a.turn * sign > 0.6 && Math.abs(a.turn) < 0.7);
+    const torso = point(a, "Neck").sub(point(a, "Spine"));
+    assert.ok(torso.x * sign > 0.035);
+    poses.push(torso.x);
+    tick(a, s, 90);
+    assert.ok(Math.abs(a.turn) < 1e-5);
+  }
+  assert.ok(poses[0] < 0 && poses[1] > 0);
+});
+
+test("slide fits below high pulse clearance from its first frame without mesh scaling or floor penetration", () => {
+  const a = new ShadowAvatar(asset),
+    s = state(),
+    scale = a.model.scale.clone();
+  for (const prior of ["idle", "skate", "jump", "grind"]) {
+    s.action = prior;
+    s.player.speed = 19;
+    tick(a, s, 30);
+    a.lastY = 0.3;
+    a.lastVy = -12; // landing compression must not push the low curl through the floor
+    s.action = "slide";
+    s.actionAge = 900;
+    for (const frames of [1, 5, 30, 90]) {
+      tick(a, s, frames);
+      const box = skinnedBounds(a);
+      assert.ok(box.min.y >= 0, `slide penetrates floor: ${box.min.y}`);
+      assert.ok(box.max.y <= 1.1, `slide cannot clear high shot: ${box.max.y}`);
+      assert.ok(box.max.y < 3.05 - 1.9);
+      assert.ok(a.model.scale.equals(scale));
+      assert.equal(
+        a.spin.rotation.x,
+        1.1,
+        "hold a low curl instead of cartwheeling",
+      );
+    }
+  }
 });
 
 test("spin attacks tuck both feet toward the body and reset their visual clock on entry", () => {

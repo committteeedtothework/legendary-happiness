@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.31.0 — Dark matter volleys
+
+The Biolizard charges larger plasma spheres with animated lightning and sends expanding waves across the entire walkway. High waves require sliding; low waves require a timed jump. Circling or sprinting cannot bypass them. Clear charge anticipation and launch spacing let you read each attack.
+
+Shadow gains planted skating pushes, low gliding recovery, weight transfer, alternating arm drive and turn lean. His compact slide visibly fits beneath high energy. The Biolizard gains heavier breathing, a four-beat crawl, fatigue, charge anticipation and firing recoil. Leaving the arena now compresses the rift for 1.1 seconds before its burst, with debris/afterglow lasting 6.4 seconds overall.
+
+[Download 2.31.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.31.0). The Portable EXE includes its runtime; extract the Windows HTML ZIP to use its launcher with installed Edge/Chrome. Existing worlds/checkpoints and supplied originals remain compatible. Main and deployed mobile are unchanged. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md) and [BIOLIZARD-ANIMATION.md](BIOLIZARD-ANIMATION.md).
+
+## Previous release
+
 # DCSMCRAFT 2.30.0 — Shadow and the ARK chamber
 
 Shadow's actual eyelid rig now opens his supplied eyes. SA2 reference research informed new skating strokes, corrected leg IK, curled aerial attacks, grinding, landing and a composed victory pose. Original layered effects distinguish rings, air shoes, attacks, rail friction and the Biolizard's machinery.

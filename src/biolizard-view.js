@@ -1,6 +1,7 @@
 import * as T from "three";
 import { ShadowAvatar } from "./shadow-model.js";
 import { BiolizardActor } from "./biolizard-model.js";
+import { BiolizardEnergy } from "./biolizard-energy.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
@@ -432,20 +433,7 @@ export class BiolizardView {
           }),
         ),
       );
-    this.shots = [];
-    for (let i = 0; i < 18; i++)
-      this.shots.push(
-        mesh(
-          this.scene,
-          new T.SphereGeometry(0.8, 18, 12),
-          new T.MeshStandardMaterial({
-            color: 0x211a40,
-            emissive: 0x913fff,
-            emissiveIntensity: 1.2,
-            roughness: 0.3,
-          }),
-        ),
-      );
+    this.energy = new BiolizardEnergy(this.scene, game.settings.graphics || 3);
     this.scatter = [];
     for (let i = 0; i < 20; i++) this.scatter.push(mesh(this.scene, rg, rm));
     this.returnRift = timeSpaceRift();
@@ -495,11 +483,7 @@ export class BiolizardView {
         m.scale.setScalar(1 + Math.sin(s.time * 5 + i) * 0.08);
       }
     });
-    this.shots.forEach((m, i) => {
-      const q = s.projectiles[i];
-      m.visible = !!q;
-      if (q) m.position.set(q.x, q.y, q.z);
-    });
+    this.energy.frame(s);
     this.scatter.forEach((m, i) => {
       const r = s.scattered[i];
       m.visible = !!r;
@@ -529,7 +513,15 @@ export class BiolizardView {
     );
     this.cameraPosition.set(
       Math.sin(angle) * distance,
-      downed ? 10.5 : cinema ? 14 : focus ? Math.max(13, p.y + 7) : 8.5,
+      downed
+        ? 10.5
+        : cinema
+          ? 14
+          : focus
+            ? Math.max(13, p.y + 7)
+            : s.stage === "barrage"
+              ? 6.7
+              : 8.5,
       Math.cos(angle) * distance,
     );
     this.look.set(

@@ -129,3 +129,12 @@ Leaving the arena must close its Overworld rift with an exploding shard effect.
 Necessary model/animation, lifecycle, save-compatible effects, verification and
 separate Windows/source/download releases remain authorized. Preserve supplied
 model/audio originals, combat balance, other encounters, saves, main and mobile.
+
+The current user authorizes larger lightning-wreathed Biolizard energy shots,
+reworking volleys so high attacks require sliding rather than walking away,
+more SA2-like Shadow skating and improved animation for both characters, and
+slower, more impactful rift closure. This explicitly permits corresponding
+Biolizard attack tuning, telegraphs, visuals/audio cues and compatibility fixes.
+Preserve supplied originals, music playback, other encounters, saved worlds,
+main and deployed mobile. Separate Windows/source/download releases remain
+authorized by the ongoing publishing request.

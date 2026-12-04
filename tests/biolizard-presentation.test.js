@@ -6,6 +6,7 @@ import {
   RiftCollapse,
   riftShardState,
   RIFT_COLLAPSE_DURATION,
+  RIFT_BURST_AT,
 } from "../src/biolizard-rift.js";
 import { ChamberOcclusion } from "../src/biolizard-occlusion.js";
 
@@ -14,7 +15,14 @@ test("a closing rift emits spreading finite glass shards and reclaims every owne
     portal = new T.Group();
   portal.add(new T.Mesh(new T.PlaneGeometry(1, 5), new T.MeshBasicMaterial()));
   scene.add(portal);
-  const closure = new RiftCollapse(scene, { x: 12, y: 80, z: -15 }, portal);
+  let bursts = 0;
+  const closure = new RiftCollapse(
+    scene,
+    { x: 12, y: 80, z: -15 },
+    portal,
+    112,
+    () => bursts++,
+  );
   assert.equal(closure.shards.count, 112);
   assert.deepEqual(closure.root.position.toArray(), [12, 82.3, -15]);
   const geometries = new Set(),
@@ -27,19 +35,22 @@ test("a closing rift emits spreading finite glass shards and reclaims every owne
   for (const o of [...geometries, ...materials])
     o.addEventListener("dispose", () => freed.push(o));
   for (let i = 0; i < 112; i++) {
-    const p = riftShardState(i, 1);
+    const p = riftShardState(i, RIFT_BURST_AT + 1);
     assert.ok(Object.values(p).every(Number.isFinite));
-    assert.ok(Math.hypot(p.x, p.z) > 2.9);
+    assert.ok(Math.hypot(p.x, p.z) > 2.5);
     assert.equal(riftShardState(i, 0).scale, 0);
   }
   closure.update(0.1);
   assert.ok(portal.scale.x < 1);
+  assert.equal(bursts, 0);
+  assert.equal(portal.visible, true);
   const age = closure.age;
   closure.update(0);
   assert.equal(closure.age, age);
   for (let i = 0; i < Math.ceil(RIFT_COLLAPSE_DURATION * 60) + 2; i++)
     closure.update(1 / 60);
   assert.equal(closure.disposed, true);
+  assert.equal(bursts, 1);
   assert.equal(closure.root.parent, null);
   assert.equal(scene.children.length, 0);
   assert.equal(freed.length, geometries.size + materials.size);

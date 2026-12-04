@@ -60,26 +60,72 @@ for o in meshes:
   for n,value in w.items():
    if value>.00001:groups[n].add([v.index],value/total,'REPLACE')
  mod=o.modifiers.new('Supplied mesh articulation','ARMATURE');mod.object=rig;o.parent=rig;o.matrix_parent_inverse=Matrix.Identity(4)
+def planted_leg(label,side,cycle):
+ # A slow four-beat crawl: 76% stance, only the recovery arc lifts the foot.
+ # Solve the original two segments without stretching or adding export joints.
+ upper=rig.pose.bones[label+side];lower=rig.pose.bones[label+'Foot'+side]
+ a=upper.bone.head_local.copy();b=upper.bone.tail_local.copy();c=lower.bone.tail_local.copy()
+ target=c.copy();stride=.38
+ if cycle<.76:
+  target.y+=stride*(.5-cycle/.76)
+ else:
+  u=(cycle-.76)/.24;target.y+=stride*(-.5+smooth(0,1,u));target.z+=.32*math.sin(math.pi*u)**2
+ length1=(b-a).length;length2=(c-b).length
+ a.z-=.18 # Load the hip so the near-straight rest chain can reach its stance targets.
+ direction=(target-a).normalized();distance_to=min((target-a).length,length1+length2-.0001)
+ projection=(length1**2-length2**2+distance_to**2)/(2*distance_to)
+ bend=(b-a)-direction*(b-a).dot(direction);bend.normalize()
+ knee=a+direction*projection+bend*math.sqrt(max(0,length1**2-projection**2))
+ parent_matrix=upper.parent.bone.matrix_local
+ for pose,start,end in [(upper,a,knee),(lower,knee,target)]:
+  rest=pose.bone.matrix_local
+  rotation=(pose.bone.tail_local-pose.bone.head_local).rotation_difference(end-start)
+  desired=Matrix.Translation(start)@rotation.to_matrix().to_4x4()@rest.to_3x3().to_4x4()
+  pose.matrix_basis=pose.bone.convert_local_to_pose(desired,rest,parent_matrix=parent_matrix,parent_matrix_local=pose.parent.bone.matrix_local,invert=True)
+  parent_matrix=desired
+
 rig.animation_data_create();bpy.context.scene.render.fps=24
 for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),('Hurt',1),('Defeat',6.5)]:
+ duration=round(duration*24)/24
  action=bpy.data.actions.new(name);rig.animation_data.action=action
  for frame in range(round(duration*24)+1):
   t=frame/24;phase=t/duration*math.tau
   for p in rig.pose.bones:p.rotation_mode='XYZ';p.rotation_euler=(0,0,0);p.location=(0,0,0);p.scale=(1,1,1)
-  rig.pose.bones['Body'].scale=(1+math.sin(phase)*.004,1+math.sin(phase)*.012,1+math.sin(phase)*.004)
-  rig.pose.bones['Neck'].rotation_euler.x=math.sin(phase)*.025
-  rig.pose.bones['Head'].rotation_euler.x=math.sin(phase+.5)*.035
-  rig.pose.bones['Jaw'].rotation_euler.x=.02+(.13 if name=='Exposed' else .025)*(1+math.sin(phase*2))
-  if name=='Barrage':rig.pose.bones['Jaw'].rotation_euler.x=.22+.13*math.sin(phase*2);rig.pose.bones['Head'].rotation_euler.x=-.04+math.sin(phase*2)*.04
+  # Broad torso expansion and delayed head/support motion convey mass.
+  breath=math.sin(phase);lag=math.sin(phase-.45)
+  body=rig.pose.bones['Body'];body.scale=(1+breath*.007,1+breath*.008,1+breath*.006)
+  body.location.y=breath*.045
+  rig.pose.bones['Neck'].rotation_euler.x=lag*.018
+  rig.pose.bones['Head'].rotation_euler.x=math.sin(phase-.8)*.022
+  rig.pose.bones['Jaw'].rotation_euler.x=.028+.016*(1+lag)
+  rig.pose.bones['LifeSupport'].rotation_euler.x=lag*.006
+  if name=='Chase':
+   body.location.y=-.1+.035*math.cos(phase*4)
+   body.rotation_euler.z=math.sin(phase*2)*.009
+   rig.pose.bones['Neck'].rotation_euler.x=.018+lag*.012
+  if name=='Barrage':
+   # A braced base pose; simulation-driven charge/recoil is layered at runtime.
+   body.location.y=-.035+breath*.025
+   rig.pose.bones['Neck'].rotation_euler.x=-.025+lag*.012
+   rig.pose.bones['Head'].rotation_euler.x=.025+lag*.015
+   rig.pose.bones['Jaw'].rotation_euler.x=.065+lag*.012
+  if name=='Exposed':
+   heave=(.5+.5*breath)**2
+   body.location.y=-.14+heave*.105
+   body.scale=(1+heave*.012,1+heave*.016,1+heave*.009)
+   body.rotation_euler.z=math.sin(phase)*.012
+   rig.pose.bones['Neck'].rotation_euler.x=-.005+lag*.018
+   rig.pose.bones['Head'].rotation_euler.x=-.015+math.sin(phase-.8)*.018
+   rig.pose.bones['Jaw'].rotation_euler.x=.13+(.5+.5*lag)*.09
+   rig.pose.bones['LifeSupport'].rotation_euler.z=math.sin(phase-.6)*.012
   if name=='Hurt':
    bump=math.sin(math.pi*min(1,t/duration));rig.pose.bones['Neck'].rotation_euler.x=-bump*.16;rig.pose.bones['Head'].rotation_euler.x=-bump*.17;rig.pose.bones['Jaw'].rotation_euler.x=bump*.35
   for i in range(6):
    tail=rig.pose.bones['Tail'+str(i+1)];tail.rotation_euler.x=-.5 if i==0 else -.22 if i==1 else 0;tail.rotation_euler.z=math.sin(phase-i*.55)*(.055 if name=='Chase' else .025)*(i+1)/3
-  for side,sign in [('L',-1),('R',1)]:
-   for label,offset in [('Front',0),('Rear',math.pi)]:
-    movement=math.sin(phase+offset+(0 if side=='L' else math.pi))*(.065 if name=='Chase' else .012)
-    rig.pose.bones[label+side].rotation_euler.x=movement
-    rig.pose.bones[label+'Foot'+side].rotation_euler.x=-movement*.6
+  # Root-parented limbs carry weight independently of torso breathing.
+  if name=='Chase':
+   for label,side,offset in [('Front','L',0),('Rear','R',.25),('Front','R',.5),('Rear','L',.75)]:
+    planted_leg(label,side,(t/duration+offset)%1)
   if name=='Defeat':
    # Final blow -> raised roar/recoil -> knees give way -> impact -> machinery settles.
    recoil=math.sin(math.pi*min(1,t/.9));fall=smooth(.9,2.5,t)
@@ -91,6 +137,7 @@ for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),(
    rig.pose.bones['Head'].rotation_euler.x=-.16*recoil+.005*fall
    rig.pose.bones['Head'].rotation_euler.z=math.sin(t*9)*.06*(1-smooth(.8,3.3,t))
    rig.pose.bones['Jaw'].rotation_euler.x=.025+.32*recoil+.08*(1-smooth(1.2,4,t))
+   rig.pose.bones['LifeSupport'].rotation_euler.x=0 # No breathing after collapse.
    rig.pose.bones['LifeSupport'].rotation_euler.z=shudder*.035
    for i in range(6):
     tail=rig.pose.bones['Tail'+str(i+1)]
@@ -102,6 +149,8 @@ for name,duration in [('Idle',3),('Chase',1.6),('Barrage',1.4),('Exposed',2.2),(
     rig.pose.bones['RearFoot'+side].rotation_euler.x=.12*fall
   for p in rig.pose.bones:
    p.keyframe_insert('rotation_euler',frame=frame);p.keyframe_insert('scale',frame=frame);p.keyframe_insert('location',frame=frame)
+ for curve in action.fcurves:
+  for key in curve.keyframe_points:key.interpolation='LINEAR'
  track=rig.animation_data.nla_tracks.new();track.name=name;strip=track.strips.new(name,0,action);strip.action_frame_start=0;strip.action_frame_end=round(duration*24)
 rig.animation_data.action=None
 for track in rig.animation_data.nla_tracks:track.mute=True

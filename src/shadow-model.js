@@ -83,6 +83,7 @@ export class ShadowAvatar {
     this.footTargets = {};
     this.lastY = 0;
     this.lastVy = 0;
+    this.turn = 0;
     this.blend = 1;
     this.root.updateMatrixWorld(true);
     this.legs = {};
@@ -199,10 +200,16 @@ export class ShadowAvatar {
       foot.sub(actual).applyQuaternion(inverse).toArray(),
       false,
     );
-    const toe = data.toe.clone();
-    toe.x += (side === "L" ? 1 : -1) * toeOut;
+    // Yaw the shoe without changing its sole pitch or ankle-to-toe height.
+    const angle = (side === "L" ? 1 : -1) * toeOut;
+    const toe = data.toe.clone().applyAxisAngle(new T.Vector3(0, 1, 0), angle);
     this.aim("Foot_" + side, "Toe_" + side, toe.toArray(), false);
-    this.aim("Toe_" + side, "Toe_" + side + "_end", [toe.x, 0, 1], false);
+    this.aim(
+      "Toe_" + side,
+      "Toe_" + side + "_end",
+      [Math.sin(angle), 0, Math.cos(angle)],
+      false,
+    );
   }
   frame(s, dt = 1 / 60) {
     const p = s.player,
@@ -228,8 +235,24 @@ export class ShadowAvatar {
         ? Math.sin((this.landingAge / 0.32) * Math.PI) * this.landingStrength
         : 0;
     if (s.action === "skate" && s.stage !== "victory")
-      this.phase += dt * (0.7 + Math.min(19, p.speed || 0) * 0.055);
-    const motion = shadowMotion(s, this.phase, this.actionTime, landing);
+      this.phase += dt * (0.68 + Math.min(19, p.speed || 0) * 0.043);
+    const yawDelta =
+      this.lastYaw === undefined
+        ? 0
+        : Math.atan2(
+            Math.sin(p.yaw - this.lastYaw),
+            Math.cos(p.yaw - this.lastYaw),
+          );
+    const turn =
+      dt > 0 && !victory ? T.MathUtils.clamp(yawDelta / dt / 3, -1, 1) : 0;
+    this.turn = T.MathUtils.lerp(this.turn, turn, 1 - Math.exp(-dt * 9));
+    const motion = shadowMotion(
+      s,
+      this.phase,
+      this.actionTime,
+      landing,
+      this.turn,
+    );
     this.root.position.set(p.x, p.y, p.z);
     this.root.rotation.set(0, p.yaw, 0);
     if (victory) {
@@ -262,17 +285,27 @@ export class ShadowAvatar {
       bone.quaternion.copy(q);
       bone.position.copy(pos);
     }
-    this.bodyDip = T.MathUtils.lerp(this.bodyDip || 0, motion.dip, this.blend);
+    this.bodyDip = motion.slide
+      ? motion.dip
+      : T.MathUtils.lerp(this.bodyDip || 0, motion.dip, this.blend);
     this.model.position.copy(this.basePosition);
     this.model.position.y += this.bodyDip;
-    this.model.position.x += motion.sway;
-    this.aim("Spine", "Neck", [-motion.sway * 0.7, 1, motion.lean]);
+    this.model.position.x += motion.sway + motion.bank * 0.055;
+    this.aim(
+      "Spine",
+      "Neck",
+      [motion.bank * 0.35 - motion.sway * 0.2, 1, motion.lean],
+      !motion.slide,
+    );
     // Counter the body lean: the eyes stay directed ahead, rather than at the floor.
-    this.aim("Head", "HeadTop", [
-      0,
-      1,
-      motion.curl * 0.22 - motion.triumph * 0.06,
-    ]);
+    this.aim(
+      "Head",
+      "HeadTop",
+      motion.slide
+        ? [0, Math.cos(1.8), Math.sin(1.8)]
+        : [-motion.bank * 0.08, 1, motion.curl * 0.22 - motion.triumph * 0.06],
+      !motion.slide,
+    );
     for (const [side, sign] of [
       ["L", 1],
       ["R", -1],
@@ -303,15 +336,28 @@ export class ShadowAvatar {
         target.z += sign * 0.07 * motion.triumph;
         target.x += sign * 0.03 * motion.triumph;
       }
-      this.footTargets[side].lerp(target, this.blend);
+      // The stroke is already continuous. After entry, follow it directly so
+      // damping cannot leave the support shoe hovering after its touchdown.
+      if (motion.slide || (motion.run && this.actionTime > 0.15))
+        this.footTargets[side].copy(target);
+      else this.footTargets[side].lerp(target, this.blend);
       this.leg(side, this.footTargets[side], toeOut);
-      const beat = Math.sin(this.phase * Math.PI * 2) * sign;
       let upper = [sign * 0.22, -1, 0.04],
         lower = [sign * 0.1, -1, 0.2];
       if (motion.run) {
         const fast = Math.min(1, (p.speed || 0) / 12);
-        upper = [sign * 0.3, -0.65, -0.3 - fast * 0.65 - beat * 0.13];
-        lower = [sign * 0.08, -0.9, 0.25 + beat * 0.2 * (1 - fast)];
+        // The pushing leg drives its own arm forward while the opposite arm
+        // trails the loaded glide. Bent elbows keep the silhouette compact.
+        upper = [
+          sign * (0.34 - stroke.drive * 0.08),
+          -0.65,
+          -0.18 - fast * 0.12 + stroke.drive * 0.67,
+        ];
+        lower = [
+          -sign * 0.1,
+          -0.2 + stroke.drive * 0.35,
+          0.6 + stroke.drive * 0.28,
+        ];
       } else if (motion.grind) {
         upper = [
           sign,
@@ -332,8 +378,8 @@ export class ShadowAvatar {
         upper = [sign * (0.25 + 0.35 * t), -1, 0.1 * t];
         lower = [sign * (0.1 - 1.1 * t), -1 + 1.35 * t + sign * 0.06 * t, 0.2];
       }
-      this.aim("UpperArm_" + side, "ForeArm_" + side, upper);
-      this.aim("ForeArm_" + side, "Hand_" + side, lower);
+      this.aim("UpperArm_" + side, "ForeArm_" + side, upper, !motion.slide);
+      this.aim("ForeArm_" + side, "Hand_" + side, lower, !motion.slide);
       // The model is supplied with splayed straight fingers. Articulate the
       // original finger chains into relaxed gloves / attack fists.
       const grip = motion.curl
@@ -366,5 +412,6 @@ export class ShadowAvatar {
     this.lastStage = s.stage;
     this.lastY = p.y;
     this.lastVy = p.vy || 0;
+    this.lastYaw = p.yaw;
   }
 }

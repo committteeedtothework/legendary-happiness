@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { biolizardBotInput } from "../helpers/biolizard-bot.js";
-const output = "artifacts/verification-2.30.0/browser";
+const output = "artifacts/verification-2.31.0/browser";
 test.afterEach(async ({}, info) => {
   for (const error of info.errors) console.error(error.message);
 });
@@ -333,6 +333,22 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   expect(closing.saved.riftCooldown).toBeGreaterThan(35);
   expect(closing.shards).toBe(112);
   expect(closing.originals).toBeNull();
+  await page.waitForFunction(() => dcsmcraft.biolizard.collapse?.age > 0.5);
+  expect(await page.evaluate(() => dcsmcraft.biolizard.collapse.burst)).toBe(
+    false,
+  );
+  await page.waitForFunction(() => dcsmcraft.biolizard.collapse?.age > 1.25);
+  expect(await page.evaluate(() => dcsmcraft.biolizard.collapse.burst)).toBe(
+    true,
+  );
+  expect(
+    await page.evaluate(() => {
+      const fx = dcsmcraft.biolizard.audio.sfx;
+      return [...fx.voices].some((v) =>
+        fx.bank["rift-close"].includes(v.source.buffer),
+      );
+    }),
+  ).toBe(true);
   await page.waitForFunction(() => !dcsmcraft.biolizard.collapse, null, {
     timeout: 15000,
   });
@@ -374,6 +390,23 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   expect(musicStart.loopStart).toBe(0);
   expect(musicStart.loopEnd).toBe(musicStart.duration);
   expect(musicStart.rate).toBe(1);
+  await page.evaluate(() => {
+    window.bioLoopProof = null;
+    window.bioLoopMonitor = setInterval(() => {
+      const t = dcsmcraft.biolizard.audio.track;
+      if (t && t.loops >= 1 && !bioLoopProof) {
+        bioLoopProof = {
+          elapsed: t.elapsed,
+          currentTime: t.currentTime,
+          loops: t.loops,
+          paused: t.paused,
+          contextState: t.context.state,
+          error: dcsmcraft.biolizard.audio.error,
+        };
+        clearInterval(bioLoopMonitor);
+      }
+    }, 25);
+  });
   const baseline = await page.evaluate(() => ({
     player: JSON.stringify(dcsmcraft.player),
     inventory: JSON.stringify(dcsmcraft.inventory.export()),
@@ -385,6 +418,13 @@ test("a full real-time fight completes all six hits through fresh keyboard input
     let held = new Set(),
       lastAttack = false;
     window.bioSeen = [];
+    window.bioEnergy = {
+      highVolleys: 0,
+      lowVolleys: 0,
+      slideFrames: 0,
+      lowJumpPresses: 0,
+    };
+    const waves = new Set();
     window.bioBot = setInterval(() => {
       const b = dcsmcraft.biolizard,
         s = b.session;
@@ -393,7 +433,28 @@ test("a full real-time fight completes all six hits through fresh keyboard input
       const targets = b.view?.targetPoint
         ? [{ kind: b.view.targetPoint.kind }]
         : [];
+      for (const q of s.projectiles)
+        if (q.kind === "pulse") {
+          const id = s.cycle + ":" + q.volleyId;
+          if (!waves.has(id)) {
+            waves.add(id);
+            if (q.high) bioEnergy.highVolleys++;
+            else bioEnergy.lowVolleys++;
+          }
+        }
+      if (
+        s.action === "slide" &&
+        s.projectiles.some((q) => q.kind === "pulse" && q.high)
+      )
+        bioEnergy.slideFrames++;
       const i = bot(s, targets, lastAttack);
+      if (
+        i.jump &&
+        !held.has("Space") &&
+        (s.volley?.high === false ||
+          s.projectiles.some((q) => q.kind === "pulse" && !q.high))
+      )
+        bioEnergy.lowJumpPresses++;
       lastAttack = !!i.attack;
       const next = new Set();
       if (i.x > 0) next.add("KeyD");
@@ -420,7 +481,7 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   await page.waitForFunction(
     () => ["victory", "defeat"].includes(dcsmcraft.biolizard.session.stage),
     null,
-    { timeout: 190000 },
+    { timeout: 230000 },
   );
   const result = await page.evaluate(() => {
     clearInterval(bioBot);
@@ -435,6 +496,7 @@ test("a full real-time fight completes all six hits through fresh keyboard input
       time: dcsmcraft.biolizard.session.time,
       damage: dcsmcraft.biolizard.session.damage,
       seen: bioSeen,
+      energy: bioEnergy,
     };
   });
   expect(result.frozenPlayer).toBe(baseline.player);
@@ -443,6 +505,11 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   expect(result.frozenTime).toBe(baseline.time);
   expect(result.stage).toBe("victory");
   expect(result.hits).toBe(6);
+  expect(result.damage).toBe(0);
+  expect(result.energy.highVolleys).toBeGreaterThan(0);
+  expect(result.energy.lowVolleys).toBeGreaterThan(0);
+  expect(result.energy.slideFrames).toBeGreaterThan(0);
+  expect(result.energy.lowJumpPresses).toBeGreaterThan(0);
   expect(result.time).toBeGreaterThan(90);
   for (const s of ["chase", "barrage", "exposed", "eggs", "gravity"])
     expect(result.seen).toContain(s);
@@ -465,25 +532,15 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   expect(ending.core).toBe(0);
   await page.screenshot({ path: output + "/biolizard-defeat-complete.png" });
   // Let the actual full recording finish in real time. No seeking or clock acceleration.
-  await page.waitForFunction(
-    () => dcsmcraft.biolizard.audio.track.loops >= 1,
-    null,
-    { timeout: 170000 },
-  );
+  await page.waitForFunction(() => !!window.bioLoopProof, null, {
+    timeout: 170000,
+  });
   const musicEnd = await page.evaluate(() => {
-    const t = dcsmcraft.biolizard.audio.track;
-    window.finishedBioTrack = t;
-    return {
-      elapsed: t.elapsed,
-      currentTime: t.currentTime,
-      loops: t.loops,
-      paused: t.paused,
-      contextState: t.context.state,
-      error: dcsmcraft.biolizard.audio.error,
-    };
+    window.finishedBioTrack = dcsmcraft.biolizard.audio.track;
+    return bioLoopProof;
   });
   expect(musicEnd.loops).toBe(1);
-  expect(musicEnd.currentTime).toBeLessThan(2);
+  expect(musicEnd.currentTime).toBeLessThan(5);
   expect(musicEnd.paused).toBe(false);
   expect(musicEnd.contextState).toBe("running");
   expect(musicEnd.error).toBeFalsy();

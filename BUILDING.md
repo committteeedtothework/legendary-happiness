@@ -1,3 +1,11 @@
+# Biolizard energy and animation — 2.31.0
+
+Use Node 24.22.1/npm 11.9.0. Existing standalone, Windows HTML launcher and Electron commands remain valid. Plasma spheres and lightning are locally generated and instanced; no additional model/audio service or paid assets are needed. The committed derivative rig is rebuilt with Blender 4.3.2 and `scripts/rig-biolizard.py`, followed by `node scripts/embed-biolizard.mjs`.
+
+Run `npm test` and `npx playwright test --config playwright.biolizard.config.js --workers=1`; after building, run `node tests/desktop/biolizard.mjs`. Run timed GPU checks sequentially before portable compression. The input policy must now read the visible high/low charge, slide high waves and jump low waves. It edits no gameplay state. The complete supplied recording is monitored through its real first loop boundary, whether that falls during play or the result screen. Pose/reference notes are in research/shadow-animation-2.31.0.md and BIOLIZARD-ANIMATION.md.
+
+## Previous build notes
+
 # Shadow / arena presentation — 2.30.0
 
 Use Node 24.22.1/npm 11.9.0 and the existing Windows build commands. All effects, textures and scenery are generated locally; no audio/model service is used. Blender 4.3.2 regenerates the committed boss derivative with `blender -b --python scripts/rig-biolizard.py`. Its Defeat clip now lasts 6.5 seconds. Original supplied GLBs and MP3 remain byte-identical.

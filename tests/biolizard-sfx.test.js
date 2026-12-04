@@ -293,6 +293,8 @@ test("victory/rift cues remain bounded and overload, silence, disposal never lea
     "collapse-impact",
     "machine-stop",
     "rift-close",
+    "rift-charge",
+    "charge",
   ]) {
     assert.equal(sfx.event(type), true);
     const voice = [...sfx.voices].at(-1);

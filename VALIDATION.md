@@ -1,3 +1,15 @@
+# Biolizard energy and animation — 2.31.0
+
+Focused checks exercise charged high/low wave ordering and spacing, radial coverage, standing/circling/sprinting failure, successful sliding, jump clearance, valid/corrupt wave checkpoints and instanced energy/lightning geometry. Rift checks verify the delayed once-only burst, frozen paused time, slow debris and complete disposal. Existing whole-fight input policy completes six hits without state edits.
+
+Shadow tests use actual skinned geometry to measure support/recovery, bent-knee weight transfer, arm drive, signed turn lean and a compact first-frame slide below the high wave's 1.15-unit clearance. Original eye opening and supplied GLB hashes remain checked. Biolizard tests cover real geometry/UV/image identity, stance, finite animation bounds, charge/recoil, loop seams, stable pause/checkpoint sampling and the complete held 6.5-second defeat. The existing tail/soft geometry extends below the nominal actor plane as documented in BIOLIZARD-ANIMATION.md.
+
+Real shader captures inspect both wave heights and their lightning. Pose sheets and arena/effect staging are labeled separately from the actual input-only browser fight. The browser run records real high/low volleys, slide frames and jump presses with zero damage, then checks the full defeat, actual music loop and safe return. Packaged offline checks retain music offsets across relaunch and export the persistently closed rift. Existing production smoke checks and source tests accompany the release hashes.
+
+Windows builds are unsigned; native Windows execution remains unverified on the Linux builder. Software rendering and emulated input do not establish hardware/controller performance. Main and deployed mobile remain unchanged.
+
+## Previous validation
+
 # Shadow / arena presentation — 2.30.0
 
 Node checks cover the actual Shadow mesh/skin/bind matrices, open eyelids, corrected thigh/calf/foot chain, stride/landing/airborne/grind/victory poses and source-scene immutability. Procedural SFX checks cover finite bounded waveforms, envelopes, distinct families, loop seams, stereo and volume routing, voice limits and cleanup. Presentation checks cover the complete 6.5-second boss clip with a stable final pose, transparent-mesh exclusion/restoration in the AO prepass, and bounded rift debris with idempotent resource disposal.

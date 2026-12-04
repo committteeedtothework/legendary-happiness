@@ -132,7 +132,7 @@ test("a grounded player cannot skip directly to the life-support core", () => {
 });
 test("later phases expose fresh pink targets, then low gravity at the final hit", () => {
   const s = biolizardSession();
-  Object.assign(s, { hp: 3, stage: "barrage", age: 9 });
+  Object.assign(s, { hp: 3, stage: "barrage", age: 10, shot: 5 });
   tick(s);
   assert.equal(s.stage, "eggs");
   assert.equal(s.eggs.length, 18);

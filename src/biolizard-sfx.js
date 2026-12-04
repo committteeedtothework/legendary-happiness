@@ -20,7 +20,9 @@ const DURATIONS = Object.freeze({
   "boss-defeat": 1.5,
   "collapse-impact": 1.35,
   "machine-stop": 1.35,
-  "rift-close": 1.25,
+  "rift-close": 1.5,
+  "rift-charge": 1.1,
+  charge: 0.72,
 });
 
 function envelope(t, duration, attack = 0.004, decay = 5) {
@@ -240,13 +242,27 @@ function synthesize(ctx, name, variant) {
       noise(0.6, 1350, 0, 1.34, 0.02, 3, 0.8);
       noise(0.6, 5200, 1.08, 0.16);
       break;
+    case "charge":
+    case "rift-charge":
+      tone(
+        95,
+        name === "charge" ? 720 : 1080,
+        0.42,
+        0,
+        duration,
+        0.1,
+        0.8,
+        0.65,
+      );
+      tone(230, 1600, 0.16, 0.02, duration - 0.04, 0.09, 1.1, 0.6);
+      noise(0.35, 3000, 0.01, duration - 0.02, 0.12, 1.3, 0.35);
+      break;
     case "rift-close":
-      tone(185, 1180, 0.32, 0, 0.24, 0.025, 1, 1.1);
-      noise(0.55, 3700, 0, 0.25, 0.04, 1);
-      tone(145, 32, 0.65, 0.23, 0.93, 0.003, 5, 0.3);
-      noise(0.9, 5800, 0.23, 0.85, 0.002, 6);
-      for (let n = 0; n < 6; n++)
-        chime(0.26 + n * 0.036, 1850 + n * 337, 0.15, 0.62);
+      tone(145, 27, 0.7, 0, 1.4, 0.003, 4, 0.3);
+      tone(58, 29, 0.35, 0.02, 1.4, 0.008, 3);
+      noise(0.9, 5800, 0, 1.2, 0.002, 5);
+      for (let n = 0; n < 8; n++)
+        chime(0.035 + n * 0.075, 1850 + n * 237, 0.13, 0.85);
       break;
   }
   // Small original early reflections, not a long reverb: preserve the next cue.
@@ -270,7 +286,12 @@ function synthesize(ctx, name, variant) {
     previous = sample;
     data[i] =
       hp *
-      Math.min(1, i / (rate * 0.0015), (data.length - 1 - i) / (rate * 0.018));
+      Math.min(
+        1,
+        i / (rate * 0.0015),
+        (data.length - 1 - i) /
+          (rate * (name === "charge" || name === "rift-charge" ? 0.09 : 0.018)),
+      );
     peak = Math.max(peak, Math.abs(data[i]));
   }
   const scale = peak ? 0.76 / peak : 1;

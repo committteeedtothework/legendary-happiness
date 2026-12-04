@@ -46,6 +46,8 @@ test("real Web Audio overlap stays bounded, obeys both external volume buses and
           "collapse-impact",
           "machine-stop",
           "rift-close",
+          "rift-charge",
+          "charge",
         ])
           sfx.event(name, { pan });
       } else sfx.event("ring", { pan });

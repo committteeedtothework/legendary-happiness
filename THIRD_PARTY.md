@@ -139,3 +139,8 @@ The user supplied **Boss: Biolizard — Sonic Generations 3DS [OST]**. Its compl
 ## Shadow / Biolizard presentation references — 2.30.0
 
 The SEGA SA2 Battle manual, archived trailer and gameplay frame samples informed original procedural character animation. Source links, viewed material and limits appear in research/shadow-animation-2.30.0.md. The Sounds Resource HTML catalog supplied cue-family labels only; no sound archive, WAV, speech or official waveform was imported. Original synthesis and reference distinctions appear in reference/sa2-sound-research-2.30.0.md. No research images/video/audio are shipped as game assets. Source models, texture payloads and supplied recording retain their previous credits/licenses; newly authored runtime eye controls and animations do not change their original files. The rigged boss derivative adds the new full defeat clip. Existing notices still apply.
+
+
+## Energy waves and animation — 2.31.0
+
+New plasma/lightning shaders, wave collision/telegraph design, rift timing and original charge/burst synthesis are authored DCSMCRAFT work. Source model geometry, texture/UV payloads, original uploads and recording retain the credits/licenses above. The boss derivative changes authored clips and runtime anticipation/recoil only. Shadow reference/pose limits appear in research/shadow-animation-2.31.0.md; boss methods and sampled bounds appear in BIOLIZARD-ANIMATION.md. Reference captures are not shipped as game art. No official animation clips, new proprietary sound samples or paid services were added.

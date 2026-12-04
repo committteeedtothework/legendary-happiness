@@ -1,23 +1,26 @@
 import * as T from "three";
 
-export const RIFT_COLLAPSE_DURATION = 2.8;
+export const RIFT_COLLAPSE_DURATION = 6.4;
+export const RIFT_BURST_AT = 1.1;
 // Deterministic cosmetic debris. Never creates blocks, items or collision bodies.
 export function riftShardState(index, age) {
   const a = index * 2.399963229728653,
     speed = 3.5 + ((index * 17) % 41) / 6,
-    t = Math.max(0, age - 0.16),
+    t = Math.max(0, age - RIFT_BURST_AT),
     up = 2.5 + ((index * 13) % 31) / 5;
   return {
-    x: Math.sin(a) * speed * t,
-    y: up * t - 5.5 * t * t,
-    z: Math.cos(a) * speed * t,
+    x: (Math.sin(a) * speed * (1 - Math.exp(-t * 0.65))) / 0.65,
+    y: Math.max(-2.15, up * t - 1.2 * t * t),
+    z: (Math.cos(a) * speed * (1 - Math.exp(-t * 0.65))) / 0.65,
     scale: t > 0 ? (0.5 + (index % 5) * 0.16) * Math.min(1, t * 14) : 0,
-    rotation: a + t * (2 + (index % 7)),
+    rotation: a + t * (0.65 + (index % 5) * 0.18),
   };
 }
 
 export class RiftCollapse {
-  constructor(scene, site, rift, count = 112) {
+  constructor(scene, site, rift, count = 112, onBurst) {
+    this.onBurst = onBurst;
+    this.burst = false;
     this.age = 0;
     this.root = new T.Group();
     this.root.name = "Closing anomaly — cosmetic rift shards";
@@ -76,14 +79,29 @@ export class RiftCollapse {
       this.dispose();
       return false;
     }
-    const t = this.age;
-    this.rift.visible = t < 0.3;
-    this.rift.scale.set(Math.max(0.01, 1 - t / 0.28), 1 + t * 0.6, 1);
-    this.wave.visible = t > 0.12 && t < 1.1;
-    this.wave.scale.setScalar(1 + Math.max(0, t - 0.12) * 13);
-    this.wave.material.opacity = Math.max(0, 0.8 * (1 - t / 1.1));
-    this.flash.intensity = 240 * Math.exp(-Math.max(0, t - 0.14) * 9);
-    this.material.opacity = Math.min(0.95, Math.max(0, (2.8 - t) / 1.1));
+    const t = this.age,
+      charge = Math.min(1, t / RIFT_BURST_AT),
+      after = Math.max(0, t - RIFT_BURST_AT);
+    if (!this.burst && t >= RIFT_BURST_AT) {
+      this.burst = true;
+      this.onBurst?.();
+    }
+    this.rift.visible = !this.burst;
+    this.rift.scale.set(
+      Math.max(0.02, 1 - 0.98 * charge * charge),
+      1 + 0.22 * charge,
+      1,
+    );
+    const time = this.rift.userData.material?.uniforms?.time;
+    if (time) time.value += dt;
+    this.wave.visible = this.burst && after < 2.2;
+    this.wave.scale.setScalar(1 + 9 * (1 - Math.exp(-after * 1.3)));
+    this.wave.material.opacity = 0.85 * Math.max(0, 1 - after / 2.2) ** 2;
+    this.flash.intensity = this.burst
+      ? 320 * Math.exp(-after * 4.8)
+      : 4 + 40 * charge * charge;
+    this.material.opacity =
+      0.85 * Math.min(1, Math.max(0, (RIFT_COLLAPSE_DURATION - t) / 2));
     for (let i = 0; i < this.shards.count; i++) {
       const p = riftShardState(i, t);
       this.dummy.position.set(p.x, p.y, p.z);
@@ -98,6 +116,7 @@ export class RiftCollapse {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.onBurst = null;
     const geometries = new Set(),
       materials = new Set();
     this.root.traverse((o) => {

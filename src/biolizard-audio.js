@@ -88,6 +88,7 @@ export class BiolizardAudio {
       s &&
       [
         "shot",
+        "charge",
         "boss-hit",
         "roar",
         "stage",
