@@ -109,7 +109,9 @@ test("storage-blocked HTML viewer can play, save within session, and export an h
       dcsmcraft.active && dcsmcraft.running && dcsmcraft.ui.screen === "play",
   );
   await expect(page.locator("#save-status")).toContainText("SESSION ONLY");
-  await expect(page.locator("#toast")).toContainText("session-only");
+  await expect(page.locator("#toast")).toContainText(
+    "Browser storage is blocked. Export a backup before closing.",
+  );
   await page.evaluate(async () => {
     dcsmcraft.player.xp = 21;
     await dcsmcraft.quit();

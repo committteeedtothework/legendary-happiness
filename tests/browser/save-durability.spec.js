@@ -195,7 +195,7 @@ for (const backend of ["localstorage", "indexeddb"]) {
     await page.waitForFunction(() => dcsmcraft.active && dcsmcraft.running);
     expect(await page.evaluate(() => dcsmcraft.player.xp)).toBe(11);
     await expect(page.locator("#toast")).toContainText(
-      "Recovered the previous valid save generation",
+      "Recovered the previous save.",
     );
     expect(errors).toEqual([]);
   });
@@ -234,6 +234,7 @@ test("a newer live export and overlapping game saves do not return an older snap
     });
     g.player.xp = 303;
   });
+  await page.locator("[data-action=world-tools]").click();
   const downloaded = page.waitForEvent("download");
   await page.locator("[data-action=backup-current]").click();
   expect(
