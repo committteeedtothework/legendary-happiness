@@ -1,10 +1,21 @@
-// Original synthesised chamber/encounter sound, using the existing volume bus.
+import { prepareBiolizardTrack, BiolizardTrack } from "./biolizard-track.js";
+// Supplied complete soundtrack plus original encounter effects on the existing volume bus.
 export class BiolizardAudio {
   constructor(game) {
     this.g = game;
     this.nodes = new Set();
-    this.next = 0;
-    this.beat = 0;
+    this.session = null;
+  }
+  async prepare() {
+    this.g.audio.unlock();
+    const ctx = this.g.audio.context;
+    if (ctx) this.buffer = await prepareBiolizardTrack(ctx);
+  }
+  reset() {
+    this.track?.dispose();
+    this.track = null;
+    this.session = null;
+    this.error = null;
   }
   note(
     frequency,
@@ -43,27 +54,30 @@ export class BiolizardAudio {
       gain.disconnect();
     };
   }
-  frame(s, playing) {
+  frame(s, playing, musicPlaying = playing) {
     this.g.audio.updateVolume();
-    if (!playing) {
-      this.silence();
-      this.next = s.time;
-      return;
-    }
-    if (s.time >= this.next) {
-      this.next = s.time + 0.375;
-      const notes = [55, 55, 65.4, 55, 49, 49, 65.4, 73.4];
-      this.note(
-        notes[this.beat % 8],
-        notes[this.beat % 8],
-        0.27,
-        0.095,
-        "triangle",
-        true,
+    if (!playing) this.silenceEffects();
+    if (this.buffer && this.session !== s) {
+      this.reset();
+      this.session = s;
+      this.track = new BiolizardTrack(
+        this.g.audio.context,
+        this.g.audio.master,
+        this.buffer,
       );
-      if (this.beat % 2 === 0) this.note(105, 32, 0.16, 0.09, "sine", true);
-      this.beat++;
+      this.track.elapsed = Number.isFinite(s.musicTime) ? s.musicTime : 0;
     }
+    if (!this.track) return;
+    this.track.volume =
+      this.g.settings.biolizardMusic === false
+        ? 0
+        : (this.g.settings.musicVolume ?? 0.45);
+    if (musicPlaying) {
+      this.track.play().catch((e) => {
+        this.error = e.message;
+      });
+    } else this.track.pause();
+    s.musicTime = this.track.elapsed;
   }
   event(e) {
     const sounds = {
@@ -80,6 +94,10 @@ export class BiolizardAudio {
     if (sounds[e.type]) this.note(...sounds[e.type]);
   }
   silence() {
+    this.track?.pause();
+    this.silenceEffects();
+  }
+  silenceEffects() {
     const ctx = this.g.audio.context;
     if (!ctx) return;
     for (const gain of this.nodes) {

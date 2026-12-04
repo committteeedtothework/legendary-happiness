@@ -1,3 +1,13 @@
+# Biolizard remaster — 2.29.0
+
+The focused Node checks cover source asset hashes, preserved topology/textures, weighted joints and clips, complete-track loop boundaries, pause/resume, saved looped offsets, mute continuity, and the shared grind rail. Existing encounter checks retain the full six-hit progression, fresh input requirements and safe Overworld isolation.
+
+The dedicated Chromium suite checks both textured actors, animated boss joints, keyboard/controller/touch handoffs, paused simulation and actual music playhead, arena music preferences, saved audio checkpoints, fresh retry, and safe return. Its second test completes the fight through fresh keyboard events without modifying the simulation, then lets the actual complete recording finish and loop in real time on the result screen. The packaged Linux check blocks external networking and verifies both on-demand actors and the supplied recording, saved audio/encounter progress across app relaunch, preserved inventory/world state and backup export.
+
+Commands: `node --test tests/biolizard.test.js tests/biolizard-remaster.test.js`, `npx playwright test --config playwright.biolizard.config.js --workers=1`, and `node tests/desktop/biolizard.mjs`. Release verification contains actual results, hashes and screenshots. Windows executables are unsigned; native Windows execution remains unverified on this Linux builder. Software WebGL and emulated touch do not establish hardware performance. Main and the deployed mobile release remain unchanged.
+
+## Previous validation
+
 # Shadow and the Biolizard — 2.28.0
 
 The new focused suite checks fifteen encounter behaviors: supplied-model byte identity and attribution, legacy material conversion with unchanged texture/binary data, six-hit progression, fresh homing presses, very short taps between simulation frames, pipe grinding, pink targets, low gravity, ring loss/recovery, jumping/somersaults, checkpoint validation, bounded movement and catalog/network restrictions. An input-only policy completes every phase without editing health, position, stage or time.

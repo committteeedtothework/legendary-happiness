@@ -11,6 +11,7 @@ import {
   animateTimeSpaceRift,
 } from "./biolizard-view.js";
 import { loadShadowModel } from "./shadow-model.js";
+import { loadBiolizardModel } from "./biolizard-model.js";
 import { BiolizardAudio } from "./biolizard-audio.js";
 import { BLOCKS, B, MIN_Y, MAX_Y } from "./data.js";
 import { danceLocked } from "./verity-simulation.js";
@@ -75,7 +76,7 @@ export class BiolizardEncounter {
     this.hud.id = "biolizard-hud";
     this.hud.hidden = true;
     this.hud.innerHTML =
-      '<div class="bio-status"><span>SHADOW</span><strong id="bio-time">00:00</strong><div class="bio-rings">◉ <b id="bio-rings">030</b></div></div><div class="bio-enemy"><strong>THE BIOLIZARD</strong><div role="progressbar" aria-label="Biolizard health" aria-valuemin="0" aria-valuemax="6" aria-valuenow="6"><i></i></div><small>THE PROTOTYPE OF THE ULTIMATE LIFE</small></div><div class="bio-title"><h1>THE BIOLIZARD</h1><span>The prototype of the ultimate life</span></div><div class="bio-target" hidden>⌖<small>HOMING</small></div><div class="bio-objective" role="status"><b></b><span></span></div><button class="bio-pause" aria-label="Pause Biolizard fight" data-bio="pause"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 3h3v14H5zm7 0h3v14h-3z"/></svg></button><div class="bio-controls"></div>';
+      '<div class="bio-status"><strong id="bio-time">00:00:00</strong><div class="bio-rings"><i aria-hidden="true"></i><b id="bio-rings">030</b></div></div><div class="bio-enemy"><strong>THE BIOLIZARD</strong><div role="progressbar" aria-label="Biolizard health" aria-valuemin="0" aria-valuemax="6" aria-valuenow="6"><i></i></div><small>Enemy</small></div><div class="bio-title"><h1>THE BIOLIZARD</h1><span>The prototype of the ultimate life</span></div><div class="bio-target" hidden>⌖<small>HOMING</small></div><div class="bio-objective" role="status"><b></b><span></span></div><button class="bio-pause" aria-label="Pause Biolizard fight" data-bio="pause"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M5 3h3v14H5zm7 0h3v14h-3z"/></svg></button><div class="bio-controls"></div><div class="bio-avatar"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#050912" stroke="#fff" stroke-width="1.4" d="m9 11 18 5 13-13 2 14 18 7-14 8 13 12-18-2-3 16-13-12-19 6 8-19L3 22l16 1z"/><path fill="#e92c43" d="m29 17 10-11-5 19-15 8 7-12zm15 10 11-2-10 8-9 1zm-7 17 9-4 10 4-17 4z"/><path fill="#dcc6a4" d="m22 35 18-2 4 10-9 8-17-6z"/><path fill="white" d="m18 28 14 3-5 8-12-5zm16 3 13-6-1 11-9 4z"/><path fill="#df203c" d="m26 31 4 1-2 7-3-2zm12 1 4-2-1 8-3 1z"/><path fill="#171722" d="m16 34 8 1-4 5-7-2z"/></svg><div><strong>SHADOW</strong><span id="bio-hits">HITS 00 / 06</span></div></div>';
     app.append(this.hud);
     this.prompt = document.createElement("button");
     this.prompt.id = "biolizard-rift-prompt";
@@ -128,6 +129,11 @@ export class BiolizardEncounter {
       if (action === "retry") this.retry();
       if (action === "return") this.finish();
       if (action === "quit") game.quit();
+      if (action === "music") {
+        game.settings.biolizardMusic = game.settings.biolizardMusic === false;
+        game.ui.saveSettings();
+        this.pauseMenu();
+      }
     };
     this.hud.addEventListener("click", click);
     game.ui.overlay.addEventListener("click", click);
@@ -241,6 +247,7 @@ export class BiolizardEncounter {
     this.active = false;
     this.pending = false;
     this.audio.silence();
+    this.audio.reset();
     this.resetInput();
     this.hud.hidden = this.touch.hidden = this.prompt.hidden = true;
     this.view?.dispose();
@@ -360,12 +367,23 @@ export class BiolizardEncounter {
     this.pending = true;
     this.audio.silence();
     this.game.audio.music?.silence();
+    this.game.audio.silenceAmbient?.();
     this.game.audio.soundscape?.silence();
+    const jukebox = this.game.jukebox;
+    if (jukebox?.audio && jukebox.state === "playing") {
+      jukebox.audio.pause();
+      jukebox.state = "menu-paused";
+      jukebox.autoResume = true;
+    }
     document.querySelector("#app").classList.add("biolizard-active");
     try {
-      const asset = await loadShadowModel();
+      const [asset, bossAsset] = await Promise.all([
+        loadShadowModel(),
+        loadBiolizardModel(),
+        this.audio.prepare(),
+      ]);
       if (record !== this.record || !this.active) return;
-      this.view = new BiolizardView(this.game, asset);
+      this.view = new BiolizardView(this.game, asset, bossAsset);
       this.loadError = null;
     } catch (error) {
       this.loadError = error.message;
@@ -388,7 +406,11 @@ export class BiolizardEncounter {
     this.pending = true;
     const record = this.record;
     try {
-      await loadShadowModel();
+      await Promise.all([
+        loadShadowModel(),
+        loadBiolizardModel(),
+        this.audio.prepare(),
+      ]);
       if (
         record !== this.record ||
         !this.available() ||
@@ -437,14 +459,13 @@ export class BiolizardEncounter {
     this.resetInput();
     g.ui.setScreen(
       "biolizard-pause",
-      `<main class="dialog compact bio-dialog"><h2>Shadow · Biolizard</h2><p>Circle the arena, avoid the head and tail, and watch for the glowing life-support pipe. Jump its two water channels.</p><p>WASD / Left stick · Move<br>Space / ${this.padLabel("jump")} · Jump, then Homing Attack<br>X / Left click / ${this.padLabel("attack")} · Homing Attack<br>Ctrl / ${this.padLabel("crouch")} · Somersault under high shots<br>Shift / ${this.padLabel("mine")} · Faster skating</p>${!this.loadError ? '<button class="primary wide" data-bio="resume">Continue</button>' : "<p>Shadow could not load. Return to the Overworld and try again.</p>"}<button data-bio="retry">Restart fight</button><button data-bio="return">Return to Overworld</button><button data-bio="quit">Save and Quit</button></main>`,
+      `<main class="dialog compact bio-dialog"><h2>Shadow · Biolizard</h2><p>Circle the arena, avoid the head and tail, and watch for the glowing life-support pipe. Jump its two water channels.</p><p>WASD / Left stick · Move<br>Space / ${this.padLabel("jump")} · Jump, then Homing Attack<br>X / Left click / ${this.padLabel("attack")} · Homing Attack<br>Ctrl / ${this.padLabel("crouch")} · Somersault under high shots<br>Shift / ${this.padLabel("mine")} · Faster skating</p>${!this.loadError ? '<button class="primary wide" data-bio="resume">Continue</button>' : "<p>Shadow could not load. Return to the Overworld and try again.</p>"}<button data-bio="music">Arena Music: ${g.settings.biolizardMusic === false ? "Off" : "On"}</button><button data-bio="retry">Restart fight</button><button data-bio="return">Return to Overworld</button><button data-bio="quit">Save and Quit</button></main>`,
     );
   }
   retry() {
     if (this.pending || !this.active) return;
     this.record.session = biolizardSession();
-    this.audio.beat = 0;
-    this.audio.next = 0;
+    this.audio.reset();
     this.lastSave = 0;
     if (this.view) this.view.lastCamera = false;
     this.resume();
@@ -573,7 +594,7 @@ export class BiolizardEncounter {
         g.save().catch(() => g.ui.toast("Arena checkpoint could not save."));
       }
     }
-    this.audio.frame(s, playing);
+    this.audio.frame(s, playing, playing || g.ui.screen === "biolizard-result");
     this.view?.frame(s, playing ? dt : 0);
     this.updateHud();
     if (
@@ -582,7 +603,7 @@ export class BiolizardEncounter {
       g.ui.screen === "play"
     ) {
       g.running = false;
-      this.audio.silence();
+      this.audio.silenceEffects();
       this.resetInput();
       document.exitPointerLock?.();
       g.ui.setScreen(
@@ -598,7 +619,9 @@ export class BiolizardEncounter {
     const minutes = Math.floor(s.time / 60),
       seconds = Math.floor(s.time % 60);
     q("#bio-time").textContent =
-      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+      `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}:${String(Math.floor(s.time * 60) % 60).padStart(2, "0")}`;
+    q("#bio-hits").textContent = `HITS ${String(s.hits).padStart(2, "0")} / 06`;
+    q(".bio-controls").hidden = s.time > 16;
     q("#bio-rings").textContent = String(s.rings).padStart(3, "0");
     q(".bio-rings").classList.toggle("empty", s.rings === 0);
     q(".bio-enemy i").style.width = `${(s.hp / BIO.health) * 100}%`;

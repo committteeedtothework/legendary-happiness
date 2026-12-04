@@ -1,3 +1,11 @@
+# Biolizard remaster — 2.29.0
+
+Use Node 24.22.1/npm 11.9.0. The source and derived Biolizard GLBs are committed with notices and rig metadata. Regenerate only when needed with `blender -b --python scripts/rig-biolizard.py`; Blender 4.3.2 was used. Normal predev/pretest/prebuild hooks run `scripts/embed-biolizard.mjs`, embedding the derived GLB and exact supplied MP3. Desktop builds replace these payloads with on-demand same-origin local files. No external model/audio service is needed.
+
+Run `npm test`, `npx playwright test --config playwright.biolizard.config.js --workers=1`, and after building the desktop app `node tests/desktop/biolizard.mjs`. The browser suite deliberately plays the entire approximately 206-second track through its real loop boundary, alongside an input-only complete fight. Use the existing standalone, Windows launcher and Electron build commands below. Packaging includes both new attribution notices.
+
+## Previous build notes
+
 # Shadow / Biolizard 2.28.0 build notes
 
 The supplied Shadow GLB is checked in at `public/models/shadow/shadow.glb`. Predev/pretest/browser prebuilds run `scripts/embed-shadow.mjs`; the desktop local-asset builder uses the same GLB as an on-demand offline asset. Legacy specular/glossiness materials convert in memory for Three.js; the source file and binary textures/geometry remain unchanged. No external model service or paid generation is needed. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md).

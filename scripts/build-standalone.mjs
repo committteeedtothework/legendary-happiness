@@ -53,6 +53,9 @@ const license =
   (await readFile("TITAN-ASSETS.md", "utf8")) +
   "\nUser-supplied Shadow model:\n" +
   (await readFile("public/models/shadow/NOTICE.txt", "utf8")) +
+  "\nSupplied Biolizard model and recording:\n" +
+  (await readFile("public/models/biolizard/NOTICE.txt", "utf8")) +
+  (await readFile("public/audio/biolizard/NOTICE.txt", "utf8")) +
   "\nUser-supplied Giganto battle music:\n" +
   (await readFile("public/audio/giganto/NOTICE.txt", "utf8")) +
   "\nUser-supplied pre-fight recording:\n" +

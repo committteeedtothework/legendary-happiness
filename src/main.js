@@ -123,6 +123,7 @@ function readSettings() {
   }
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
   const result = { ...DEFAULT_SETTINGS };
+  result.biolizardMusic = saved.biolizardMusic !== false;
   if (!Object.keys(saved).length && isTouchDevice())
     Object.assign(result, MOBILE_DEFAULTS);
   if (SKINS[saved.skin]) result.skin = saved.skin;

@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 const out =
   process.env.DCSMCRAFT_DESKTOP_ARTIFACTS ||
-  "artifacts/verification-2.28.0/desktop";
+  "artifacts/verification-2.29.0/desktop";
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), "dcsmcraft-shadow-native-")),
   errors = [],
@@ -95,9 +95,41 @@ try {
         for (const m of Array.isArray(o.material) ? o.material : [o.material])
           maps.push({ name: m.name, textured: !!m.map });
     });
-    return { bones: Object.keys(v.avatar.bones).length, maps };
+    const bossMaps = [];
+    v.boss.model.traverse((o) => {
+      if (o.isMesh) bossMaps.push(!!o.material.map);
+    });
+    return {
+      bones: Object.keys(v.avatar.bones).length,
+      maps,
+      bossBones: Object.keys(v.boss.bones).length,
+      bossClips: [...v.boss.actions.keys()],
+      bossMaps,
+    };
   });
   assert.equal(model.bones, 189);
+  assert.equal(model.bossBones, 20);
+  assert.equal(model.bossClips.length, 6);
+  assert.equal(model.bossMaps.length, 14);
+  assert.ok(model.bossMaps.every(Boolean));
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.biolizard.audio.track &&
+      !dcsmcraft.biolizard.audio.track.paused,
+  );
+  const music = await page.evaluate(() => {
+    const t = dcsmcraft.biolizard.audio.track;
+    return {
+      duration: t.duration,
+      offset: t.offset,
+      loopEnd: t.source.loopEnd,
+      rate: t.source.playbackRate.value,
+    };
+  });
+  assert.ok(music.duration > 205 && music.duration < 207);
+  assert.equal(music.offset, 0);
+  assert.equal(music.loopEnd, music.duration);
+  assert.equal(music.rate, 1);
   assert.ok(
     model.maps.every((m) => m.textured),
     JSON.stringify(model),
@@ -125,6 +157,7 @@ try {
       hp: dcsmcraft.biolizard.session.hp,
       time: dcsmcraft.biolizard.session.time,
       phase: dcsmcraft.biolizard.session.stage,
+      musicTime: dcsmcraft.biolizard.audio.track.elapsed,
     };
   });
   await page.locator("[data-bio=quit]").click();
@@ -144,6 +177,7 @@ try {
   );
   await page.keyboard.press("Escape");
   const resumed = await page.evaluate(() => ({
+    musicTime: dcsmcraft.biolizard.audio.track.elapsed,
     hp: dcsmcraft.biolizard.session.hp,
     time: dcsmcraft.biolizard.session.time,
     phase: dcsmcraft.biolizard.session.stage,
@@ -153,6 +187,10 @@ try {
     worldTime: dcsmcraft.time,
   }));
   assert.equal(resumed.hp, saved.hp);
+  assert.ok(
+    resumed.musicTime >= saved.musicTime - 0.15 &&
+      resumed.musicTime - saved.musicTime < 1,
+  );
   assert.ok(resumed.time >= saved.time && resumed.time - saved.time < 1);
   assert.equal(resumed.player, frozen.player);
   assert.equal(resumed.inventory, frozen.inventory);
@@ -204,6 +242,7 @@ try {
   const report = {
     offline: true,
     model,
+    music,
     saved,
     resumed,
     checkpointSurvivesAppRelaunch: true,

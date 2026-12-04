@@ -69,6 +69,17 @@ export function railStart(s) {
     kind: "rail",
   };
 }
+export function biolizardRailPoint(s, t) {
+  const x = Math.sin(Math.PI * t) * 4.8,
+    z = 23 - 24 * t,
+    y = 1.4 + 7.6 * t,
+    a = s.bossYaw;
+  return {
+    x: x * Math.cos(a) + z * Math.sin(a),
+    y,
+    z: z * Math.cos(a) - x * Math.sin(a),
+  };
+}
 export function biolizardTargets(s) {
   const p = s.player;
   const targets =
@@ -249,10 +260,10 @@ export function stepBiolizard(s, input = {}, dt = 1 / 60) {
   if (s.rail) {
     s.rail.age += dt;
     const t = clamp(s.rail.age / 1.15, 0, 1),
-      to = weakPoint(s);
-    p.x = s.rail.from.x + (to.x - s.rail.from.x) * t;
-    p.z = s.rail.from.z + (to.z - s.rail.from.z) * t;
-    p.y = 1.4 + 7.6 * t;
+      pos = biolizardRailPoint(s, t),
+      next = biolizardRailPoint(s, Math.min(1, t + 0.01));
+    Object.assign(p, pos);
+    p.yaw = Math.atan2(next.x - pos.x, next.z - pos.z);
     s.action = "grind";
     if (t >= 1) {
       s.rail = null;

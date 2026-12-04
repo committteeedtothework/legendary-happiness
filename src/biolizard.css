@@ -265,3 +265,215 @@
     font-size: 10px;
   }
 }
+/* Adventure 2 presentation: outlined clock/rings, blue enemy bar and character badge. */
+.bio-status {
+  top: 5%;
+  left: 3.5%;
+  gap: 13px;
+  font-family: "Arial Black", Arial, sans-serif;
+  font-style: normal;
+  letter-spacing: 0.09em;
+  text-shadow:
+    -2px -2px 0 #10121b,
+    2px -2px 0 #10121b,
+    -2px 2px 0 #10121b,
+    3px 3px 0 #10121b;
+}
+.bio-status > strong {
+  font-size: clamp(22px, 3.1vw, 39px);
+  font-weight: 1000;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  transform: scaleX(1.08);
+  transform-origin: left;
+}
+.bio-rings {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: clamp(26px, 3.5vw, 43px);
+  font-weight: 1000;
+  letter-spacing: 0.07em;
+  line-height: 1;
+}
+.bio-rings i {
+  display: block;
+  width: 35px;
+  height: 35px;
+  border: 7px solid #f8df55;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #1e1c10,
+    inset 2px 1px 0 1px #fff4b3,
+    2px 2px 0 2px #8d6c23;
+  transform: rotate(-12deg);
+}
+.bio-enemy {
+  top: 5.2%;
+  right: 3.5%;
+  width: min(39vw, 460px);
+}
+.bio-enemy > strong {
+  display: none;
+}
+.bio-enemy > div {
+  height: 21px;
+  border: 3px solid #fffdf0;
+  outline: 2px solid #121b2d;
+  margin: 0 0 4px;
+  transform: skewX(-3deg);
+  background: #030618;
+  box-shadow: 0 3px 0 #0008;
+}
+.bio-enemy i {
+  background: linear-gradient(#2b35c7 0%, #071779 35%, #101daf 75%, #2928be);
+  border-right: 3px solid #ff4c46;
+  box-sizing: border-box;
+}
+.bio-enemy small {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-weight: 1000;
+  font-size: clamp(15px, 2vw, 24px);
+  letter-spacing: 0.03em;
+  color: #fff;
+  text-shadow:
+    -1px -1px #111,
+    2px 2px #111;
+}
+.bio-title {
+  top: 46%;
+  left: 10%;
+  right: 10%;
+  padding: 8px;
+  background: none;
+  text-shadow:
+    -2px -2px #111,
+    2px 2px #111,
+    0 4px #111;
+}
+.bio-title h1 {
+  font-family: "Arial Black", Arial, sans-serif;
+  font-size: clamp(25px, 4.9vw, 65px);
+  font-weight: 1000;
+  font-style: normal;
+  border-bottom: 3px solid #fff;
+  line-height: 1.15;
+  letter-spacing: 0.07em;
+}
+.bio-title span {
+  border-top: 0;
+  padding: 5px 0;
+  font-size: clamp(10px, 1.6vw, 21px);
+  font-weight: 900;
+  letter-spacing: 0.055em;
+}
+.bio-avatar {
+  position: absolute;
+  left: 3.5%;
+  bottom: 4%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bio-avatar svg {
+  width: 58px;
+  height: 58px;
+  filter: drop-shadow(2px 3px 0 #000);
+}
+.bio-avatar strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.13em;
+}
+.bio-avatar span {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  margin-top: 5px;
+}
+.bio-objective {
+  bottom: 6.5%;
+  width: min(58%, 650px);
+  padding: 8px 12px;
+  background: linear-gradient(90deg, transparent, #07101b99, transparent);
+}
+.bio-objective b {
+  font-size: clamp(15px, 1.7vw, 22px);
+}
+.bio-objective span {
+  font-size: 11px;
+  margin-top: 5px;
+}
+.bio-controls[hidden] {
+  display: none;
+}
+.bio-controls {
+  bottom: 1.8%;
+  left: 16%;
+  right: 10%;
+  font-size: 10px;
+}
+.bio-target {
+  color: #a6ff5f;
+  text-shadow: 0 0 4px #194a0e;
+  font-weight: bold;
+}
+.bio-pause {
+  bottom: 3.8%;
+}
+@media (max-width: 700px) {
+  .bio-status {
+    top: 4%;
+    gap: 12px;
+  }
+  .bio-enemy {
+    width: 43vw;
+    top: 4%;
+  }
+  .bio-enemy > div {
+    height: 16px;
+  }
+  .bio-rings i {
+    width: 24px;
+    height: 24px;
+    border-width: 5px;
+  }
+  .bio-rings {
+    gap: 11px;
+  }
+  .bio-avatar {
+    bottom: 2.5%;
+    gap: 4px;
+  }
+  .bio-avatar svg {
+    width: 40px;
+    height: 40px;
+  }
+  .bio-avatar strong {
+    font-size: 9px;
+  }
+  .bio-avatar span {
+    font-size: 10px;
+  }
+  .bio-objective {
+    bottom: 28%;
+    width: 80%;
+  }
+  .bio-objective span {
+    font-size: 10px;
+  }
+  .bio-controls {
+    font-size: 8px;
+  }
+  .bio-title {
+    left: 6%;
+    right: 6%;
+    top: 44%;
+  }
+  .bio-pause {
+    bottom: 2.5%;
+  }
+}

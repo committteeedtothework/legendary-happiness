@@ -127,3 +127,10 @@ Animal vocal models and critical-star geometry are original synthesized/procedur
 ## User-supplied Shadow model
 
 Shadow (Sonic X Shadow Generations), by Guilherme Navarro (guinavarro.al). GLB metadata identifies CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Source: https://sketchfab.com/3d-models/shadow-sonic-x-shadow-generations-7c0a7ff34e444ebd9ebaff97c6e703b0 . Supplied geometry, textures and skeleton are unchanged; DCSMCRAFT adds procedural skeletal animation. See public/models/shadow/NOTICE.txt and SHADOW-BIOLIZARD.md.
+
+
+## Supplied Biolizard model and soundtrack — 2.29.0
+
+**Biolizard** by **sebyseb / saskatoon.sebastian**, supplied by the user, identifies CC BY 4.0 in its GLB metadata: https://sketchfab.com/3d-models/biolizard-83804e89f2f34c49a1334556ab695114 . License: https://creativecommons.org/licenses/by/4.0/ . Original source bytes are retained. DCSMCRAFT adds normalization, smooth normals, a twenty-bone weighted rig, six original clips, runtime material adjustments and lighting. Source topology, textures and UVs are retained. See public/models/biolizard/NOTICE.txt and model-info.json. SEGA retains character/design rights; this supplied asset is outside the project MIT license.
+
+The user supplied **Boss: Biolizard — Sonic Generations 3DS [OST]**. Its complete original MP3 is preserved without transcoding, starts at zero and loops at the full recording boundary. It is third-party recording material, not original synthesis or covered by the project MIT license; rights remain with SEGA and the respective rights holders. No independent redistribution license accompanied the upload. See public/audio/biolizard/NOTICE.txt and SHADOW-BIOLIZARD.md. The previous statement that the chamber score was original synthesis describes release 2.28.0, before this supplied recording.

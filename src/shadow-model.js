@@ -16,7 +16,7 @@ export function loadShadowModel() {
     }));
 }
 export class ShadowAvatar {
-  constructor(asset) {
+  constructor(asset, gl) {
     // One encounter instance owns this parsed scene. Dispose without destroying the cached source.
     this.root = new T.Group();
     this.root.name = "Supplied Shadow — Guilherme Navarro";
@@ -44,13 +44,47 @@ export class ShadowAvatar {
       }
       if (o.isMesh) {
         o.userData.sharedShadow = true;
+        o.userData.actorMaterialOwned = true;
+        o.material = o.material.clone();
+        o.material.roughness = o.material.name.includes("ring")
+          ? 0.22
+          : o.material.name.includes("shoes")
+            ? 0.4
+            : 0.78;
+        if (o.material.map && gl)
+          o.material.map.anisotropy = Math.min(
+            8,
+            gl.capabilities.getMaxAnisotropy(),
+          );
         o.frustumCulled = false;
         o.castShadow = true;
         o.receiveShadow = true;
       }
     });
-    this.byName = (part) =>
-      Object.values(this.bones).find((o) => o.name.startsWith(part + "_"));
+    const names = new Map();
+    this.byName = (part) => {
+      if (!names.has(part))
+        names.set(
+          part,
+          Object.values(this.bones).find((o) => o.name.startsWith(part + "_")),
+        );
+      return names.get(part);
+    };
+    this.poseDirections = new Map();
+    this.phase = 0;
+    this.blend = 1;
+    this.root.updateMatrixWorld(true);
+    this.legs = {};
+    for (const side of ["L", "R"]) {
+      const a = this.byName("Thigh_" + side).getWorldPosition(new T.Vector3()),
+        b = this.byName("Knee_" + side).getWorldPosition(new T.Vector3()),
+        c = this.byName("Foot_" + side).getWorldPosition(new T.Vector3());
+      this.legs[side] = {
+        upper: a.distanceTo(b),
+        lower: b.distanceTo(c),
+        rest: this.root.worldToLocal(c.clone()),
+      };
+    }
     this.a = new T.Vector3();
     this.b = new T.Vector3();
     this.q = new T.Quaternion();
@@ -76,8 +110,12 @@ export class ShadowAvatar {
     bone.getWorldPosition(this.a);
     tip.getWorldPosition(this.b);
     this.b.sub(this.a).normalize();
-    const wanted = new T.Vector3(...direction)
-      .normalize()
+    if (!this.poseDirections.has(name))
+      this.poseDirections.set(name, new T.Vector3(...direction).normalize());
+    const local = this.poseDirections.get(name);
+    local.lerp(new T.Vector3(...direction).normalize(), this.blend).normalize();
+    const wanted = local
+      .clone()
       .applyQuaternion(this.root.getWorldQuaternion(new T.Quaternion()));
     this.q.setFromUnitVectors(this.b, wanted);
     bone.getWorldQuaternion(this.r);
@@ -86,11 +124,50 @@ export class ShadowAvatar {
     bone.quaternion.copy(this.r.multiply(this.q));
     bone.updateMatrixWorld(true);
   }
-  frame(s) {
+  leg(side, target) {
+    this.root.updateMatrixWorld(true);
+    const hip = this.byName("Thigh_" + side).getWorldPosition(new T.Vector3()),
+      data = this.legs[side],
+      foot = this.root.localToWorld(target.clone()),
+      dir = foot.clone().sub(hip),
+      d = Math.min(
+        data.upper + data.lower - 0.001,
+        Math.max(0.001, dir.length()),
+      );
+    dir.normalize();
+    const pole = new T.Vector3(0, 0, 1).applyQuaternion(
+      this.root.getWorldQuaternion(new T.Quaternion()),
+    );
+    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    const along =
+        (data.upper * data.upper - data.lower * data.lower + d * d) / (2 * d),
+      height = Math.sqrt(Math.max(0, data.upper * data.upper - along * along)),
+      knee = hip
+        .clone()
+        .addScaledVector(dir, along)
+        .addScaledVector(pole, height),
+      inverse = this.root.getWorldQuaternion(new T.Quaternion()).invert();
+    this.aim(
+      "Thigh_" + side,
+      "Knee_" + side,
+      knee.sub(hip).applyQuaternion(inverse).toArray(),
+    );
+    const actual = this.byName("Knee_" + side).getWorldPosition(
+      new T.Vector3(),
+    );
+    this.aim(
+      "Knee_" + side,
+      "Foot_" + side,
+      foot.sub(actual).applyQuaternion(inverse).toArray(),
+    );
+    this.aim("Foot_" + side, "Toe_" + side, [0, -0.08, 1]);
+  }
+  frame(s, dt = 1 / 60) {
     const p = s.player,
       run = s.action === "skate",
-      phase = s.time * (s.player.speed > 15 ? 15 : 11),
+      phase = (this.phase += dt * (3 + p.speed * 0.65)),
       swing = Math.sin(phase);
+    this.blend = 1 - Math.exp(-dt * 18);
     this.root.position.set(p.x, p.y, p.z);
     this.root.rotation.set(0, p.yaw, 0);
     this.spin.rotation.set(0, 0, 0);
@@ -104,7 +181,7 @@ export class ShadowAvatar {
       victory = s.stage === "victory",
       grind = s.action === "grind";
     this.model.position.y -= this.lastDip || 0;
-    const dip = crouch ? -0.6 : run ? Math.abs(swing) * 0.06 : 0;
+    const dip = crouch ? -0.32 : run ? -0.09 + Math.abs(swing) * 0.025 : 0;
     this.model.position.y += dip;
     this.lastDip = dip;
     if (run || crouch || grind)
@@ -114,17 +191,11 @@ export class ShadowAvatar {
       ["R", -1],
     ]) {
       const step = run ? swing * sign : 0;
-      this.aim("Thigh_" + side, "Knee_" + side, [
-        sign * 0.12,
-        -1,
-        crouch ? 0.6 : jump ? 0.55 : step * 0.72,
-      ]);
-      this.aim("Knee_" + side, "Foot_" + side, [
-        sign * 0.08,
-        crouch ? -0.4 : -1,
-        crouch ? -1 : jump ? -0.75 : -Math.max(0, -step) * 0.9,
-      ]);
-      this.aim("Foot_" + side, "Toe_" + side, [sign * 0.04, -0.08, 1]);
+      const target = this.legs[side].rest.clone();
+      target.x += sign * 0.06;
+      target.z += run ? step * 0.22 : jump ? 0.23 : grind ? sign * 0.12 : 0;
+      target.y += jump ? 0.18 : run ? Math.max(0, step) * 0.07 : 0;
+      this.leg(side, target);
       this.aim("UpperArm_" + side, "ForeArm_" + side, [
         sign * (victory ? 0.7 : grind ? 0.95 : 0.3),
         victory ? 0.7 : grind ? -0.1 : -0.8,
@@ -141,6 +212,6 @@ export class ShadowAvatar {
       this.root.rotation.z = Math.sin(s.actionAge * 19) * 0.18;
     this.root.updateMatrixWorld(true);
     this.ground.position.set(p.x, 0.035, p.z);
-    this.ground.material.opacity = 0.35 / Math.max(1, p.y * 0.3);
+    this.ground.material.opacity = 0.16 / Math.max(1, p.y * 0.3);
   }
 }

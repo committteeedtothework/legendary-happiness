@@ -125,6 +125,8 @@ export const WYVERN_SCORE=${JSON.stringify({ url: await asset("public/audio/wyve
   modules.set("verity-audio-data.js",`export const VERITY_AUDIO=${JSON.stringify({src:await asset("public/audio/verity/master-of-humanity.mp3"),url:await asset("public/audio/verity/master-of-humanity.mp3"),duration:140.852245})};`);
   modules.set('verity-model-data.js',`export const VERITY_GLB=${JSON.stringify({url:await asset('public/models/verity/lord-verity.glb')})};`);
   modules.set('shadow-model-data.js',`export const SHADOW_GLB=${JSON.stringify({url:await asset('public/models/shadow/shadow.glb')})};`);
+  modules.set('biolizard-model-data.js',`export const BIOLIZARD_GLB=${JSON.stringify({url:await asset('public/models/biolizard/biolizard-rigged.glb')})};`);
+  modules.set('biolizard-music-data.js',`export const BIOLIZARD_MUSIC=${JSON.stringify({url:await asset('public/audio/biolizard/boss-biolizard.mp3'),duration:206.158367})};`);
   const result = await build({
     entryPoints: ["src/main.js"],
     bundle: true,
@@ -268,6 +270,8 @@ export const WYVERN_SCORE=${JSON.stringify({ url: await asset("public/audio/wyve
     "public/models/wyvern/NOTICE.txt",
     "public/models/verity/NOTICE.txt",
     "public/models/shadow/NOTICE.txt",
+    "public/models/biolizard/NOTICE.txt",
+    "public/audio/biolizard/NOTICE.txt",
     "public/audio/verity/NOTICE.txt",
     "public/audio/DEVIN-CLAIM-NOTICE.txt",
     "public/audio/MATTHEW-CLAIM-NOTICE.txt",

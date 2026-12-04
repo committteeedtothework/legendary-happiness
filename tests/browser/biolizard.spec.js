@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { biolizardBotInput } from "../helpers/biolizard-bot.js";
-const output = "artifacts/verification-2.28.0/browser";
+const output = "artifacts/verification-2.29.0/browser";
 async function create(page) {
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -91,6 +91,45 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
     };
   });
   expect(before.shadowBones).toBe(189);
+  const model = await page.evaluate(() => {
+    const b = dcsmcraft.biolizard.view.boss;
+    const meshes = [];
+    b.model.traverse((o) => {
+      if (o.isMesh)
+        meshes.push({ textured: !!o.material.map, skinned: !!o.isSkinnedMesh });
+    });
+    return {
+      bones: Object.keys(b.bones).length,
+      clips: [...b.actions.keys()],
+      meshes,
+    };
+  });
+  expect(model.bones).toBe(20);
+  expect(model.clips.sort()).toEqual([
+    "Barrage",
+    "Chase",
+    "Defeat",
+    "Exposed",
+    "Hurt",
+    "Idle",
+  ]);
+  expect(model.meshes).toHaveLength(14);
+  expect(model.meshes.every((m) => m.textured && m.skinned)).toBe(true);
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.biolizard.audio.track &&
+      !dcsmcraft.biolizard.audio.track.paused,
+  );
+  const joint = await page.evaluate(() =>
+    dcsmcraft.biolizard.view.boss.bones.Head.quaternion.toArray(),
+  );
+  await page.waitForTimeout(400);
+  expect(
+    await page.evaluate(() =>
+      dcsmcraft.biolizard.view.boss.bones.Head.quaternion.toArray(),
+    ),
+  ).not.toEqual(joint);
+  await expect(page.locator("#bio-time")).toHaveText(/\d{2}:\d{2}:\d{2}/);
   await page.waitForFunction(
     () => dcsmcraft.biolizard.session.stage === "chase",
   );
@@ -103,11 +142,29 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-bio=resume]")).toBeVisible();
   const time = await page.evaluate(() => dcsmcraft.biolizard.session.time);
+  const pausedMusic = await page.evaluate(
+    () => dcsmcraft.biolizard.audio.track.elapsed,
+  );
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => dcsmcraft.biolizard.session.time)).toBe(
     time,
   );
+  expect(
+    await page.evaluate(() => dcsmcraft.biolizard.audio.track.elapsed),
+  ).toBe(pausedMusic);
+  await page.locator("[data-bio=music]").click();
+  expect(await page.evaluate(() => dcsmcraft.settings.biolizardMusic)).toBe(
+    false,
+  );
+  expect(await page.evaluate(() => dcsmcraft.settings.musicEnabled)).toBe(
+    false,
+  );
+  await page.locator("[data-bio=music]").click();
   await page.locator("[data-bio=resume]").click();
+  await page.waitForFunction(
+    (t) => dcsmcraft.biolizard.audio.track.elapsed > t,
+    pausedMusic,
+  );
   // A standard PlayStation pad uses the shared mapping and device-aware glyphs.
   await page.evaluate(() => {
     window.bioButtons = Array(18).fill(0);
@@ -190,6 +247,7 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
       id: g.id,
       hp: g.biolizard.session.hp,
       age: g.biolizard.session.time,
+      musicTime: g.biolizard.audio.track.elapsed,
       player: JSON.stringify(g.player),
       inventory: JSON.stringify(g.inventory.export()),
       tick: g.tickCount,
@@ -212,14 +270,34 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   const resumed = await page.evaluate(() => ({
     hp: dcsmcraft.biolizard.session.hp,
     age: dcsmcraft.biolizard.session.time,
+    musicTime: dcsmcraft.biolizard.audio.track.elapsed,
     xp: dcsmcraft.player.xp,
     diamond: dcsmcraft.inventory.slots[0].count,
   }));
   expect(resumed.hp).toBe(saved.hp);
   expect(resumed.age).toBeGreaterThanOrEqual(saved.age);
   expect(resumed.age - saved.age).toBeLessThan(1);
+  expect(resumed.musicTime).toBeGreaterThanOrEqual(saved.musicTime - 0.15);
+  expect(resumed.musicTime - saved.musicTime).toBeLessThan(1);
   expect(resumed.xp).toBe(92);
   expect(resumed.diamond).toBe(17);
+  await page.evaluate(() => {
+    window.previousBioTrack = dcsmcraft.biolizard.audio.track;
+  });
+  await page.locator("[data-bio=retry]").click();
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.biolizard.audio.track &&
+      !dcsmcraft.biolizard.audio.track.paused,
+  );
+  expect(await page.evaluate(() => previousBioTrack.disposed)).toBe(true);
+  expect(
+    await page.evaluate(() => dcsmcraft.biolizard.audio.track.offset),
+  ).toBe(0);
+  expect(
+    await page.evaluate(() => dcsmcraft.biolizard.audio.track.elapsed),
+  ).toBeLessThan(1);
+  await page.keyboard.press("Escape");
   await page.locator("[data-bio=return]").click();
   await page.waitForFunction(
     () => !dcsmcraft.biolizard.active && dcsmcraft.ui.screen === "play",
@@ -233,7 +311,7 @@ test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe ret
   expect(errors).toEqual([]);
   writeFileSync(
     output + "/checkpoint-inputs.json",
-    JSON.stringify({ before, saved, resumed, errors }, null, 2),
+    JSON.stringify({ before, model, saved, resumed, errors }, null, 2),
   );
 });
 test("a full real-time fight completes all six hits through fresh keyboard inputs and restores the Overworld", async ({
@@ -244,6 +322,29 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   page.on("pageerror", (e) => errors.push(e.message));
   await create(page);
   await enter(page);
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.biolizard.audio.track &&
+      !dcsmcraft.biolizard.audio.track.paused,
+  );
+  const musicStart = await page.evaluate(() => {
+    const t = dcsmcraft.biolizard.audio.track;
+    return {
+      duration: t.duration,
+      offset: t.offset,
+      loop: t.source.loop,
+      loopStart: t.source.loopStart,
+      loopEnd: t.source.loopEnd,
+      rate: t.source.playbackRate.value,
+    };
+  });
+  expect(musicStart.duration).toBeGreaterThan(205);
+  expect(musicStart.duration).toBeLessThan(207);
+  expect(musicStart.offset).toBe(0);
+  expect(musicStart.loop).toBe(true);
+  expect(musicStart.loopStart).toBe(0);
+  expect(musicStart.loopEnd).toBe(musicStart.duration);
+  expect(musicStart.rate).toBe(1);
   const baseline = await page.evaluate(() => ({
     player: JSON.stringify(dcsmcraft.player),
     inventory: JSON.stringify(dcsmcraft.inventory.export()),
@@ -318,8 +419,36 @@ test("a full real-time fight completes all six hits through fresh keyboard input
     expect(result.seen).toContain(s);
   await page.screenshot({ path: output + "/biolizard-victory.png" });
   await page.waitForFunction(() => dcsmcraft.ui.screen === "biolizard-result");
+  // Let the actual full recording finish in real time. No seeking or clock acceleration.
+  await page.waitForFunction(
+    () => dcsmcraft.biolizard.audio.track.loops >= 1,
+    null,
+    { timeout: 170000 },
+  );
+  const musicEnd = await page.evaluate(() => {
+    const t = dcsmcraft.biolizard.audio.track;
+    window.finishedBioTrack = t;
+    return {
+      elapsed: t.elapsed,
+      currentTime: t.currentTime,
+      loops: t.loops,
+      paused: t.paused,
+      contextState: t.context.state,
+      error: dcsmcraft.biolizard.audio.error,
+    };
+  });
+  expect(musicEnd.loops).toBe(1);
+  expect(musicEnd.currentTime).toBeLessThan(2);
+  expect(musicEnd.paused).toBe(false);
+  expect(musicEnd.contextState).toBe("running");
+  expect(musicEnd.error).toBeFalsy();
   await page.locator("[data-bio=return]").click();
   await page.waitForFunction(() => !dcsmcraft.biolizard.active);
+  expect(
+    await page.evaluate(
+      () => finishedBioTrack.disposed && finishedBioTrack.paused,
+    ),
+  ).toBe(true);
   const restored = await page.evaluate(() => ({
     player: JSON.stringify(dcsmcraft.player),
     inventory: JSON.stringify(dcsmcraft.inventory.export()),
@@ -338,6 +467,10 @@ test("a full real-time fight completes all six hits through fresh keyboard input
   expect(errors).toEqual([]);
   writeFileSync(
     output + "/full-fight.json",
-    JSON.stringify({ baseline, result, restored, errors }, null, 2),
+    JSON.stringify(
+      { baseline, musicStart, result, musicEnd, restored, errors },
+      null,
+      2,
+    ),
   );
 });

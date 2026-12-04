@@ -113,3 +113,11 @@ The fight and its controls/rendering/audio remain separate from Overworld play
 and existing Titan arenas. Necessary save, input, catalog, build, verification and
 separate release updates are in scope; main/mobile and other supplied assets,
 world generation, existing saves and encounter tuning remain unchanged.
+
+The current user authorizes replacing the Biolizard with the newly supplied GLB,
+rigging/re-animating it, improving both Shadow and Biolizard fidelity/animation,
+a Sonic Adventure 2 style fight HUD, and using the supplied full Biolizard MP3
+from its beginning with end-to-start looping in the anomaly arena. Necessary
+asset conversion, audio lifecycle, compatible saves, verification and separate
+Windows/source/download releases remain authorized. Preserve the supplied
+originals, other encounters, main and deployed mobile.

@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.29.0 — Biolizard remaster
+
+The anomaly battle now uses your supplied textured Biolizard model with a new twenty-bone rig and six animation clips. Shadow gains smoother movement and leg placement; both actors gain soft shadows, material refinements and improved arena lighting. An Adventure 2 inspired clock, ring counter, Enemy bar and character badge complete the fight HUD.
+
+Your complete Biolizard MP3 starts at the beginning, plays through and loops. Pause and saved checkpoints preserve its playhead; Restart fight starts fresh. Pause → Arena Music controls it separately from Overworld music. Enter through the Overworld rift or Pause → Summon Encounters → Biolizard · Shadow. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md).
+
+[Download 2.29.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.29.0). The Portable EXE bundles its runtime. Extract the Windows HTML ZIP to use its launcher with installed Edge/Chrome. Existing saves and other supplied assets are preserved; use backup export/import when switching editions. Main and the deployed mobile release remain unchanged.
+
+## Previous release
+
 # DCSMCRAFT 2.28.0 — Shadow and the Biolizard
 
 A separate Sonic Adventure 2 inspired battle reached through a Rift in Time and Space Anomaly. Play as the supplied rigged Shadow model, evade the Biolizard, grind its life-support pipe, chain pink targets and finish the low-gravity phase. The encounter has separate arena rings, keyboard/controller/touch controls, checkpoints, retry and safe Overworld return. See [SHADOW-BIOLIZARD.md](SHADOW-BIOLIZARD.md).

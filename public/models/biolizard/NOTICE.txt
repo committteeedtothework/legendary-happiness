@@ -1,0 +1,4 @@
+Biolizard — user-supplied model by sebyseb (saskatoon.sebastian).
+Source: https://sketchfab.com/3d-models/biolizard-83804e89f2f34c49a1334556ab695114
+License stated in supplied GLB: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+biolizard-source.glb is the unchanged supplied file. biolizard-rigged.glb adds an articulated skeleton, deformation weights, normalized arena scale and smooth shading. Original supplied geometry, UVs and textures are retained. Biolizard is a SEGA character.

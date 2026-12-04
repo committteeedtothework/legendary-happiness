@@ -1,0 +1,19 @@
+{
+  "sourceSHA256": "ff9360617d38ce881ac64d7f2525ba13152d91213275c45d6985acfa432c695d",
+  "riggedSHA256": "74afce4eecfc512b73c759bc89152b064269b5cf7163d1140dc86ffd70920058",
+  "bones": 20,
+  "sourceMeshes": 14,
+  "sourceVertices": 6396,
+  "triangles": 3128,
+  "animationClips": [
+    "Idle",
+    "Chase",
+    "Barrage",
+    "Exposed",
+    "Hurt",
+    "Defeat"
+  ],
+  "geometryAndUVPreserved": true,
+  "author": "sebyseb",
+  "license": "CC BY 4.0"
+}

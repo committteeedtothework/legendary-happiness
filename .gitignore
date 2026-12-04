@@ -46,3 +46,7 @@ src/verity-audio-data.js
 
 # Rebuilt from the supplied Shadow GLB.
 src/shadow-model-data.js
+
+# Generated from supplied Biolizard model/recording.
+src/biolizard-model-data.js
+src/biolizard-music-data.js
