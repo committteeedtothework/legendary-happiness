@@ -1,3 +1,4 @@
+import {paintEraAtlas,paintEraItem} from "./era-art.js";
 import {paintTimeAtlas,paintTimeItem} from "./time-machine-art.js";
 import {refineMaterialFaces} from "./texture-refinement.js";
 import {paintEndAtlas,paintEndItem} from "./end-art.js";
@@ -79,6 +80,7 @@ export function makeAtlas(pack = "renewed") {
   paintCompletedBlocks(canvas, pack);
   paintEndAtlas(canvas);
   paintTimeAtlas(canvas);
+  paintEraAtlas(canvas);
   refineMaterialFaces(canvas,pack);
   atlasCanvas = canvas;
   activePack = pack;
@@ -137,7 +139,8 @@ export function iconURL(id) {
     c.fillRect(x, y, w, h);
   };
   const supplied = activePack === "supplied" ? suppliedItemImage(id) : null;
-  if (paintTimeItem(c,id)) {
+  if (paintEraItem(c,id)) {
+  } else if (paintTimeItem(c,id)) {
   } else if ((id==="elytra"||id==="shulker_shell")&&paintEndItem(c,id)){
   } else if (paintArmorIcon(c, id)) {
     // Equipped surfaces and icons share the same original armor palette.

@@ -1,3 +1,4 @@
+import {activeEra,eraSurface,citySites,cityBuildings} from "./era-world.js";
 import {END_PILLARS} from "./end-terrain.js";
 import { palmColumn, nearbyPalmSites } from "./palm-terrain.js";
 import { CINDER_BIOMES, nearbyCinderSites } from "./cinderworld.js";
@@ -28,7 +29,7 @@ export function meshHorizon(
     const key = x + "," + z;
     if (heights.has(key)) return heights.get(key);
     let t = world.terrain(ox + x, oz + z);
-    for (const site of nearbyPalmSites(world, ox + x, oz + z)) {
+    for (const site of activeEra(world)==="present"?nearbyPalmSites(world, ox + x, oz + z):[]) {
       const col = palmColumn(site, ox + x, oz + z, t.h, world.seedInt);
       if (col)
         t = { ...t, h: col.h, palm: true, biome: "badlands", village: null };
@@ -50,7 +51,7 @@ export function meshHorizon(
       const v = f.v[i];
       out.p.push(x + v[0] * w, y + v[1] * h, z + v[2] * d);
       out.n.push(...f.n);
-      if (texturePack === "supplied" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent))
+      if (texturePack === "supplied" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent||BLOCKS[id]?.eraContent))
         out.uv.push(...blockArtUV(id, FACES.indexOf(f), ...uv[i], texturePack));
       else
         out.uv.push(
@@ -86,7 +87,7 @@ export function meshHorizon(
       const t = sample(x, z),
         h = t.h,
         id =
-          world.dimension === "end" ? B.end_stone : world.dimension === "cinderwild"
+          activeEra(world)!=="present"?eraSurface(world,t):world.dimension === "end" ? B.end_stone : world.dimension === "cinderwild"
             ? B[CINDER_BIOMES[t.biome]?.surface || "cinderstone"]
             : world.generationVersion >= 4
               ? surfaceBlock(t, h, world.seedInt)
@@ -136,7 +137,7 @@ export function meshHorizon(
           Math.min(0.48, (BIOMES[t.biome].density || 0) * step * step)
       ) {
         const pine = ["pine_forest", "snowy_taiga"].includes(t.biome),
-          leaves = pine
+          leaves = activeEra(world)==="past"?B.cycad_leaves:pine
             ? B.pine_leaves
             : t.biome === "birch_woodland"
               ? B.birch_leaves
@@ -157,6 +158,9 @@ export function meshHorizon(
         else box(wx - 1, h + 4, wz - 1, 4, 3, 4, leaves);
       }
     }
+  if(activeEra(world)==="future")for(const site of citySites(world,ox+width/2,oz+width/2,width/2+50))for(const b of cityBuildings(world,site)){
+    box(b.x,b.y,b.z,b.w,b.h,b.d,B.chrome_bricks);box(b.x,b.y+b.h-2,b.z,b.w,1,b.d,b.neon);
+  }
   for (const v of world.nearbyVillages(
     ox + width / 2,
     oz + width / 2,
@@ -211,7 +215,7 @@ export function meshHorizon(
           box(s.x + side * 21, s.y + 1, s.z - 23, 2, 28, 47, B.cinder_bricks);
     }
   }
-  const temple = relicSite(world);
+  const temple = activeEra(world)==="present"?relicSite(world):null;
   if (temple?.temple && world.generationVersion >= 10) {
     box(temple.x - 34, temple.y - 1, temple.z - 34, 69, 1, 69, B.stone_bricks);
     for (const dx of [-30, 30])

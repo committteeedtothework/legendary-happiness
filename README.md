@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.34.0 — Prehistoric and cyberpunk timelines
+
+The Time Machine now takes you to distinct eras of the same seeded landscape. Explore prehistoric fern jungles, amber highlands and wetlands with dinosaurs, mammoths and saber-toothed cats, or visit a future of neon cities, robots and chrome resources. Craft chrome swords, spears, pickaxes, bows and arrows. See [TIME-ERAS.md](TIME-ERAS.md).
+
+Nether and End portals work only in the present. The present Overworld also gains scattered ruined Nether portals with small obsidian and gold loot chests. Your existing builds, inventory and timeline saves remain compatible.
+
+[Download 2.34.0](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.34.0). Windows packages are unsigned; native Windows execution remains unverified on this Linux builder. Main and deployed mobile are preserved.
+
+## Previous release
+
 # DCSMCRAFT 2.33.0 — Time Machines and material sounds
 
 Craft a Time Machine and power it permanently with three Time Stones. Giganto, Wyvern and Biolizard each award one stone per victory. Creative includes a fully built, powered machine under Tools & Travel.

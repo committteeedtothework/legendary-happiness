@@ -1,3 +1,4 @@
+import {requireEraDimension} from "./era-rules.js";
 import { B } from "./data.js";
 import { coordKey } from "./world.js";
 export const frameKey = (p) => coordKey(p.x, p.y, p.z) + ":" + p.axis;
@@ -85,6 +86,7 @@ export function tickPortals(game) {
     }
     if (portalContains(f, game.player)) inside = f;
   }
+  if(inside&&!requireEraDimension(game,game.dimension==="cinderwild"?"overworld":"cinderwild")){game.portalCharge=0;return;}
   if (!inside || game.portalCooldown || game.player.health <= 0) {
     game.portalCharge = 0;
     return;

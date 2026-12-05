@@ -50,7 +50,8 @@ export function restoreEmbeddedArrows(data) {
       age: Math.max(0, Math.min(EMBEDDED_ARROW_LIFETIME, Number(q.age) || 0)),
       delay: Math.max(0, Math.min(7, Number(q.delay) || 0)),
       playerArrow: q.playerArrow === true,
-      recoverable: q.playerArrow === true && q.recoverable === true,
+      ...(q.ammo==="chrome_arrow"?{ammo:q.ammo}:{}),
+    recoverable: q.playerArrow === true && q.recoverable === true,
       owner: typeof q.owner === "string" ? q.owner : undefined,
       source: q.source,
       sourceType: q.sourceType,
@@ -69,6 +70,7 @@ export function embedArrow(game, q, wall, from, length) {
   const list = (game.world.embeddedArrows ||= []);
   list.push({
     ...q,
+    ...(q.ammo==="chrome_arrow"?{ammo:q.ammo}:{}),
     recoverable: q.playerArrow === true && q.recoverable === true,
     x: point.x - direction.x * 0.27,
     y: point.y - direction.y * 0.27,
@@ -158,7 +160,7 @@ export function tickEmbeddedArrows(game) {
           dy = q.y < p.y ? p.y - q.y : Math.max(0, q.y - p.y - 1.8);
         if (
           Math.hypot(p.x - q.x, dy, p.z - q.z) <= 0.9 &&
-          a.inventory.add(makeStack("arrow")) === 0
+          a.inventory.add(makeStack(q.ammo==="chrome_arrow"?"chrome_arrow":"arrow")) === 0
         ) {
           picked = true;
           playWorldSound(game, "pickup", q);

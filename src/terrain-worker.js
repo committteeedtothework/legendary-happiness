@@ -13,17 +13,18 @@ self.onmessage = ({ data: job }) => {
     const next = [
       job.seed,
       job.dimension,
+      job.era||"present",
       job.generationVersion,
       job.surfaceOnly,
       job.epoch ?? 0,
-      JSON.stringify([job.portals, job.palm, job.relicClaimed]),
+      JSON.stringify([job.portals, job.palm, job.relicClaimed,job.protectedAreas]),
     ].join(":");
     if (next !== signature) {
       let saved = contexts.get(next);
       if (!saved) {
         if (contexts.size >= 2) contexts.delete(contexts.keys().next().value);
         saved = {
-          world: new World(job.seed, {}, job.dimension, job.generationVersion),
+          world: new World(job.seed, {}, job.dimension, job.generationVersion,job.era||"present"),
           stamps: new Map(),
         };
         const ensure = saved.world.ensure.bind(saved.world);
@@ -38,6 +39,7 @@ self.onmessage = ({ data: job }) => {
               canes: [],
               aquatic: [],
               containers: [],
+              ruinedPortals: {},
             };
           for (let i = 0; i < c.data.length; i++) {
             const id = c.data[i],
@@ -67,6 +69,7 @@ self.onmessage = ({ data: job }) => {
             belongs,
           );
           meta.canes = [...saved.world.caneRoots].filter(belongs);
+          for(const[id,s]of Object.entries(saved.world.ruinedPortals||{}))if(Math.floor(s.x/16)===cx&&Math.floor(s.z/16)===cz)meta.ruinedPortals[id]=s;
           c.streamMeta = meta;
           return c;
         };
@@ -86,6 +89,8 @@ self.onmessage = ({ data: job }) => {
     world.fluidBuckets.forEach((b) => (b.length = 0));
     world.dirty.clear();
     world.skyCache.clear();
+    world.ruinedPortals={...(job.ruinedPortals||{})};
+    world.protectedAreas=job.protectedAreas||[];
     world.containers = {};
     world.cropTicks = {};
     world.generatedLights.clear();
@@ -139,6 +144,7 @@ self.onmessage = ({ data: job }) => {
       if (c.streamMeta) {
         generated = {
           full: true,
+          era: world.era,
           cx: c.cx,
           cz: c.cz,
           maxY: c.maxY,

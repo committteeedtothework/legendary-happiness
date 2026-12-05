@@ -1,3 +1,4 @@
+import {requireEraDimension} from "./era-rules.js";
 import { preserveAchievements } from "./achievements.js";
 // Persistent, single-player incursion trial. The arena is an edited area of the
 // real Cinderworld; its entities, supplies and progress use normal realm saves.
@@ -122,6 +123,7 @@ export function buildTrialArena(world, t) {
   };
 }
 export function beginTitanTrial(g, createEntity, { summoned = false } = {}) {
+  if(!requireEraDimension(g,"cinderwild"))return false;
   if(g.isBackgroundWorld||(g.multiplayer?.connected&&g.multiplayer.game&&g.multiplayer.game!==g))return false;
   const s = incursionAcrossRealms(g);
   if (

@@ -1,3 +1,5 @@
+import {filterEraEntities} from "./era-mobs.js";
+import {safeTimeArrival} from "./time-travel.js";
 import "./time-machine.css";
 import {TimeMachine,useTimeMachine} from "./time-machine.js";
 import {VerityEncounter} from './verity.js';
@@ -600,7 +602,7 @@ class Game {
       this.realms = Object.fromEntries(
         Object.entries(data.realms || {}).map(([dim, state]) => [
           dim,
-          restoreRealm(data.seed, dim, state),
+          restoreRealm(data.seed, dim, state,data.timeMachine?.era||"present"),
         ]),
       );
       this.portalLinks = data.portalLinks || {};
@@ -611,7 +613,9 @@ class Game {
         data.edits,
         this.dimension,
         data.generationVersion ?? 2,
+        data.timeMachine?.era||"present",
       );
+      this.world.ruinedPortals=data.ruinedPortals||{};
       this.world.palm = data.palm || null;
       this.world.protectedAreas = data.protectedAreas || [];
       this.world.weather = restoreWeather(data.weather, this.world.seedInt);
@@ -636,12 +640,18 @@ class Game {
       delete this.player.multiplayerAway;
       delete this.player.fishing;
       this.inventory = new Inventory(data.inventory);
-      this.entities = upgradeNightEnemies(data.entities, this.dimension);
+      this.entities = filterEraEntities(upgradeNightEnemies(data.entities, this.dimension),this.timeMachine.record.era);
       this.drops = data.drops || [];
       this.world.embeddedArrows = restoreEmbeddedArrows(
         data.realms?.[this.dimension]?.embeddedArrows ?? data.embeddedArrows,
       );
       this.lastDeath = data.lastDeath;
+      if(this.timeMachine.record.era!=="present"&&this.dimension!=="overworld"){
+        this.realms[this.dimension]=realmState(this);
+        const back=this.realms.overworld||restoreRealm(data.seed,"overworld",{},this.timeMachine.record.era);
+        this.dimension="overworld";this.world=back.world;this.entities=back.entities;this.drops=back.drops;
+        Object.assign(this.player,safeTimeArrival(this.world,this.spawn),{vx:0,vy:0,vz:0});
+      }
       this.renderer.setWorld(this.world);
       this.renderer.loadAround(this.player.x, this.player.z, 2, 9);
       this.active = true;
@@ -668,6 +678,7 @@ class Game {
       giganto: this.giganto.export(),
       biolizard: this.biolizard.export(),
       timeMachine: this.timeMachine.export(),
+      ruinedPortals:this.world.ruinedPortals||{},
       dimension: this.dimension,
       realms: Object.fromEntries(
         Object.entries(this.realms).map(([dim, state]) => [
@@ -707,6 +718,9 @@ class Game {
       lastDeath: this.lastDeath,
       coopPlayers: this.multiplayer?.exportPlayers() || {},
     });
+  }
+  seedEraPopulation() {
+    if(this.world.era!=="present")seedCreatures(this);
   }
   save() {
     return saveGame(this);

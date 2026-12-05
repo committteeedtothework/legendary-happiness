@@ -121,7 +121,7 @@ export class TimeMachine {
     }).join("");
     g.ui.setScreen(
       "time-machine",
-      `<main class="dialog time-machine-dialog" aria-busy="${this.busy}"><div class="time-machine-heading"><span aria-hidden="true">⌛</span><div><h2>Time Machine</h2><p>${powered ? "Powered · Ready to travel" : `${count} / ${TIME_STONE_COST} Time Stones`}</p></div></div><p>${powered ? "Choose a timeline. Your builds save separately in each one." : "Defeat Giganto, Wyvern or Biolizard to earn Time Stones. Insert three to power this machine permanently."}</p><div class="time-era-grid">${cards}</div>${!powered ? `<button class="primary wide" data-time-activate ${this.busy || count < TIME_STONE_COST ? "disabled" : ""}>Insert ${TIME_STONE_COST} Time Stones</button>` : ""}<p class="time-machine-note" role="status">${this.busy ? "Saving timeline…" : message || "Your inventory and boss progress travel with you. Return here to change timelines."}</p><button class="wide" data-action="resume" data-pad-command="back" ${this.busy ? "disabled" : ""}>Back to Game</button></main>`,
+      `<main class="dialog time-machine-dialog" aria-busy="${this.busy}"><div class="time-machine-heading"><span aria-hidden="true">⌛</span><div><h2>Time Machine</h2><p>${powered ? "Powered · Ready to travel" : `${count} / ${TIME_STONE_COST} Time Stones`}</p></div></div><p>${powered ? "Past: prehistoric wildlife. Future: neon cities and robots. Your builds save separately in each timeline." : "Defeat Giganto, Wyvern or Biolizard to earn Time Stones. Insert three to power this machine permanently."}</p><div class="time-era-grid">${cards}</div>${!powered ? `<button class="primary wide" data-time-activate ${this.busy || count < TIME_STONE_COST ? "disabled" : ""}>Insert ${TIME_STONE_COST} Time Stones</button>` : ""}<p class="time-machine-note" role="status">${this.busy ? "Saving timeline…" : message || "Your inventory travels with you. Nether and End portals work only in the present."}</p><button class="wide" data-action="resume" data-pad-command="back" ${this.busy ? "disabled" : ""}>Back to Game</button></main>`,
     );
   }
   async activate() {
@@ -197,7 +197,7 @@ export class TimeMachine {
       const realms = Object.fromEntries(
           Object.entries(target.realms).map(([d, data]) => [
             d,
-            restoreRealm(this.record.seed, d, data),
+            restoreRealm(this.record.seed, d, data, era),
           ]),
         ),
         state = realms.overworld,
@@ -231,6 +231,7 @@ export class TimeMachine {
       g.hostileProjectiles = [];
       g.portalCharge = 0;
       g.portalCooldown = 100;
+      g.seedEraPopulation?.();
       g.renderer.setWorld(g.world);
       g.renderer.loadAround(g.player.x, g.player.z, 2, 9);
       await g.save();

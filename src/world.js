@@ -1,3 +1,5 @@
+import {eraTerrain,generateEraChunk,activeEra} from "./era-world.js";
+import {generateRuinedPortals} from "./ruined-portals.js";
 import {endTerrain,generateEnd,generateStronghold} from "./end-terrain.js";
 import {
   emittedLight,
@@ -53,7 +55,10 @@ export class World {
     edits = {},
     dimension = "overworld",
     generationVersion = GENERATION_VERSION,
+    era = "present",
   ) {
+    this.era = ["past","future"].includes(era)?era:"present";
+    this.ruinedPortals = {};
     this.seed = String(seed);
     this.generationVersion = generationVersion;
     this.terrainCache = new Map();
@@ -93,10 +98,11 @@ export class World {
     const key = Number.isInteger(x) && Number.isInteger(z) ? `${x},${z}` : null;
     if (key && this.terrainCache.has(key)) return this.terrainCache.get(key);
     const base = this.baseTerrain(x, z);
-    const result =
+    const canonical =
       this.dimension === "overworld" && this.generationVersion >= 3
         ? villageTerrain(this, x, z, base)
         : base;
+    const result = eraTerrain(this,canonical,x,z);
     if (key) {
       if (this.terrainCache.size >= 16384) this.terrainCache.clear();
       this.terrainCache.set(key, result);
@@ -104,6 +110,7 @@ export class World {
     return result;
   }
   nearbyVillages(x, z, radius = 64) {
+    if (activeEra(this)!=="present") return [];
     return nearbyVillages(this, x, z, radius);
   }
   baseTerrain(x, z) {
@@ -159,6 +166,10 @@ export class World {
       registerEditionChunk(this, chunk);
       wakeDynamicsChunk(this, cx, cz);
       return result;
+    }
+    if(activeEra(this)!=="present") {
+      const result=generateEraChunk(this,chunk,{carve:carveCaveSystems,ores:generateSpacedOres});
+      registerAquatic(this,chunk);registerEditionChunk(this,chunk);wakeDynamicsChunk(this,cx,cz);return result;
     }
     const s = this.seedInt;
     const put = (x, y, z, id) => {
@@ -495,6 +506,7 @@ export class World {
     generateOcean(this, chunk, put);
     generateEdition(this, chunk, put);
     generateStronghold(this,chunk,put);
+    generateRuinedPortals(this,chunk,put);
     for (const [x, y, z, id] of this.editChunks.get(key) || [])
       put(x - cx * 16, y, z - cz * 16, id);
     this.dirty.add(key);
@@ -687,6 +699,7 @@ export class World {
   adoptGeneratedChunk(payload) {
     if (
       !payload?.full ||
+      (payload.era!==undefined&&payload.era!==this.era) ||
       !Number.isInteger(payload.cx) ||
       !Number.isInteger(payload.cz) ||
       !ArrayBuffer.isView(payload.data) ||
@@ -715,6 +728,7 @@ export class World {
     for (const p of payload.meta.plants) this.editionPlants.add(p);
     this.aquaticCells ||= new Map();
     for (const [p, id] of payload.meta.aquatic) this.aquaticCells.set(p, id);
+    Object.assign(this.ruinedPortals,payload.meta.ruinedPortals||{});
     for (const [p, value] of payload.meta.containers)
       if (!this.containers[p]) this.containers[p] = value;
     wakeDynamicsChunk(this, c.cx, c.cz);

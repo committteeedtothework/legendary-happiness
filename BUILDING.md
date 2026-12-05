@@ -1,3 +1,11 @@
+# Prehistoric and cyberpunk eras — 2.34.0
+
+Use Node 24.22.1/npm 11.9.0. Run `npm test` and `npx playwright test --config playwright.eras.config.js --workers=1`. Normal prebuild hooks regenerate the embedded terrain worker. Era models, textures and voices are original local code; no asset service is required. Run the existing Electron, standalone and Windows HTML builds below. Then run `node tests/desktop/eras.mjs` and the existing offline Biolizard checkpoint check sequentially, before portable compression.
+
+The era content baseline is the published 2.33.0 source. Generation version 16 and all old numeric content indices remain intact. New terrain varies by saved era, including in workers and distant previews. Do not deploy mobile or merge main as part of this release.
+
+## Earlier build notes
+
 # Time Machine and placement audio — 2.33.0
 
 No new dependencies or external media are required. Use Node 24.22.1/npm 11.9.0. Run `npm test` and `npx playwright test --config playwright.time-machine.config.js`. The browser suite covers actual crafting/activation, independent timeline edits after reload, the Creative/touch menu, real placement AudioBuffers and staged boss victory receipt/save-failure transactions. Combat rules and supplied assets retain their earlier validation.

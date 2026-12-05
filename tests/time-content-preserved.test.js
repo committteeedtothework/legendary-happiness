@@ -1,3 +1,4 @@
+import {withoutEraData} from "./helpers/era-preservation.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,7 +15,7 @@ test("time content appends without changing any old block, item, recipe, Creativ
   );
   const additions = ["time_machine", "powered_time_machine", "time_stone"];
   for (const [k, hash] of Object.entries(b.hashes)) {
-    let value = data[k];
+    let value = withoutEraData(k,data[k]);
     if (["BLOCKS", "CREATIVE_ITEMS", "RECIPES"].includes(k))
       value = value.slice(0, b.counts[k]);
     if (["ITEMS", "B"].includes(k))

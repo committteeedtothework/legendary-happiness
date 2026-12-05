@@ -1,3 +1,4 @@
+import {ITEMS} from "./data.js";
 import { weaponActionPose } from "./weapon-motion.js";
 import {
   customItemMotion,
@@ -27,7 +28,7 @@ export const actionDuration = (kind, tool, id) =>
 // Visual actions never schedule damage, item consumption or simulation ticks.
 export function actionPose(kind, progress, tool, direction = 1, id) {
   if (!customItemMotion(id, tool)) {
-    if (kind === "use" && ["bow", "crossbow", "shield"].includes(id || tool))
+    if (kind === "use" && ["bow", "crossbow", "shield"].includes(ITEMS[id]?.weaponKind||id || tool))
       return { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, trail: 0 };
     return kind === "eat" ? javaEatPose(progress) : javaSwingPose(progress);
   }

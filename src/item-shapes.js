@@ -4,7 +4,7 @@ import { ITEMS, BLOCKS } from "./data.js";
 export function isFlatItem(id) {
   const item = ITEMS[id];
   if (!item) return false;
-  if (item.artifactModel) return false;
+  if (item.artifactModel || item.weaponKind) return false;
   if (item.tool === "fishing_rod") return true;
   if (item.tool || id === "matthew_dual_pistols") return false;
   return (

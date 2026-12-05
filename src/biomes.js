@@ -1,3 +1,4 @@
+import {ERA_BIOMES} from "./era-data.js";
 import { oceanTerrain, OCEAN_BIOMES } from "./ocean-generation.js";
 import { noise2, fractal, hash } from "./random.js";
 import { B, SEA } from "./data.js";
@@ -65,6 +66,7 @@ for (const biome of OCEAN_BIOMES)
       density: 0,
       tint: [0.88, 1, 0.98],
     };
+Object.assign(BIOMES,ERA_BIOMES);
 export function variedTerrain(x, z, s, version = 4) {
   if (version >= 15) return oceanTerrain(connectedTerrain(x, z, s), x, z, s);
   if (version >= 14) return connectedTerrain(x, z, s);

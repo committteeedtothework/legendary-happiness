@@ -1,3 +1,4 @@
+import {spawnEraPopulation} from "./era-mobs.js";
 import { B, BLOCKS, SEA, HOSTILE_TYPES, MOB_INFO } from "./data.js";
 import { hash } from "./random.js";
 import { collides } from "./physics.js";
@@ -14,6 +15,7 @@ export function wildlifeCount(game) {
   ).length;
 }
 export function spawnOverworldWildlife(game, createEntity, initial = false) {
+  if(["past","future"].includes(game.world.era))return spawnEraPopulation(game,createEntity,{initial});
   if (game.dimension && game.dimension !== "overworld") return 0;
   if (!initial && game.tickCount % 120 !== 0) return 0;
   let count = wildlifeCount(game),

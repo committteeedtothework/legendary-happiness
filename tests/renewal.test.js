@@ -1,3 +1,4 @@
+import {ERA_BIOMES} from "../src/era-data.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { World, index } from "../src/world.js";
@@ -26,7 +27,7 @@ test("all thirteen biomes occur with bounded terrain, ridges and ocean floors in
   assert.deepEqual(
     [...found].sort(),
     Object.keys(BIOMES)
-      .filter((b) => b === "ocean" || !b.includes("ocean"))
+      .filter((b) => !ERA_BIOMES[b] && (b === "ocean" || !b.includes("ocean")))
       .sort(),
   );
   assert.ok(max - min > 60);

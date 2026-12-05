@@ -1,16 +1,18 @@
+import {ITEMS} from "./data.js";
 import { createArrowModel } from "./arrow-model.js";
 import * as THREE from "three";
 import { weaponPixels } from "./weapon-art.js";
 import { pixelWeaponMesh, pixelRootData } from "./pixel-weapon-mesh.js";
 export function createRangedWeapon(id) {
-  if (!["bow", "crossbow", "shield"].includes(id)) return null;
+  const kind=ITEMS[id]?.weaponKind||id;
+  if (!["bow", "crossbow", "shield"].includes(kind)) return null;
   const root = new THREE.Group(),
     p = weaponPixels(id);
   root.userData = { ...pixelRootData(p), editionWeapon: true, drawMeshes: [] };
-  if (id === "bow") root.userData.centerToGrip[0] *= -1;
-  for (let i = 0; i < (id === "shield" ? 1 : 4); i++) {
+  if (kind === "bow") root.userData.centerToGrip[0] *= -1;
+  for (let i = 0; i < (kind === "shield" ? 1 : 4); i++) {
     const art = weaponPixels(id, i);
-    if (id === "bow" && i > 0) {
+    if (kind === "bow" && i > 0) {
       // Draw only the bow/string here; a rigid 3D arrow supplies the nock/tip.
       for (const row of art.grid)
         for (let x = 0; x < row.length; x++)
@@ -33,7 +35,7 @@ export function createRangedWeapon(id) {
             art.grid[y][x] = "o";
     }
     const mesh = pixelWeaponMesh(art);
-    if (id === "bow") {
+    if (kind === "bow") {
       mesh.scale.x = -1;
       mesh.userData.stringNock = new THREE.Vector3(
         (4.5 - i - p.anchor[0]) * p.unit,
@@ -45,7 +47,7 @@ export function createRangedWeapon(id) {
     root.add(mesh);
     root.userData.drawMeshes.push(mesh);
   }
-  if (id === "bow") {
+  if (kind === "bow") {
     const arrow = createArrowModel();
     arrow.visible = false;
     root.add(arrow);
@@ -78,7 +80,7 @@ export function animateRangedWeapon(model, player, time, stack) {
             ? 2
             : 3;
   u.drawStage = stage;
-  if (u.item === "bow")
+  if ((ITEMS[u.item]?.weaponKind||u.item) === "bow")
     u.drawMeshes.forEach(
       (m) => (m.scale.x = u.displayContext === "third" ? 1 : -1),
     );

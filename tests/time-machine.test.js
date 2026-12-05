@@ -64,10 +64,10 @@ function fixture() {
 test("new block IDs, recipe and Creative powered item are appended and valid", () => {
   assert.equal(B.time_machine, 2637);
   assert.equal(B.powered_time_machine, 2638);
-  assert.equal(RECIPES.at(-1).result, "time_machine");
+  assert.equal(RECIPES.find(r=>r.id==="time_machine").result, "time_machine");
   assert.ok(CREATIVE_ITEMS.includes("powered_time_machine"));
   assert.equal(BLOCKS[ITEMS.powered_time_machine.block].powered, true);
-  const r = RECIPES.at(-1),
+  const r = RECIPES.find(r=>r.id==="time_machine"),
     grid = r.pattern.flatMap((row) => [...row].map((k) => makeStack(r.key[k])));
   assert.equal(matchRecipe(grid, 3)?.result, "time_machine");
   assert.equal(blockParts(B.time_machine).length, 8);

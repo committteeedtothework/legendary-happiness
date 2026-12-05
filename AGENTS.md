@@ -154,3 +154,12 @@ Necessary crafting, appended content IDs, original art, boss reward transactions
 UI/input, timeline persistence/rollback, tests and separate Windows/source/download
 releases are in scope. Preserve original assets, existing numeric block and recipe
 IDs, Titan/Biolizard combat tuning, saved worlds, main and deployed mobile.
+
+The 2.34.0 request authorizes distinct prehistoric and cyberpunk era terrain,
+biomes, original blocks/art, prehistoric animals and robots, chrome crafting,
+weapons/bow/ammunition, present-only Nether/End access, and seeded ruined
+Overworld portals with small obsidian/gold chests. Era identity must persist in
+worlds, archives, workers and chunk caches; preserve user edits and old content
+IDs. Ruined portal loot must not refill after looting or mining. Existing source
+assets, Titan/Biolizard tuning, main and deployed mobile stay unchanged. Separate
+Windows/source/download releases remain authorized by the ongoing request.

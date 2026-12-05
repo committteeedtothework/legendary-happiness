@@ -14,7 +14,7 @@ export const WEAPON_FAMILIES = new Set([
 ]);
 export const isWeapon = (id) =>
   !!ITEMS[id] &&
-  (WEAPON_FAMILIES.has(ITEMS[id].tool) ||
+  (WEAPON_FAMILIES.has(ITEMS[id].tool) || ITEMS[id].weaponKind==="bow" ||
     ["bow", "crossbow", "shield", "matthew_dual_pistols"].includes(id));
 export const WEAPON_IDS = Object.keys(ITEMS).filter(isWeapon);
 const MATERIALS = {
@@ -22,6 +22,7 @@ const MATERIALS = {
   wooden: ["#49331f", "#90633b", "#c49b5a", "#30271c"],
   stone: ["#45494c", "#83898c", "#b6bcb8", "#2d3335"],
   copper: ["#6c3628", "#bd7049", "#edaa6d", "#422b27"],
+  chrome: ["#426c86", "#a4d8e8", "#efffff", "#243c53"],
   iron: ["#687677", "#bdc9c4", "#edf1d7", "#384747"],
   golden: ["#8d5d20", "#e4b63e", "#fff18c", "#513d22"],
   diamond: ["#12665f", "#3abcb7", "#a1f1dc", "#163c40"],
@@ -47,6 +48,7 @@ export function weaponPalette(id) {
     m: "#555d61",
     M: "#b9c4c4",
     k: "#292d34",
+    ...(id.startsWith("chrome_")?{w:"#5c91aa",W:"#e2faff",s:"#76e6ef",m:"#6a98b0",M:"#ddf8ff"}:{}),
     ...(id === "trident"
       ? { b: "#40998f", l: "#a1d7ba", d: "#2d6d68", h: "#30776e", H: "#64b3a0" }
       : {}),
@@ -106,7 +108,7 @@ function outlined(p) {
 export function weaponPixels(id, stage = 0) {
   if (!isWeapon(id) || id === "matthew_dual_pistols") return null;
   const item = ITEMS[id],
-    kind = item.tool || id,
+    kind = item.weaponKind || item.tool || id,
     long = ["spear", "trident"].includes(kind),
     legendary = id === "devin_sword";
   const p = canvas(

@@ -1,3 +1,4 @@
+import {requireEraDimension,gameEra} from "./era-rules.js";
 import {survivalPlayers,damagePlayer} from './coop-players.js';
 import {playerActors} from './pvp.js';
 const endTarget=(g,source)=>survivalPlayers(g).sort((a,b)=>Math.hypot(a.x-source.x,a.y-source.y,a.z-source.z)-Math.hypot(b.x-source.x,b.y-source.y,b.z-source.z))[0]||g.player;
@@ -95,6 +96,7 @@ function placePlayer(g, q) {
   g.renderer?.loadAround?.(q.x, q.z, 2, 5);
 }
 export function enterEnd(g) {
+  if(!requireEraDimension(g,"end"))return false;
   if (g.multiplayer?.isGuest || (g.multiplayer?.connected && g.multiplayer.game!==g&&!g.multiplayer.peer)) {
     return false;
   }
@@ -138,6 +140,7 @@ export function leaveEnd(g) {
   return true;
 }
 export function useEndItem(g) {
+  if(gameEra(g)!=="present"&&(g.inventory.held?.id==="ender_eye"||[B.end_portal_frame,B.end_portal_frame_filled].includes(g.target?.id))){requireEraDimension(g,"end");return true;}
   const held = g.inventory.held,
     t = g.target,
     p = g.player,

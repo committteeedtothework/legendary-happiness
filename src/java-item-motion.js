@@ -95,7 +95,7 @@ export function javaUsePose(id, player, time, game) {
       z: 0.08 + draw * 0.035,
       rx: -0.15,
       ry: -0.5,
-      rz: id === "bow" ? -0.2 : -0.06,
+      rz: (ITEMS[id]?.weaponKind||id) === "bow" ? -0.2 : -0.06,
     });
   }
   return pose;
@@ -138,7 +138,7 @@ export function mountJavaItem(
     const key = `${id}:${!!player.shieldRaised}:${mesh?.userData.drawStage || 0}`;
     if (
       rig.weaponPoseKey !== key ||
-      (id === "bow" && mesh?.userData.drawStage > 0)
+      ((ITEMS[id]?.weaponKind||id) === "bow" && mesh?.userData.drawStage > 0)
     ) {
       cacheHandBounds(rig);
       if (rig.weaponPoseKey !== key) cacheItemSilhouette(rig);

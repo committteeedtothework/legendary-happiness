@@ -1,3 +1,4 @@
+import {animateEraModel} from "./era-models.js";
 import {VerityVisuals} from './verity-visuals.js';
 import {configureWeaponDisplay} from "./weapon-poses.js";
 import { addCriticalImpact, updateCriticalParticle } from "./combat-feedback.js";
@@ -1151,6 +1152,7 @@ export class Renderer {
       });
       animateInfernalModel(m, e, time, dt, animateCreature, attack);
       animateEndModel(m,e,time,dt,animateCreature);
+      animateEraModel(m,e,time,dt,animateCreature);
       const hurt =
         e.hurt > 0 ||
         (e.burningTicks > 0 && Math.floor(time * 5) % 2 === 0) ||

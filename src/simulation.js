@@ -1,3 +1,4 @@
+import {spawnEraPopulation,filterEraEntities,eraEntityLoot,tickEraFlier} from "./era-mobs.js";
 import {tickVerity} from './verity-simulation.js';
 import {combatTargets,offensiveTarget,damagePvP} from "./pvp.js";
 import {ruleEnabled} from "./world-rules.js";
@@ -92,6 +93,7 @@ export function createEntity(game, type, x, z, id) {
   };
 }
 export function seedCreatures(game) {
+  if(["past","future"].includes(game.world.era)){game.entities=filterEraEntities(game.entities,game.world.era);if(ruleEnabled(game,"doMobSpawning"))spawnEraPopulation(game,createEntity,{initial:true});return;}
   const p = game.player;
   if (game.dimension !== "cinderwild")
     spawnOverworldWildlife(game, createEntity, true);
@@ -143,6 +145,7 @@ export function dropItem(game, stack, x, y, z, delay = 10) {
 export function spawnSurfaceHostiles(game, night = true) {
   if(!ruleEnabled(game,"doMobSpawning"))return;
   if(game.dimension==="end")return;
+  if(["past","future"].includes(game.world.era)){spawnEraPopulation(game,createEntity,{hostile:true});return;}
   const p = game.player,
     cinder = game.dimension === "cinderwild";
   const cap = cinder ? cinderThreatCap(game.difficulty) : 14;
@@ -287,12 +290,12 @@ export function tickSurvival(game) {
   tickWeather(game);
   tickBoats(game);
   if(ruleEnabled(game,"doMobSpawning"))spawnFliers(game, createEntity);
-  if (game.tickCount % 40 === 0) populateVillages(game, createEntity);
-  if (game.tickCount % 40 === 0) populateEncounters(game, createEntity);
+  if (!["past","future"].includes(game.world.era)&&game.tickCount % 40 === 0) populateVillages(game, createEntity);
+  if (!["past","future"].includes(game.world.era)&&game.tickCount % 40 === 0) populateEncounters(game, createEntity);
   tickVerity(game,{dropItem});
   game.tickCount++;
   tickPistolTraces(game);
-  tickInvasion(game, createEntity);
+  if(!["past","future"].includes(game.world.era))tickInvasion(game, createEntity);
   tickSeekers(game, damageEntity);
   tickHostileProjectiles(game, damageEntity);
   tickAquaticWorld(game, { createEntity, dropItem, damageEntity });
@@ -463,10 +466,12 @@ export function tickSurvival(game) {
     const dist = nearestPlayerDistance(e, dropPlayers),
       hostile = HOSTILE_TYPES.has(e.type);
     if (dist > 128 && !e.persistent) {
+      if(MOB_INFO[e.type]?.era)e.eraLootDropped=true;
       e.hp = 0;
       continue;
     }
     if (hostile && game.difficulty === "peaceful") {
+      if(MOB_INFO[e.type]?.era)e.eraLootDropped=true;
       if (
         ["devin_guardian", "mad_titan"].includes(e.type) ||
         e.encounter === INVASION ||
@@ -531,6 +536,7 @@ export function tickSurvival(game) {
     if (e.hp <= 0) continue;
     if (e.type === "villager") updateVillageDoor(game, e);
     if (MOB_INFO[e.type]?.flying) {
+      if(tickEraFlier(game,e))continue;
       tickFlier(game, e);
       continue;
     }
@@ -779,7 +785,8 @@ export function tickSurvival(game) {
   }
   for (const e of game.entities)
     if (e.hp <= 0) {
-      aquaticDrops(game, e, dropItem);
+      eraEntityLoot(game,e,dropItem);
+    aquaticDrops(game, e, dropItem);
     endEntityLoot(game,e,dropItem);
       recordGuardianDeath(game.world, e);
       recordTitanDeath(game, e);
@@ -921,6 +928,7 @@ export function damageEntity(
       reward && kind === "melee" && looting > 0
         ? Math.floor(Math.random() * (Math.min(3, Math.max(0, looting)) + 1))
         : 0;
+    eraEntityLoot(game,e,dropItem);
     aquaticDrops(game, e, dropItem);
     endEntityLoot(game,e,dropItem);
     recordGuardianDeath(game.world, e);
@@ -929,6 +937,7 @@ export function damageEntity(
       dropItem(game, makeStack("hellfire_ingot", 4), e.x, e.y + 0.5, e.z);
     if (
       !e.baby &&
+      !MOB_INFO[e.type]?.era &&
       !HOSTILE_TYPES.has(e.type) &&
       !MOB_INFO[e.type]?.aquatic &&
       e.type !== "skeleton_horse" &&
@@ -1022,9 +1031,9 @@ export function damageEntity(
       dropItem(game, makeStack("runestone", 2), e.x, e.y + 0.5, e.z);
     if (e.type === "emberling")
       dropItem(game, makeStack("emberglass", 1), e.x, e.y + 0.5, e.z);
-    if (MOB_INFO[e.type]?.flying && Math.random() < 0.35)
+    if (MOB_INFO[e.type]?.flying && !MOB_INFO[e.type]?.era && Math.random() < 0.35)
       dropItem(game, makeStack("breeze_rod"), e.x, e.y + 0.5, e.z);
-    if (MOB_INFO[e.type]?.flying)
+    if (MOB_INFO[e.type]?.flying && !MOB_INFO[e.type]?.era)
       dropItem(
         game,
         makeStack(e.type === "ember_ray" ? "brimstone" : "raw_hellfire", 2),

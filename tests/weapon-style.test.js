@@ -47,7 +47,7 @@ const finite = (m) => {
   });
 };
 test("all 61 weapons/combat tools and their icons use original integer-pixel source art with bounded palettes and transparent silhouettes", () => {
-  assert.equal(WEAPON_IDS.length, 61);
+  assert.equal(WEAPON_IDS.length, 65);
   for (const id of WEAPON_IDS) {
     const pixels =
       id === "matthew_dual_pistols" ? pistolPixels() : weaponPixels(id);

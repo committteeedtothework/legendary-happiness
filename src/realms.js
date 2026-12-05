@@ -1,3 +1,4 @@
+import {requireEraDimension} from "./era-rules.js";
 import { recordAchievement } from "./achievements.js";
 import { restoreEmbeddedArrows } from "./embedded-arrows.js";
 import { upgradeNightEnemies } from "./hostile-combat.js";
@@ -12,6 +13,8 @@ export function realmState(game) {
 export function exportRealm(state) {
   const w = state.world;
   return {
+    era: w.era || "present",
+    ruinedPortals: w.ruinedPortals || {},
     edits: w.exportEdits(),
     palm: w.palm,
     protectedAreas: w.protectedAreas || [],
@@ -31,14 +34,16 @@ export function exportRealm(state) {
     embeddedArrows: w.embeddedArrows || [],
   };
 }
-export function restoreRealm(seed, dimension, data = {}) {
+export function restoreRealm(seed, dimension, data = {}, era = data.era || "present") {
   const world = new World(
     seed,
     data.edits || {},
     dimension,
     data.generationVersion ??
       (Object.keys(data).length ? 2 : GENERATION_VERSION),
+    era,
   );
+  world.ruinedPortals=data.ruinedPortals||{};
   world.embeddedArrows = restoreEmbeddedArrows(data.embeddedArrows);
   world.palm = data.palm || null;
   world.protectedAreas = data.protectedAreas || [];
@@ -63,6 +68,7 @@ export function restoreRealm(seed, dimension, data = {}) {
   };
 }
 export function selectRealm(game, dimension) {
+  if(!requireEraDimension(game,dimension))return false;
   delete game.player.verityDance;
   if(!game.multiplayer?.peer)game.verity?.clear?.();
   if(game.multiplayer?.peer){
@@ -92,6 +98,7 @@ export function selectRealm(game, dimension) {
   shared?.after();
 }
 export function travel(game, source) {
+  if(!requireEraDimension(game,game.dimension==="cinderwild"?"overworld":"cinderwild"))return false;
   const from = game.dimension || "overworld",
     to = from === "overworld" ? "cinderwild" : "overworld",
     key = `${from}:${frameKey(source)}`;

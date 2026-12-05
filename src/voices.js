@@ -1,3 +1,4 @@
+import {ERA_VOICE_PROFILES,eraVoiceSamples} from "./era-voices.js";
 // Original vocal synthesis: harmonic/formant bodies, breath, irregular pulse
 // envelopes and pitch motion. No recordings or copied game audio.
 import { animalVoiceSamples } from "./animal-voices.js";
@@ -92,7 +93,9 @@ const families = {
   stalker: "chitter",
   shulker: "shell",
 };
+Object.assign(VOICE_PROFILES,ERA_VOICE_PROFILES);
 export function voiceSamples(type, rate, variant = 0, kind = "idle") {
+  const era=eraVoiceSamples(type,rate,variant,kind);if(era)return era;
   const animal = animalVoiceSamples(type, rate, variant, kind);
   if (animal) return animal;
   const profile = VOICE_PROFILES[type] || VOICE_PROFILES.zombie;

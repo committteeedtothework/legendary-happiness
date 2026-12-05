@@ -1,3 +1,4 @@
+import {buildEraModel} from "./era-models.js";
 import {VILLAGER_JOBS} from "./village-jobs.js";
 import {buildEndModel} from "./end-models.js";
 import { buildAquaticModel } from "./aquatic-models.js";
@@ -134,6 +135,7 @@ export function createMobModel(entity) {
   g.userData.legs = [];
   g.userData.wings = [];
   if (
+    buildEraModel(entity,{g,head,box,limb,material}) ||
     buildEndModel(entity, { g, head, box, limb, material }) ||
     buildAquaticModel(entity, { g, head, box, limb, material }) ||
     buildColdWildlife(entity, { g, head, box, limb, material }) ||
@@ -352,7 +354,7 @@ export function createMobModel(entity) {
   rig.scale.y = height / Math.max(0.1, bounds.max.y);
   g.add(rig);
   g.userData.rig = rig;
-  g.userData.materials = [...palette.values()];
+  g.userData.materials = [...new Set([...palette.values(),...(g.userData.eraMaterials||[])])];
   for (const mat of g.userData.materials)
     mat.userData.restEmissive = mat.emissive.clone();
   g.userData.shadow = null;

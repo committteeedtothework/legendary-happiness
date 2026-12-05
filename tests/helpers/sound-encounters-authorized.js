@@ -1,8 +1,10 @@
+import {eraAuthorized} from "./era-preservation.js";
 // The current request authorizes sound design and encounter-menu entry points.
 // 2.32.0 explicitly authorizes these Titan rendering changes; simulations remain guarded.
 // 2.33.0 authorizes appended time-machine content/rewards and placement routing.
 // time-content-preserved.test.js checks every earlier exported content entry.
 export const soundEncounterAuthorized = new Set([
+ ...eraAuthorized,
   "src/data.js", "src/creative-catalog.js", "src/block-shapes.js", "src/textures.js", "src/edition-interactions.js", "src/multiplayer-arena.js",
   "src/giganto-view.js", "src/wyvern-view.js", "src/titan-ao.js", "src/titan-shadow.js",
   "src/main.js",

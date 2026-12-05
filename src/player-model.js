@@ -256,7 +256,7 @@ export function animatePlayerModel(
         visualContext.time ?? 0,
         visualContext.held,
       );
-      if (model.userData.heldId === "bow")
+      if ((ITEMS[model.userData.heldId]?.weaponKind||model.userData.heldId) === "bow")
         alignNockedArrow(
           model.userData.grip.children[0],
           new THREE.Vector3(

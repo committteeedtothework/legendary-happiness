@@ -77,8 +77,8 @@ const rad = Math.PI / 180,
   q = new THREE.Quaternion(),
   v = new THREE.Vector3();
 export function weaponDisplayKind(id) {
-  return ["bow", "crossbow", "shield", "trident", "mace"].includes(id)
-    ? id
+  return ["bow", "crossbow", "shield", "trident", "mace"].includes(ITEMS[id]?.weaponKind||id)
+    ? (ITEMS[id]?.weaponKind||id)
     : ITEMS[id]?.tool === "spear"
       ? "spear"
       : "handheld";
@@ -141,7 +141,7 @@ export function mountPixelWeapon(rig, id, pose, camera, player, time, game) {
     new THREE.Euler(pose.rx + use.rx, pose.ry + use.ry, pose.rz + use.rz),
   );
   rig.root.quaternion.premultiply(q);
-  if (id === "bow") alignNockedArrow(model, new THREE.Vector3(0, 0, -1));
+  if ((ITEMS[id]?.weaponKind||id) === "bow") alignNockedArrow(model, new THREE.Vector3(0, 0, -1));
 }
 export function weaponUsePose(id, p, time, game) {
   const r = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, trail: 0 };
@@ -172,7 +172,7 @@ export function weaponUsePose(id, p, time, game) {
         (time - p.editionDraw.start) / (id === "crossbow" ? 1.25 : 1),
       ),
     );
-    return id === "bow"
+    return (ITEMS[id]?.weaponKind||id) === "bow"
       ? {
           ...r,
           x: -0.28,
@@ -207,7 +207,7 @@ export function poseThirdPersonWeapon(
   if (!p.inWater) {
     // The common player pose owns the swing for fists, blocks and weapons.
     // This layer only owns explicit aiming and held-model display transforms.
-    if (drawing && id === "bow") {
+    if (drawing && (ITEMS[id]?.weaponKind||id) === "bow") {
       right.rotation.set(Math.PI / 2 + pitch, -0.1, 0);
       left.rotation.set(Math.PI / 2 + pitch, 0.4, 0);
     } else if (drawing && id === "crossbow") {

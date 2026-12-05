@@ -53,7 +53,7 @@ export function creativeCategory(id) {
   if (item.spawnType) return "spawn";
   if (id === "redstone") return "redstone";
   if (
-    item.armorSlot !== undefined ||
+    item.armorSlot !== undefined || item.weaponKind==="bow" || item.chromeArrow ||
     ["sword", "spear", "trident", "pistols", "mace"].includes(item.tool) ||
     ["bow", "crossbow", "shield", "arrow"].includes(id)
   )

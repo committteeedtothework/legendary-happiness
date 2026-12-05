@@ -5,15 +5,15 @@ import { wear } from "./equipment.js";
 export function useEditionWeapon(g) {
   const p = g.player,
     held = g.inventory.held,
-    id = held?.id;
-  if (!["bow", "crossbow", "shield"].includes(id)) return false;
-  if (id === "shield") {
+    id = held?.id, kind=ITEMS[id]?.weaponKind||id;
+  if (!["bow", "crossbow", "shield"].includes(kind)) return false;
+  if (kind === "shield") {
     p.shieldRaised = true;
     p.shieldHand=g.usingOffhand?"off":"main";
     g.renderer?.action("use");
     return true;
   }
-  if (id === "crossbow" && held.charged) {
+  if (kind === "crossbow" && held.charged) {
     shoot(g, held, 1, true);
     held.charged = false;
     g.ui?.updateHotbar();
@@ -21,7 +21,7 @@ export function useEditionWeapon(g) {
   }
   if (
     g.mode !== "creative" &&
-    !g.inventory.slots.some((s) => s?.id === "arrow")&&g.inventory.offhand?.[0]?.id!=="arrow"
+    !g.inventory.slots.some((s) => s?.id === "arrow" || (kind!=="crossbow"&&s?.id==="chrome_arrow"))&&!["arrow",...(kind!=="crossbow"?["chrome_arrow"]:[])].includes(g.inventory.offhand?.[0]?.id)
   ) {
     g.ui?.toast?.("You need arrows.");
     return true;
@@ -54,21 +54,22 @@ export function releaseEditionWeapon(g) {
     g.ui?.updateHotbar();
     return true;
   }
-  if (charge < 0.1 || !consumeArrow(g)) return false;
-  shoot(g, held, charge, false);
+  if(charge<0.1)return false;
+  const ammo=consumeArrow(g);if(!ammo)return false;
+  shoot(g, held, charge, false,ammo);
   return true;
 }
 function consumeArrow(g) {
-  if (g.mode === "creative") return true;
-  if(g.inventory.offhand?.[0]?.id==="arrow"){if(--g.inventory.offhand[0].count===0)g.inventory.offhand[0]=null;return true;}
-  const slot = g.inventory.slots.findIndex((s) => s?.id === "arrow");
-  return slot >= 0 && g.inventory.consume(slot);
+ const accept=id=>id==="arrow"||(id==="chrome_arrow"&&g.inventory.held?.id!=="crossbow");
+ if(g.mode==="creative")return ITEMS[g.inventory.held?.id]?.chromeBow?"chrome_arrow":"arrow";
+ const off=g.inventory.offhand?.[0];if(off&&accept(off.id)){const id=off.id;if(--off.count===0)g.inventory.offhand[0]=null;return id;}
+ const slot=g.inventory.slots.findIndex(s=>s&&accept(s.id));if(slot<0)return false;const id=g.inventory.slots[slot].id;return g.inventory.consume(slot)?id:false;
 }
-function shoot(g, held, charge, crossbow) {
+function shoot(g, held, charge, crossbow,ammo="arrow") {
   const p = g.player,
     a = p.pitch,
     yaw = p.yaw,
-    speed = crossbow ? 3.15 : 3 * charge;
+    speed = (crossbow ? 3.15 : 3 * charge)*(ITEMS[held.id]?.chromeBow?1.13:1);
   p.aquaticId ||= crypto.randomUUID();
   (g.hostileProjectiles ||= []).push({
     id: "arrow:" + crypto.randomUUID(),
@@ -83,7 +84,8 @@ function shoot(g, held, charge, crossbow) {
     owner: p.aquaticId,
     source: p.aquaticId,
     sourceType: "player",
-    damage: crossbow ? 6 : Math.max(1, Math.ceil(charge * 6)),
+    damage: (crossbow ? 6 : Math.max(1, Math.ceil(charge * 6)))+(ammo==="chrome_arrow"?2:0)+(ITEMS[held.id]?.chromeBow?1:0),
+    ...(ammo==="chrome_arrow"?{ammo}:{}),
     recoverable: g.mode !== "creative",
   });
   if (g.mode !== "creative" && wear(held))

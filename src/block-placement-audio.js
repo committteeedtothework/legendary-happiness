@@ -106,11 +106,11 @@ export function placementProfile(surface) {
   const material = placementMaterial(surface);
   if (cache.has(material)) return cache.get(material);
   let family =
-    material === "time_machine"
+    material === "time_machine" || material === "circuit_block"
       ? "machine"
       : /^(wood|bark|stone|sand|gravel|snow|ice|glass)$/.test(material)
         ? material
-        : /iron|gold|copper|netherite|hellfire/.test(material)
+        : /iron|gold|copper|netherite|hellfire|chrome|scrap_heap/.test(material)
           ? "metal"
           : /amethyst|diamond|emerald|lapis|crystal|quartz|prismarine/.test(
                 material,

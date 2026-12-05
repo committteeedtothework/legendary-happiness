@@ -1,3 +1,11 @@
+# 2.34.0 verification
+
+Era checks cover matching seeded elevations/coasts, distinct biomes, deterministic chunks, saved edits, accessible city doors/stairs, chrome recipes/smelting/bow draw and ammunition, appropriate creature spawning/AI/loot, finite model animation and original voices. Portal checks cover direct realm selection, Nether travel, End entry/Eyes and the Mad Titan trial. Ruined portals are deterministic, incomplete, modestly stocked, protected from existing builds and never refill after looting/mining/reloading.
+
+Every 2.33 exported content entry, Creative index and recipe is fingerprinted. Supplied media and pure Titan/Biolizard rules remain byte-checked. Browser and offline desktop evidence is packaged with the release; software-rendered Linux execution does not establish native Windows or physical-device performance.
+
+## Earlier verification
+
 # 2.33.0 verification
 
 Unit checks cover every placement material, variant reuse, full-rate PCM endpoints/levels, shaped-block material routing, the exact appended content catalog, crafting, stone consumption, persistent power, independent timelines, source/destination save failures, safe arrival and full-inventory reward drops. The content fingerprint retains every pre-existing exported block, item, recipe, Creative index and other data rule. The 346-file media/Titan/world preservation guard remains active.
