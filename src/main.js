@@ -640,7 +640,7 @@ class Game {
       delete this.player.multiplayerAway;
       delete this.player.fishing;
       this.inventory = new Inventory(data.inventory);
-      this.entities = filterEraEntities(upgradeNightEnemies(data.entities, this.dimension),this.timeMachine.record.era);
+      this.entities = filterEraEntities(upgradeNightEnemies(data.entities, this.dimension),this.timeMachine.record.era,this.dimension);
       this.drops = data.drops || [];
       this.world.embeddedArrows = restoreEmbeddedArrows(
         data.realms?.[this.dimension]?.embeddedArrows ?? data.embeddedArrows,

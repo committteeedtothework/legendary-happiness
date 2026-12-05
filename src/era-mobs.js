@@ -87,8 +87,8 @@ export function spawnEraPopulation(
   }
   return added;
 }
-export function filterEraEntities(entities, era) {
-  if (era === "present") return entities;
+export function filterEraEntities(entities, era, dimension="overworld") {
+  if (era === "present" || dimension!=="overworld") return entities;
   return entities.filter(
     (e) =>
       MOB_INFO[e.type]?.era === era ||

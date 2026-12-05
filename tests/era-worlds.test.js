@@ -537,3 +537,9 @@ test("embedded chrome arrows preserve their ammunition through save and pickup",
   );
   assert.equal(g.world.embeddedArrows.length, 0);
 });
+
+test("legacy past/future saves retain every archived Nether and End creature",()=>{
+ const creatures=[{type:"enderman",hp:40},{type:"dragoon",hp:180},{type:"cinder_wraith",hp:12}];
+ for(const era of["past","future"])for(const dimension of["end","cinderwild"])assert.equal(filterEraEntities(creatures,era,dimension),creatures);
+ assert.deepEqual(filterEraEntities(creatures,"future","overworld"),[]);
+});
