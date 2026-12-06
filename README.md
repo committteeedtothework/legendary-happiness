@@ -1,3 +1,9 @@
+# DCSMCRAFT 2.36.0 · Main-game visual packs
+
+The standard main game now uses original Minecraft-inspired block art, models, ordinary tool silhouettes and clearer lighting. Choose Settings → Video Settings → Resource Pack → Legacy 2.35 for the previous look. Arenas and existing custom models, creatures, avatars, weapons and animations are preserved in every pack. See RESOURCE-PACKS.md for the permanent scope boundary and research/graphics-2.36.0.md for references.
+
+## Earlier notes
+
 # DCSMCRAFT 2.35.0 — Pixel art and version launcher
 
 Past/future creatures now share the game's crisp pixel style: 16px dinosaur/fur/robot textures, block-shaped horns and wings, and clear pixel panels. Era resources and Time Stones use original 16px sprites. Every item icon follows the same grid/palette/alpha rules; blank chain icons are repaired. Gameplay stats, item IDs, recipes, worlds and supplied media remain compatible. See [PIXEL-STYLE.md](PIXEL-STYLE.md).

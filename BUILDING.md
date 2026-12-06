@@ -1,3 +1,9 @@
+# Main-game visual packs · 2.36.0
+
+Use the pinned Node/npm versions. Run the full source suite and tests/resource-packs.test.js, build both desktop runtimes and standalone/legacy Windows editions, then run tests/desktop/resource-pack-world.mjs against the production preview and with DCSMCRAFT_NATIVE=1 for offline Electron. Keep all protected source-file hashes intact. Do not rebuild or deploy mobile or merge main.
+
+## Earlier notes
+
 # Pixel style and version launcher — 2.35.0
 
 Use Node 24.22.1/npm 11.9.0. Run the full unit suite, pixel registry browser audit, the launcher unit tests and native integration checks documented in LAUNCHER.md. Build the game runtimes/standalone/legacy launcher, then the separate version launcher. Both Windows and Linux application payloads must match. Run GPU/native save checks before portable compression.

@@ -1,3 +1,4 @@
+import {finishVoxelObject} from './voxel-design.js';
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as THREE from "three";
 import { B, BLOCKS } from "./data.js";
@@ -178,7 +179,7 @@ export function createWorldAnimation(t, atlas) {
       m.receiveShadow = true;
     }
   });
-  return root;
+  return finishVoxelObject(root,{identity:kind,kind:'object',preserveArt:true});
 }
 export function disposeWorldAnimation(model) {
   const materials = new Set();

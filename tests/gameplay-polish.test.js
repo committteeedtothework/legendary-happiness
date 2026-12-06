@@ -324,7 +324,7 @@ test("existing assets, save code, generation, collision, item/creature stats and
   const data = readFileSync(
     new URL("../src/data.js", import.meta.url),
     "utf8",
-  ).replace('import {appendEraBlocks,appendEraContent} from "./era-data.js";\n','').replace('appendEraBlocks(BLOCKS);\n','').replace('\nappendEraContent({ITEMS,CREATIVE_ITEMS,RECIPES,SMELTS,FUELS,MOB_INFO,HOSTILE_TYPES});\n','').replace('&&!ITEMS[id].eraContent','').replace('import {appendTimeBlocks,appendTimeItems} from "./time-machine-data.js";\n','').replace('appendTimeBlocks(BLOCKS);\n','').replace('Object.keys(ITEMS).filter(id=>!ITEMS[id].timeMachine)','Object.keys(ITEMS)').replace('\nappendTimeItems({ITEMS,CREATIVE_ITEMS,shaped});\n','').replace(/VERSION = "[^"]+"/, 'VERSION = "2.21.1"');
+  ).replace('import {appendEraBlocks,appendEraContent} from "./era-data.js";\n','').replace('appendEraBlocks(BLOCKS);\n','').replace('\nappendEraContent({ITEMS,CREATIVE_ITEMS,RECIPES,SMELTS,FUELS,MOB_INFO,HOSTILE_TYPES});\n','').replace('&&!ITEMS[id].eraContent','').replace('import {appendTimeBlocks,appendTimeItems} from "./time-machine-data.js";\n','').replace('appendTimeBlocks(BLOCKS);\n','').replace('Object.keys(ITEMS).filter(id=>!ITEMS[id].timeMachine)','Object.keys(ITEMS)').replace('\nappendTimeItems({ITEMS,CREATIVE_ITEMS,shaped});\n','').replace('texturePack: "voxel"','texturePack: "renewed"').replace(/VERSION = "[^"]+"/, 'VERSION = "2.21.1"');
   assert.equal(
     createHash("sha256").update(data).digest("hex"),
     "43650126164eed61be67105b8d6b49484b996737e1b4ae794d55cf04ee2c9b18",

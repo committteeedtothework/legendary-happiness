@@ -179,3 +179,20 @@ output/material factories. New inventory entries must pass the complete icon
 registry audit. Keep launcher version discovery driven by published GitHub
 releases, preserve pinned historical hashes, and keep installation world folders
 when replacing or removing downloaded game files.
+
+The 2.36.0 graphics update is restricted by the user's latest explicit correction:
+"only the main game's" models, and "nothing to do with the arenas or already
+custom models". This supersedes the earlier broad graphics request, including
+its request to redesign custom weapons. Preserve every arena's models,
+materials, lighting, choreography and effects. Preserve Sonic/Super Sonic,
+Shadow, Giganto, Wyvern, Biolizard, Lord Verity, Stand/transformation models,
+existing custom wildlife/era creatures, custom avatars and custom weapons.
+Only standard main-game blocks, creatures, ordinary tools and world objects may
+receive the new Minecraft-inspired graphics. Keep the old main-game artwork as
+selectable Legacy 2.35. Future updates MUST preserve this scope unless the user
+explicitly asks to change a specific protected model or arena. Unknown/new
+custom model identities are protected by default; never apply a global graphics
+conversion to an entire scene or an unclassified entity. Preserve gameplay,
+original assets, content IDs/stats/recipes, saves, main and deployed mobile.
+Necessary research, tests, builds and the ongoing separate source/download
+release workflow remain authorized.

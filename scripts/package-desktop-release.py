@@ -12,7 +12,7 @@ copy=out/exe.name
 if copy.exists():copy.unlink()
 try:os.link(exe,copy)
 except OSError:shutil.copyfile(exe,copy)
-docs=['LAUNCHER.md','PIXEL-STYLE.md','research/launcher-2.35.0.md','TIME-ERAS.md','TIME-MACHINE.md','SHADOW-BIOLIZARD.md','BIOLIZARD-ANIMATION.md','research/shadow-animation-2.31.0.md','research/shadow-animation-2.30.0.md','reference/sa2-sound-research-2.30.0.md','LORD-VERITY.md','FRIENDS-REALMS.md','MULTIPLAYER-UPGRADE.md','GAMEPLAY-POLISH.md','END-CITIES.md','END.md','CONTROLS-UI-POLISH.md','CONTROLLERS.md','ACHIEVEMENTS.md','README.md','desktop/README.md','DESKTOP-STREAMING.md','BUILDING.md','VALIDATION.md','THIRD_PARTY.md','TITAN-ASSETS.md','LICENSE']
+docs=['RESOURCE-PACKS.md','research/graphics-2.36.0.md','LAUNCHER.md','PIXEL-STYLE.md','research/launcher-2.35.0.md','TIME-ERAS.md','TIME-MACHINE.md','SHADOW-BIOLIZARD.md','BIOLIZARD-ANIMATION.md','research/shadow-animation-2.31.0.md','research/shadow-animation-2.30.0.md','reference/sa2-sound-research-2.30.0.md','LORD-VERITY.md','FRIENDS-REALMS.md','MULTIPLAYER-UPGRADE.md','GAMEPLAY-POLISH.md','END-CITIES.md','END.md','CONTROLS-UI-POLISH.md','CONTROLLERS.md','ACHIEVEMENTS.md','README.md','desktop/README.md','DESKTOP-STREAMING.md','BUILDING.md','VALIDATION.md','THIRD_PARTY.md','TITAN-ASSETS.md','LICENSE']
 html=out/f'DCSMCRAFT-Browser-{v}.zip'
 with zipfile.ZipFile(html,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
  z.write(root/'dist/DCSMCRAFT-Standalone.html','DCSMCRAFT-Browser/DCSMCRAFT.html')

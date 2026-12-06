@@ -1,6 +1,6 @@
 # DCSMCRAFT pixel art standard
 
-All future items and creature additions follow the original Minecraft-inspired pixel direction selected for the game. This is the default asset pipeline, not a separate texture pack. Preserve supplied original model/music files; an explicitly requested supplied-model encounter may keep its own renderer.
+The current default for standard main-game content is DCSMCRAFT Voxel; Legacy 2.35 retains the previous main-game artwork. The user's latest permanent boundary excludes all arenas and already custom models, avatars, creatures and weapons from graphical conversions. Preserve those exactly in future updates unless the user explicitly requests that particular model or arena. Unknown custom identities are protected by default. Classify standard content through resource-packs.js; never run a conversion across a whole scene. Supplied original model/music files stay unchanged.
 
 - Ordinary item source art uses an integer 16×16 grid. Tall weapons and special models may use up to 32×32. Use an intentional opaque palette, stepped silhouettes and transparent cutouts. Avoid gradients, antialiased paths, vector curves, photographic details and arbitrary scaled sprites.
 - Inventory, crafting, held and dropped sprites share the same source. `pixel-style.js` provides the final grid, binary-alpha and 32-color output contract for legacy/future icon generators. `textures.js` applies it to every inventory item; model-derived icons use a 32-pixel render with antialiasing disabled.

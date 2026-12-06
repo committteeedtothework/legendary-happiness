@@ -17,6 +17,7 @@ const normals = [
   [0, 0, -1],
 ];
 export function blockArtTile(id, faceIndex, pack) {
+  if(pack==='legacy')pack='renewed';
   if (BLOCKS[id]?.snowLayers) id = B.snow;
   const axis = BLOCKS[id]?.state?.axis;
   const axisSlot =
@@ -31,8 +32,8 @@ export function blockArtTile(id, faceIndex, pack) {
         : null;
   const slot = axisSlot ?? [1, 1, 0, 2, 1, 1][faceIndex];
   if (id === B.chest && ![2, 3, 5].includes(faceIndex))
-    return id * 3 + (pack === "supplied" ? 1 : 2);
-  if (pack === "supplied" && faceIndex === 5) {
+    return id * 3 + ((pack === "supplied" || pack === "voxel") ? 1 : 2);
+  if ((pack === "supplied" || pack === "voxel") && faceIndex === 5) {
     if (id === B.furnace) return EXTRA_ART.furnace_front;
     if (id === B.crafting_table) return EXTRA_ART.crafting_table_front;
     if (id === B.chest) return EXTRA_ART.chest_front;
@@ -40,6 +41,7 @@ export function blockArtTile(id, faceIndex, pack) {
   return (BLOCKS[id]?.artTile ?? id * 3) + slot;
 }
 export function blockArtUV(id, faceIndex, u, v, pack) {
+  if(pack==='legacy')pack='renewed';
   const tile = blockArtTile(id, faceIndex, pack),
     block = BLOCKS[id];
   if (id === B.torch && (pack === "renewed" || pack === "soft")) {

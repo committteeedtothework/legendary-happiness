@@ -1,3 +1,9 @@
+# 2.36.0 verification
+
+Graphics checks cover exact Legacy source snapshots, unchanged protected arena/custom-model files, preserved custom weapon art and custom creature geometry, finite standard models, nearest sampling and source pixel profiles. Real menu switching compares world edits, inventory, timelines, rules and creature state, then reloads a saved world and the selected Legacy pack. Native tests run the matching packaged Linux app offline. Windows execution is unverified on this Linux builder.
+
+## Earlier notes
+
 # 2.35.0 verification
 
 The pixel contract checks original 16px era sprites, exact nearest-sampled creature textures, stepped geometry, finite animation and unchanged content rules. A real browser audits the entire 1,192-item registry for empty sprites, antialiased alpha and palettes above 32 colors. The original model/audio files remain byte-checked.
