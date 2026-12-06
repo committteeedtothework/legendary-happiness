@@ -33,21 +33,27 @@ try {
   );
   const result = await page.evaluate(async () => {
     await dcsmcraftLauncher.refresh();
-    const i = await dcsmcraftLauncher.create(
-      "v1.4.1",
-      "Verified GitHub download",
-    );
-    await dcsmcraftLauncher.install(i.id);
+    const ids = [];
+    // Raw historical archives and modern redirecting release assets use distinct paths.
+    for (const tag of ["v1.4.1", "v2.34.0"]) {
+      const i = await dcsmcraftLauncher.create(tag, "Verified GitHub download");
+      await dcsmcraftLauncher.install(i.id);
+      ids.push(i.id);
+    }
     const s = await dcsmcraftLauncher.state();
     return {
       offline: s.offline,
       versions: s.catalog.length,
-      installation: s.installations.find((x) => x.id === i.id),
+      installations: s.installations.filter((x) => ids.includes(x.id)),
     };
   });
   assert.equal(result.offline, false);
-  assert.equal(result.installation.installed, true);
-  assert.equal(result.installation.installRecord.verified, true);
+  assert.equal(result.installations.length, 2);
+  for (const i of result.installations) {
+    assert.equal(i.installed, true);
+    assert.equal(i.installRecord.verified, true);
+  }
+
   writeFileSync(
     out + "/online-github.json",
     JSON.stringify(

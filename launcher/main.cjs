@@ -205,6 +205,15 @@ async function start() {
     );
     return;
   }
+  // Chromium cancels net.fetch's manual redirects. Follow them natively while
+  // checking every network hop before it leaves the official repository/CDNs.
+  session.defaultSession.webRequest.onBeforeRequest(
+    { urls: ["https://*/*", "http://*/*"] },
+    (details, callback) =>
+      callback({ cancel: !trustedURL(details.url, { cdn: true }) }),
+  );
+  const releaseFetch = (url, options) =>
+    net.fetch(url, { ...options, redirect: "follow" });
   let bundled = JSON.parse(
     await fs.readFile(
       process.env.DCSMCRAFT_LAUNCHER_TESTING === "1" &&
@@ -232,7 +241,7 @@ async function start() {
             target.search = u.search;
             return fetch(target, options);
           }
-        : net.fetch.bind(net),
+        : releaseFetch,
   });
   await library.init();
   handler("state", () => ({
