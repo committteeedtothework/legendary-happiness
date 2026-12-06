@@ -1,0 +1,49 @@
+name: Attach verified desktop downloads
+on:
+  push:
+    branches: [downloads-v2.35.0]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify release files
+        run: |
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          checks = json.loads(Path('DCSMCRAFT-v2.35.0-checksums.json').read_text())
+          for name, expected in checks.items():
+              path = Path(name)
+              assert path.parent == Path('.') and path.is_file(), name
+              assert path.stat().st_size == expected['bytes'], name
+              with path.open('rb') as file:
+                  assert hashlib.file_digest(file, 'sha256').hexdigest() == expected['sha256'], name
+              print('Verified', name)
+          PY
+      - name: Attach downloads to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v2.35.0 --json targetCommitish,isDraft > release-state.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          release = json.loads(Path('release-state.json').read_text())
+          assert release['isDraft'], 'The upload requires the prepared draft release'
+          assert release['targetCommitish'] == '5799b1db1d3a8b29caf86f0438f857b30e7167e6', 'Unexpected release source'
+          PY
+          gh release upload v2.35.0 --clobber \
+            DCSMCRAFT-2.35.0-Portable.exe \
+            DCSMCRAFT-Launcher-1.0.0-Portable.exe \
+            DCSMCRAFT-Windows-HTML-2.35.0.zip \
+            DCSMCRAFT-Browser-2.35.0.zip \
+            dcsmcraft-source-v2.35.0.zip \
+            DCSMCRAFT-Verification-2.35.0.zip \
+            DCSMCRAFT-Windows-HTML-2.35.0-verification.json \
+            DCSMCRAFT-v2.35.0-checksums.json

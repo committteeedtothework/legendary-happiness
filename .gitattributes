@@ -1,0 +1,5 @@
+DCSMCRAFT-2.35.0-Portable.exe filter=lfs diff=lfs merge=lfs -text
+DCSMCRAFT-Launcher-1.0.0-Portable.exe filter=lfs diff=lfs merge=lfs -text
+DCSMCRAFT-Browser-2.35.0.zip filter=lfs diff=lfs merge=lfs -text
+DCSMCRAFT-Windows-HTML-2.35.0.zip filter=lfs diff=lfs merge=lfs -text
+dcsmcraft-source-v2.35.0.zip filter=lfs diff=lfs merge=lfs -text
