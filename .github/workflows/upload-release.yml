@@ -36,7 +36,7 @@ jobs:
           from pathlib import Path
           release = json.loads(Path('release-state.json').read_text())
           assert release['isDraft'], 'The upload requires the prepared draft release'
-          assert release['targetCommitish'] == '5799b1db1d3a8b29caf86f0438f857b30e7167e6', 'Unexpected release source'
+          assert release['targetCommitish'] == '047382703e47ace5eb7282154ea5b9aada3f3365', 'Unexpected release source'
           PY
           gh release upload v2.35.0 --clobber \
             DCSMCRAFT-2.35.0-Portable.exe \
