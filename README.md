@@ -1,3 +1,13 @@
+# DCSMCRAFT 2.35.0 — Pixel art and version launcher
+
+Past/future creatures now share the game's crisp pixel style: 16px dinosaur/fur/robot textures, block-shaped horns and wings, and clear pixel panels. Era resources and Time Stones use original 16px sprites. Every item icon follows the same grid/palette/alpha rules; blank chain icons are repaired. Gameplay stats, item IDs, recipes, worlds and supplied media remain compatible. See [PIXEL-STYLE.md](PIXEL-STYLE.md).
+
+The separate **DCSMCRAFT Launcher 1.0.0** provides Play, Installations, Patch Notes and FAQ, all previous published versions, independent executable installations/world profiles, checksum downloads, pause/resume, cached offline play and automatic discovery of future GitHub releases. Older HTML releases receive their own bundled-runtime EXE. See [LAUNCHER.md](LAUNCHER.md).
+
+[Downloads](https://github.com/committteeedtothework/legendary-happiness/releases/tag/v2.35.0): launcher EXE, current game Portable EXE, Windows HTML edition, browser build, complete source, checksums and verification evidence. Main and deployed mobile stay unchanged. Windows packages are unsigned; native Windows execution is unverified on this Linux builder.
+
+## Previous release
+
 # DCSMCRAFT 2.34.0 — Prehistoric and cyberpunk timelines
 
 The Time Machine now takes you to distinct eras of the same seeded landscape. Explore prehistoric fern jungles, amber highlands and wetlands with dinosaurs, mammoths and saber-toothed cats, or visit a future of neon cities, robots and chrome resources. Craft chrome swords, spears, pickaxes, bows and arrows. See [TIME-ERAS.md](TIME-ERAS.md).

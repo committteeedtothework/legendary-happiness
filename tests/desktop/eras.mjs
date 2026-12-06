@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
-const out = "artifacts/verification-2.34.0/desktop";
+const out = process.env.DCSMCRAFT_VERIFICATION_DIR || "artifacts/verification-2.34.0/desktop";
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), "dcsmcraft-time-native-")),
   errors = [],

@@ -1,6 +1,6 @@
 {
   "name": "dcsmcraft",
-  "version": "2.34.0",
+  "version": "2.35.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -31,7 +31,10 @@
     "build:desktop:legacy": "node scripts/build-desktop.mjs",
     "test:desktop": "node tests/desktop/runtime.mjs",
     "test:desktop:web": "playwright test --config playwright.desktop.config.js",
-    "friends": "node server/friends.mjs"
+    "friends": "node server/friends.mjs",
+    "build:launcher": "node scripts/build-launcher.mjs",
+    "test:launcher": "node --test tests/launcher.test.js",
+    "build:launcher:catalog": "node scripts/build-launcher-catalog.mjs"
   },
   "dependencies": {
     "three": "0.180.0",

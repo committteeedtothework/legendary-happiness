@@ -12,7 +12,7 @@ copy=out/exe.name
 if copy.exists():copy.unlink()
 try:os.link(exe,copy)
 except OSError:shutil.copyfile(exe,copy)
-docs=['TIME-ERAS.md','TIME-MACHINE.md','SHADOW-BIOLIZARD.md','BIOLIZARD-ANIMATION.md','research/shadow-animation-2.31.0.md','research/shadow-animation-2.30.0.md','reference/sa2-sound-research-2.30.0.md','LORD-VERITY.md','FRIENDS-REALMS.md','MULTIPLAYER-UPGRADE.md','GAMEPLAY-POLISH.md','END-CITIES.md','END.md','CONTROLS-UI-POLISH.md','CONTROLLERS.md','ACHIEVEMENTS.md','README.md','desktop/README.md','DESKTOP-STREAMING.md','BUILDING.md','VALIDATION.md','THIRD_PARTY.md','TITAN-ASSETS.md','LICENSE']
+docs=['LAUNCHER.md','PIXEL-STYLE.md','research/launcher-2.35.0.md','TIME-ERAS.md','TIME-MACHINE.md','SHADOW-BIOLIZARD.md','BIOLIZARD-ANIMATION.md','research/shadow-animation-2.31.0.md','research/shadow-animation-2.30.0.md','reference/sa2-sound-research-2.30.0.md','LORD-VERITY.md','FRIENDS-REALMS.md','MULTIPLAYER-UPGRADE.md','GAMEPLAY-POLISH.md','END-CITIES.md','END.md','CONTROLS-UI-POLISH.md','CONTROLLERS.md','ACHIEVEMENTS.md','README.md','desktop/README.md','DESKTOP-STREAMING.md','BUILDING.md','VALIDATION.md','THIRD_PARTY.md','TITAN-ASSETS.md','LICENSE']
 html=out/f'DCSMCRAFT-Browser-{v}.zip'
 with zipfile.ZipFile(html,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as z:
  z.write(root/'dist/DCSMCRAFT-Standalone.html','DCSMCRAFT-Browser/DCSMCRAFT.html')
@@ -48,4 +48,13 @@ for file in [html,source]:
  with zipfile.ZipFile(file) as z:assert z.testzip() is None;assert len(z.namelist())==len(set(z.namelist()))
 with zipfile.ZipFile(source) as z:
  for name in files:assert hashlib.sha256(z.read('dcsmcraft/'+name)).hexdigest()==sha(root/name),name
-checks={f.name:{'bytes':f.stat().st_size,'sha256':sha(f)} for f in [copy,html,legacy_zip,legacy_report,source]};(out/f'DCSMCRAFT-v{v}-checksums.json').write_text(json.dumps(checks,indent=2)+'\n');print(json.dumps(checks,indent=2))
+release_files=[copy,html,legacy_zip,legacy_report,source]
+launcher_version=json.loads((root/'launcher/package.json').read_text())['version']
+launcher_exe=root/f'dist/launcher-app/DCSMCRAFT-Launcher-{launcher_version}-Portable.exe'
+if launcher_exe.is_file():
+ launcher_copy=out/launcher_exe.name
+ if launcher_copy.exists():launcher_copy.unlink()
+ try:os.link(launcher_exe,launcher_copy)
+ except OSError:shutil.copyfile(launcher_exe,launcher_copy)
+ release_files.append(launcher_copy)
+checks={f.name:{'bytes':f.stat().st_size,'sha256':sha(f)} for f in release_files};(out/f'DCSMCRAFT-v{v}-checksums.json').write_text(json.dumps(checks,indent=2)+'\n');print(json.dumps(checks,indent=2))

@@ -1,3 +1,4 @@
+import {pixelIconCanvas} from "./pixel-style.js";
 import * as T from "three";
 import { ITEMS } from "./data.js";
 import { isFlatItem } from "./item-shapes.js";
@@ -38,10 +39,10 @@ export class ModelIcons {
       if (!this.gl) {
         this.gl = new T.WebGLRenderer({
           alpha: true,
-          antialias: true,
+          antialias: false,
           preserveDrawingBuffer: true,
         });
-        this.gl.setSize(64, 64);
+        this.gl.setSize(32, 32);
         this.gl.setPixelRatio(1);
         this.gl.outputColorSpace = T.SRGBColorSpace;
         this.scene = new T.Scene();
@@ -65,7 +66,7 @@ export class ModelIcons {
       this.scene.add(model);
       this.gl.setClearColor(0x000000, 0);
       this.gl.render(this.scene, this.camera);
-      const url = this.gl.domElement.toDataURL("image/png");
+      const url = pixelIconCanvas(this.gl.domElement,32).toDataURL("image/png");
       this.urls.set(id, url);
       for (const img of document.querySelectorAll("img[data-item-icon]"))
         if (img.dataset.itemIcon === id) img.src = url;

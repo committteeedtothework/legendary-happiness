@@ -1,3 +1,8 @@
+import {
+  pixelCreatureMaterial,
+  pixelCreatureBox,
+  ERA_SKIN_PALETTES,
+} from "./pixel-creatures.js";
 import * as T from "three";
 import { ERA_MOBS } from "./era-data.js";
 export function buildEraModel(e, { g, head, box, limb, material }) {
@@ -14,34 +19,13 @@ export function buildEraModel(e, { g, head, box, limb, material }) {
       jaw: null,
       body: null,
     });
-  const palette = {
-    triceratops: ["#738854", "#b0ba71"],
-    stegosaurus: ["#6e8b60", "#b97e43"],
-    brachiosaurus: ["#84985a", "#d0c58b"],
-    velociraptor: ["#ae854b", "#dbc18d"],
-    tyrannosaurus: ["#586d47", "#a9b285"],
-    pteranodon: ["#ad815d", "#d1b080"],
-    mammoth: ["#65503e", "#aa8971"],
-    saber_cat: ["#ba965c", "#e3cf9c"],
-  };
-  const mat = (color) =>
-    robot
-      ? new T.MeshStandardMaterial({ color, metalness: 0.82, roughness: 0.28 })
-      : material(color, "storybook");
+  box = pixelCreatureBox;
+  const palette = ERA_SKIN_PALETTES;
+  const mat = (color) => pixelCreatureMaterial(e.type, color);
   const skin = mat(robot ? "#8ba8b7" : palette[e.type][0]),
     pale = mat(robot ? "#d3e9f1" : palette[e.type][1]),
     dark = mat(robot ? "#253441" : "#2b362b");
-  const glow = (color) => {
-    const m = new T.MeshStandardMaterial({
-      color,
-      emissive: color,
-      emissiveIntensity: 1.2,
-      roughness: 0.25,
-      metalness: 0.3,
-    });
-    m.userData.restEmissive = m.emissive.clone();
-    return m;
-  };
+  const glow = (color) => pixelCreatureMaterial(e.type, color, "light");
   const cyan = robot
     ? glow(
         e.type === "chrome_sentinel" || e.type === "security_drone"
@@ -162,20 +146,15 @@ export function buildEraModel(e, { g, head, box, limb, material }) {
     g.userData.wings = [];
     for (const sign of [-1, 1]) {
       const wing = joint(g, [sign * 0.18, 0.58, 0.05]);
-      const geom = new T.BufferGeometry();
-      geom.setAttribute(
-        "position",
-        new T.Float32BufferAttribute(
-          [0, 0, -0.35, sign * 1.65, 0, 0.38, sign * 0.35, 0, 0.65],
-          3,
-        ),
-      );
-      geom.setIndex([0, 1, 2]);
-      geom.computeVertexNormals();
-      const wm = skin.clone();
-      wm.side = T.DoubleSide;
-      g.userData.eraMaterials.push(wm);
-      wing.add(new T.Mesh(geom, wm));
+      for (let feather = 0; feather < 8; feather++) {
+        const span = 0.78 - feather * 0.07;
+        part(
+          wing,
+          [0.21, 0.035, span],
+          [sign * (0.1 + feather * 0.2), 0, 0.13 + feather * 0.035],
+          feather % 3 ? pale : skin,
+        );
+      }
       g.userData.wings.push(wing);
       part(g, [0.08, 0.3, 0.08], [sign * 0.12, 0.2, 0.25], dark);
     }
@@ -326,18 +305,27 @@ export function buildEraModel(e, { g, head, box, limb, material }) {
     if (tri) {
       part(head, [1.25, 0.95, 0.2], [0, 0.25, 0.25], pale);
       for (const sign of [-1, 1]) {
-        const horn = new T.Mesh(new T.ConeGeometry(0.12, 0.7, 5), pale);
-        horn.position.set(sign * 0.29, 0.37, -0.27);
+        const horn = joint(head, [sign * 0.29, 0.37, -0.27]);
         horn.rotation.x = -0.8;
-        head.add(horn);
+        for (let n = 0; n < 3; n++)
+          part(
+            horn,
+            [0.18 - n * 0.045, 0.24, 0.18 - n * 0.045],
+            [0, n * 0.19, 0],
+            pale,
+          );
       }
       part(head, [0.13, 0.28, 0.13], [0, 0.14, -0.65], pale);
     }
     if (stego)
       for (let i = 0; i < 7; i++) {
-        const plate = new T.Mesh(new T.ConeGeometry(0.27, 0.85, 4), pale);
-        plate.position.set(i % 2 ? -0.15 : 0.15, bodyY + 0.76, (i - 3) * 0.34);
-        g.add(plate);
+        const plate = joint(g, [
+          i % 2 ? -0.15 : 0.15,
+          bodyY + 0.5,
+          (i - 3) * 0.34,
+        ]);
+        for (let n = 0; n < 3; n++)
+          part(plate, [0.13, 0.22, 0.5 - n * 0.13], [0, n * 0.19, 0], pale);
       }
     if (mammoth) {
       part(head, [0.35, 1, 0.35], [0, -0.55, -0.46], skin);
@@ -371,6 +359,7 @@ export function buildEraModel(e, { g, head, box, limb, material }) {
     );
   }
   g.userData.eraStyle = info.name;
+  g.userData.pixelStyle = "minecraft-inspired-16";
   return true;
 }
 export function animateEraModel(model, e, time, dt, enabled) {

@@ -1,3 +1,6 @@
+import {paintPixelUtilityItem} from "./pixel-utility-items.js";
+import {pixelIconCanvas} from "./pixel-style.js";
+import {paintEraPixelItem} from "./pixel-era-items.js";
 import {paintEraAtlas,paintEraItem} from "./era-art.js";
 import {paintTimeAtlas,paintTimeItem} from "./time-machine-art.js";
 import {refineMaterialFaces} from "./texture-refinement.js";
@@ -139,7 +142,9 @@ export function iconURL(id) {
     c.fillRect(x, y, w, h);
   };
   const supplied = activePack === "supplied" ? suppliedItemImage(id) : null;
-  if (paintEraItem(c,id)) {
+  if (paintPixelUtilityItem(c,id)) {
+  } else if (paintEraPixelItem(c,id)) {
+  } else if (paintEraItem(c,id)) {
   } else if (paintTimeItem(c,id)) {
   } else if ((id==="elytra"||id==="shulker_shell")&&paintEndItem(c,id)){
   } else if (paintArmorIcon(c, id)) {
@@ -409,8 +414,9 @@ export function iconURL(id) {
       if (id === "apple") fill("#73914e", 16, 1, 7, 5);
     }
   }
-  const url = canvas.toDataURL();
+  const pixels=pixelIconCanvas(canvas, item.block===undefined&&!item.tool&&!item.weaponKind?16:32);
+  const url = pixels.toDataURL();
   icons.set(id, url);
-  iconCanvases.set(id, canvas);
+  iconCanvases.set(id, pixels);
   return url;
 }

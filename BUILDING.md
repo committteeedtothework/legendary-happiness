@@ -1,3 +1,11 @@
+# Pixel style and version launcher — 2.35.0
+
+Use Node 24.22.1/npm 11.9.0. Run the full unit suite, pixel registry browser audit, the launcher unit tests and native integration checks documented in LAUNCHER.md. Build the game runtimes/standalone/legacy launcher, then the separate version launcher. Both Windows and Linux application payloads must match. Run GPU/native save checks before portable compression.
+
+Future artwork follows PIXEL-STYLE.md. Do not add smooth/filtered item art or untextured shiny era mobs. Preserve numeric content/recipe/Creative indices and supplied originals. New game releases are discovered from the official GitHub release feed; retain the known historical checksums when regenerating launcher/catalog.json. Main and hosted mobile are not part of this release.
+
+## Earlier build notes
+
 # Prehistoric and cyberpunk eras — 2.34.0
 
 Use Node 24.22.1/npm 11.9.0. Run `npm test` and `npx playwright test --config playwright.eras.config.js --workers=1`. Normal prebuild hooks regenerate the embedded terrain worker. Era models, textures and voices are original local code; no asset service is required. Run the existing Electron, standalone and Windows HTML builds below. Then run `node tests/desktop/eras.mjs` and the existing offline Biolizard checkpoint check sequentially, before portable compression.

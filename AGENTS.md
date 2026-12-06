@@ -163,3 +163,19 @@ worlds, archives, workers and chunk caches; preserve user edits and old content
 IDs. Ruined portal loot must not refill after looting or mining. Existing source
 assets, Titan/Biolizard tuning, main and deployed mobile stay unchanged. Separate
 Windows/source/download releases remain authorized by the ongoing request.
+
+The 2.35.0 request authorizes bringing all remaining item artwork and past/future
+creatures into the previously chosen crisp Minecraft-inspired pixel style, with
+shared defaults and a style guide for future content. It also authorizes an
+independent Windows launcher based on the supplied layout, web research, all
+published historical game versions, per-version executables, version discovery,
+download/install/update controls, isolated profiles, launcher packaging/testing,
+and the ongoing separate source/download release workflow. Preserve supplied
+model/music originals, gameplay tuning, content IDs/recipes, saved worlds, main
+and the deployed mobile build. Do not resume the unfinished Unity port.
+
+Future item/creature artwork must follow PIXEL-STYLE.md and the shared pixel
+output/material factories. New inventory entries must pass the complete icon
+registry audit. Keep launcher version discovery driven by published GitHub
+releases, preserve pinned historical hashes, and keep installation world folders
+when replacing or removing downloaded game files.

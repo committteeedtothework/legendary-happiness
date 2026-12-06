@@ -150,3 +150,7 @@ New plasma/lightning shaders, wave collision/telegraph design, rift timing and o
 Time Machine geometry, atlas art/icons, timeline UI and material placement PCM
 are original procedural additions. No Mojang or Sonic sound samples were added.
 All supplied model/audio originals and their attributions remain intact.
+
+## Version launcher and pixel art · 2.35.0
+
+The separate launcher reuses the pinned Electron 45.3.0 runtime and its retained Electron/Chromium license files. ZIP extraction uses the already-pinned extract-zip dependency and its bundled dependencies. New hero artwork, UI, era pixel sprites/skins and utility sprites are original project code/assets. The original project pixel font is reused. Minecraft's launcher screenshot and public documentation informed behavior/layout; Minecraft logos or marketing images are not shipped. Historical downloaded games retain their own bundled notices, and supplied original game model/music files stay unchanged.

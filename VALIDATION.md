@@ -1,3 +1,11 @@
+# 2.35.0 verification
+
+The pixel contract checks original 16px era sprites, exact nearest-sampled creature textures, stepped geometry, finite animation and unchanged content rules. A real browser audits the entire 1,192-item registry for empty sprites, antialiased alpha and palettes above 32 colors. The original model/audio files remain byte-checked.
+
+Launcher checks distinguish public URL validation from actual native integration: 72 historical release download URLs returned game bytes, all 101 historical plans are pinned to SHA-256, unit tests cover new-release discovery, URL restrictions, length/hash checks, partial resume, pause/cancel, offline cache and save-safe removal. Native integration installs and launches representative exact historical/current files in separate processes, verifies independent worlds, durable relaunch, removal/reinstall/cache reuse, a newly discovered release and offline play. The Windows package uses the same verified application payload as Linux; this does not establish native Windows execution or physical-device performance.
+
+## Earlier verification
+
 # 2.34.0 verification
 
 Era checks cover matching seeded elevations/coasts, distinct biomes, deterministic chunks, saved edits, accessible city doors/stairs, chrome recipes/smelting/bow draw and ammunition, appropriate creature spawning/AI/loot, finite model animation and original voices. Portal checks cover direct realm selection, Nether travel, End entry/Eyes and the Mad Titan trial. Ruined portals are deterministic, incomplete, modestly stocked, protected from existing builds and never refill after looting/mining/reloading.
