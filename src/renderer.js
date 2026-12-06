@@ -1,4 +1,3 @@
-import {voxelGraphics,CORE_CREATURES} from './resource-packs.js';
 import {animateEraModel} from "./era-models.js";
 import {VerityVisuals} from './verity-visuals.js';
 import {configureWeaponDisplay} from "./weapon-poses.js";
@@ -412,10 +411,6 @@ export class Renderer {
       this.horizonMaterial.needsUpdate =
         this.horizonWaterMaterial.needsUpdate = true;
       this.material.needsUpdate = this.waterMaterial.needsUpdate = true;
-      for (const [id,model] of this.mobMeshes) {
-        if(!CORE_CREATURES.has(model.userData.entityType))continue;
-        this.disposeObject(model);this.mobMeshes.delete(id);
-      }
       this.appliedPack = this.settings.texturePack;
       this.appliedMip = undefined;
       this.heldSignature = undefined;
@@ -434,7 +429,6 @@ export class Renderer {
       if (this.appliedMip !== undefined) {
         const old = this.atlas.texture;
         this.atlas.texture = new THREE.CanvasTexture(this.atlas.canvas);
-        this.atlas.texture.userData.blockAtlas=true;
         this.atlas.texture.colorSpace = THREE.SRGBColorSpace;
         this.atlas.texture.magFilter = THREE.NearestFilter;
         this.material.map =
@@ -1503,15 +1497,6 @@ export class Renderer {
       light,
     );
     sky.lerp(new THREE.Color("#dc9679"), lighting.warmth * 0.6);
-    if(voxelGraphics()){
-      this.hemi.intensity=.22+(this.settings.brightness??.5)*.3+light*.86;
-      this.hemi.groundColor.set('#626d58').lerp(new THREE.Color('#252d45'),1-light);
-      this.sun.intensity=(lighting.sun+lighting.moon)*.68;
-      sky.set('#10182c').lerp(new THREE.Color('#83b6f0'),light);
-      sky.lerp(new THREE.Color('#edb18c'),lighting.warmth*.35);
-      if(this.world?.era==='past')sky.lerp(new THREE.Color('#87bba9'),light*.12);
-      if(this.world?.era==='future')sky.lerp(new THREE.Color('#969ad4'),light*.18);
-    }
     const cinder = this.world?.dimension === "cinderwild", end = this.world?.dimension === "end";
     if (cinder) {
       const biome = this.world.terrain(player.x, player.z).biome;

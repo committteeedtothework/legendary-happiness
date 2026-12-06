@@ -206,9 +206,6 @@ function readSettings() {
   result.standKeys = standBindings(saved.standKeys);
   result.verityMusic=["supplied","local","off"].includes(saved.verityMusic)?saved.verityMusic:saved.verityAudioVersion===1&&saved.verityMusic==="youtube"?"youtube":"supplied";
   result.verityAudioVersion=1;
-  // Adopt the new default once; keep deliberate Classic/Soft/Supplied choices.
-  if(saved.resourcePackRevision!==236&&(!saved.texturePack||saved.texturePack==='renewed'))result.texturePack='voxel';
-  result.resourcePackRevision=236;
   return result;
 }
 class Game {

@@ -109,14 +109,12 @@ export const VIDEO_GROUPS = [
   ],
   [
     "World detail",
-    "Resource packs change textures, models and atmosphere. Your worlds and gameplay stay the same.",
+    "Texture packs change artwork without changing your world or menus. Mipmaps reduce distant texture shimmer.",
     [
       [
         "texturePack",
-        "Resource Pack",
+        "Texture Pack",
         [
-          ["voxel", "DCSMCRAFT Voxel — new artwork & models"],
-          ["legacy", "Legacy 2.35 — previous artwork & models"],
           ["renewed", "Renewed — sculpted pixel art"],
           ["soft", "Soft — v1.0 artwork"],
           ["classic", "Classic — v0.5 artwork"],

@@ -12,7 +12,7 @@ import {
   appendAquaticItems,
   appendAquaticMobs,
 } from "./aquatic-data.js";
-export const VERSION = "2.36.0";
+export const VERSION = "2.36.1";
 export const GENERATION_VERSION = 16;
 export const REFERENCE =
   "Java Edition 26.3 (content); custom survival mechanics";
@@ -1149,7 +1149,7 @@ export const DEFAULT_SETTINGS = {
   menuVolume: 0.65,
   fancyGraphics: true,
   ambientOcclusion: true,
-  texturePack: "voxel",
+  texturePack: "renewed",
   brightness: 0.5,
   mipmapLevels: 4,
   entityDistance: 1,

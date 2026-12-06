@@ -168,7 +168,7 @@ export function meshChunk(
         blockLight(c.cx * 16 + x + f.n[0], y + f.n[1], c.cz * 16 + z + f.n[2]),
       );
       out.light.push(Math.pow(level / 15, 2) * 1.5);
-      if (id === B.torch || texturePack === "supplied" || texturePack === "voxel" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent||BLOCKS[id]?.eraContent))
+      if (id === B.torch || texturePack === "supplied" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent||BLOCKS[id]?.eraContent))
         out.uv.push(
           ...blockArtUV(
             fluid(id) && !BLOCKS[id]?.aquaticWater ? B[fluid(id).type] : id,

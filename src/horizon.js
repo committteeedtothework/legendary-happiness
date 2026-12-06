@@ -51,7 +51,7 @@ export function meshHorizon(
       const v = f.v[i];
       out.p.push(x + v[0] * w, y + v[1] * h, z + v[2] * d);
       out.n.push(...f.n);
-      if (texturePack === "supplied" || texturePack === "voxel" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent||BLOCKS[id]?.eraContent))
+      if (texturePack === "supplied" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent||BLOCKS[id]?.eraContent))
         out.uv.push(...blockArtUV(id, FACES.indexOf(f), ...uv[i], texturePack));
       else
         out.uv.push(

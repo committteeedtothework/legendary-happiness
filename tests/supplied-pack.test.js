@@ -82,10 +82,10 @@ test("mapped block faces, door states and inventory IDs resolve; custom art and 
       suppliedBlockFaces(BLOCKS.find((b) => b.key === key)),
       undefined,
     );
-  assert.equal(DEFAULT_SETTINGS.texturePack, "voxel");
+  assert.equal(DEFAULT_SETTINGS.texturePack, "renewed");
   assert.equal(GENERATION_VERSION, 16);
   assert.deepEqual(
     VIDEO_CHOICES.texturePack.map((p) => p[0]),
-    ["voxel", "legacy", "renewed", "soft", "classic", "supplied"],
+    ["renewed", "soft", "classic", "supplied"],
   );
 });

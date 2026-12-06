@@ -1,8 +1,6 @@
-# 2.36.0 verification
+# 2.36.1 rollback verification
 
-Graphics checks cover exact Legacy source snapshots, unchanged protected arena/custom-model files, preserved custom weapon art and custom creature geometry, finite standard models, nearest sampling and source pixel profiles. Real menu switching compares world edits, inventory, timelines, rules and creature state, then reloads a saved world and the selected Legacy pack. Native tests run the matching packaged Linux app offline. Windows execution is unverified on this Linux builder.
-
-## Earlier notes
+The rollback contract compares every tracked runtime source file to the 2.35.0 baseline (only VERSION differs), verifies the exact original texture-pack choices, and rejects the removed conversion modules. Native integration loads a world made by the published 2.36.0 application, checks blocks/inventory/timelines and preference fallback, then saves and reloads with the restored artwork. Windows payloads must match the tested Linux application; native Windows execution remains unverified on this builder.
 
 # 2.35.0 verification
 

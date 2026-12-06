@@ -1,8 +1,6 @@
-# Main-game visual packs · 2.36.0
+# 2.36.1 rollback builds
 
-Use the pinned Node/npm versions. Run the full source suite and tests/resource-packs.test.js, build both desktop runtimes and standalone/legacy Windows editions, then run tests/desktop/resource-pack-world.mjs against the production preview and with DCSMCRAFT_NATIVE=1 for offline Electron. Keep all protected source-file hashes intact. Do not rebuild or deploy mobile or merge main.
-
-## Earlier notes
+Runtime source is restored byte-for-byte to 2.35.0 except the displayed version. Run npm test and the existing builds; tests/desktop/graphics-rollback.mjs checks an actual 2.36.0 world with the packaged 2.36.1 runtime, removed settings, valid texture-pack choices and reload persistence. Keep main and deployed mobile unchanged.
 
 # Pixel style and version launcher — 2.35.0
 

@@ -1,8 +1,6 @@
-# DCSMCRAFT 2.36.0 · Main-game visual packs
+# DCSMCRAFT 2.36.1 — graphics rollback
 
-The standard main game now uses original Minecraft-inspired block art, models, ordinary tool silhouettes and clearer lighting. Choose Settings → Video Settings → Resource Pack → Legacy 2.35 for the previous look. Arenas and existing custom models, creatures, avatars, weapons and animations are preserved in every pack. See RESOURCE-PACKS.md for the permanent scope boundary and research/graphics-2.36.0.md for references.
-
-## Earlier notes
+The 2.36.0 voxel update has been completely undone. The game again uses the 2.35.0 models, textures, tools and lighting. Video Settings offers the original Renewed, Soft, Classic and Supplied Assets texture packs; voxel and Legacy 2.35 are removed. Existing worlds and valid texture-pack preferences are retained. Previous voxel/Legacy preferences safely fall back to Renewed. Arenas, custom models and original assets are unchanged.
 
 # DCSMCRAFT 2.35.0 — Pixel art and version launcher
 
