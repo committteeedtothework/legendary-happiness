@@ -209,6 +209,9 @@ test("Jesus uses only original articulated pixel cuboids with nearest textures, 
     g.heaven = { sky: { age: 4, yaw: 0 } };
     v.update(g, camera, 1);
     assert.equal(v.sky.visible, true);
+    v.sky.traverse((o) => {
+      if (o.isMesh) assert.equal(o.material.fog, false);
+    });
     assert.equal(v.visitor.visible, false);
     g.dimension = "heaven";
     v.update(g, camera, 2);

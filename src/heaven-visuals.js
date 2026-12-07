@@ -13,6 +13,7 @@ export function createJesus({ sky = false } = {}) {
       m.emissive.set(hex);
       m.emissiveIntensity = 0.6;
       m.transparent = true;
+      m.fog = false;
       celestialMaterial(m);
     }
     return m;

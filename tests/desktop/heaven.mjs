@@ -65,10 +65,11 @@ try {
   await page.waitForFunction(() => dcsmcraft.running, null, {
     timeout: 120000,
   });
+  await page.evaluate(() => dcsmcraft.pause());
+  await page.waitForTimeout(800);
   const before = await page.evaluate(
     ({ B, sword }) => {
       const g = dcsmcraft;
-      g.pause();
       g.entities = [];
       g.rules.keepInventory = true;
       for (let x = -7; x <= 7; x++)
@@ -91,6 +92,8 @@ try {
       });
       g.heaven.random = () => 0;
       g.heaven.skyWait = 0;
+      g.pointerLockFallback = true;
+      g.lockRequested = false;
       g.ui.play();
       g.running = true;
       g.heaven.update(0.01);
