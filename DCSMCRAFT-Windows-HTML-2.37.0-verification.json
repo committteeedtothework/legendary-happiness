@@ -1,0 +1,9 @@
+{
+  "version": "2.37.0",
+  "standaloneHTML_SHA256": "1c1dd2f99d9a62d2ac31edc40ee831961eec5029956db302af7ca05571f5c643",
+  "windowsEXE_SHA256": "0d0f433cf1a13b271734b0434b71912d65d427a5b07f995ff7d563d2fd19e8eb",
+  "windowsPEEmbeddedPayloadMatches": true,
+  "windowsPEPayloadOffset": 163408,
+  "zipVerified": true,
+  "nativeWindowsExecutionTested": false
+}
