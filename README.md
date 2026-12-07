@@ -1,3 +1,7 @@
+# DCSMCRAFT 2.37.0 — Jesus and Heaven
+
+Jesus Christ can occasionally appear when you look up into the open Overworld sky. A rare singleplayer Survival death may lead to a peaceful Heaven realm: stay and explore its cloud islands and gardens, or return through the welcome menu, golden arch or pause menu. Saves, death-loot rules, Keep Inventory and progression remain compatible. See HEAVEN.md. The reverted voxel update remains removed; existing arenas and custom models are unchanged.
+
 # DCSMCRAFT 2.36.1 — graphics rollback
 
 The 2.36.0 voxel update has been completely undone. The game again uses the 2.35.0 models, textures, tools and lighting. Video Settings offers the original Renewed, Soft, Classic and Supplied Assets texture packs; voxel and Legacy 2.35 are removed. Existing worlds and valid texture-pack preferences are retained. Previous voxel/Legacy preferences safely fall back to Renewed. Arenas, custom models and original assets are unchanged.

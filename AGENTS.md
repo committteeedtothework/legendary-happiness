@@ -192,3 +192,13 @@ texture-pack choices, saved worlds, inventories, timelines, assets, main and
 deployed mobile stay intact. Necessary rollback verification, builds and ongoing
 separate source/download publishing remain authorized. Historical releases remain
 archived; the current game must have no voxel or Legacy 2.35 selector option.
+
+The 2.37.0 user request authorizes an original Jesus Christ model that sometimes
+appears in the visible Overworld sky, and a rare singleplayer Overworld death
+transition to a peaceful, explorable, persistent Heaven realm with a free return
+to the Overworld. Required realm generation, rendering, death handling, UI, input,
+persistence, safety, tests, builds and ongoing separate publishing are in scope.
+Keep normal death drops/Keep Inventory, achievements, Stand progression and all
+existing world timelines compatible. Do not introduce the reverted voxel update
+or change existing arena/custom models, media, stats, IDs, recipes, main or the
+deployed mobile build. New Jesus artwork must follow the existing pixel standard.

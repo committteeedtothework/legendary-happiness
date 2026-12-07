@@ -196,6 +196,7 @@ export class Multiplayer {
     this.pending = new Map();
   }
   async connect({ server, name, invite, hubToken, friendsOnly=false }) {
+    if(this.game.dimension==="heaven")throw Error("Return to the Overworld before opening multiplayer.");
     if (this.game.biolizard?.active || this.game.biolizard?.pending)
       throw new Error("Return from the Biolizard encounter before opening co-op.");
     if (this.game.giganto?.active)

@@ -1,3 +1,4 @@
+import {heavenColumn,generateHeaven,HEAVEN_SPAWN} from "./heaven-terrain.js";
 import {eraTerrain,generateEraChunk,activeEra} from "./era-world.js";
 import {generateRuinedPortals} from "./ruined-portals.js";
 import {endTerrain,generateEnd,generateStronghold} from "./end-terrain.js";
@@ -114,6 +115,7 @@ export class World {
     return nearbyVillages(this, x, z, radius);
   }
   baseTerrain(x, z) {
+    if(this.dimension==="heaven")return heavenColumn(x,z);
     if(this.dimension==="end")return endTerrain(this,x,z);
     if (this.dimension === "cinderwild" && this.generationVersion >= 7)
       return cinderTerrain(this, x, z);
@@ -159,6 +161,7 @@ export class World {
       chunk = { cx, cz, data, maxY: SEA + 1, key };
     this.chunks.set(key, chunk);
     this.meshRevision++;
+    if(this.dimension==="heaven")return generateHeaven(this,chunk);
     if(this.dimension==="end")return generateEnd(this,chunk);
     if (this.dimension === "cinderwild") {
       const result = this.generateCinder(chunk);
@@ -593,6 +596,7 @@ export class World {
     return y;
   }
   set(x, y, z, id) {
+    if(this.dimension==="heaven")return false;
     x = Math.floor(x);
     y = Math.floor(y);
     z = Math.floor(z);
@@ -735,6 +739,7 @@ export class World {
     return true;
   }
   findSpawn() {
+    if(this.dimension==="heaven")return {...HEAVEN_SPAWN};
     for (let radius = 0; radius < 180; radius += 4)
       for (let a = 0; a < 8; a++) {
         const x = Math.round(Math.cos((a * Math.PI) / 4) * radius) + 8,

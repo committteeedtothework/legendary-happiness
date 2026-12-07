@@ -1,3 +1,4 @@
+import {heavenAuthorized} from "./heaven-preservation.js";
 import { readFileSync } from "node:fs";
 export const eraBaseline = JSON.parse(
   readFileSync(
@@ -31,6 +32,7 @@ export function withoutEraData(k, v) {
 // Every 2.33 exported content value is separately fingerprinted, and untouched
 // assets and Titan/Biolizard simulation files retain their original hashes.
 export const eraAuthorized = new Set([
+ ...heavenAuthorized,
  "src/item-model-icons.js",
  "src/item-shapes.js",
   "src/java-item-motion.js",

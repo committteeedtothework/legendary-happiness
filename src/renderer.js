@@ -1,3 +1,4 @@
+import {HeavenVisuals} from "./heaven-visuals.js";
 import {animateEraModel} from "./era-models.js";
 import {VerityVisuals} from './verity-visuals.js';
 import {configureWeaponDisplay} from "./weapon-poses.js";
@@ -124,6 +125,7 @@ export class Renderer {
     this.worldAnimations = new WorldAnimations(this.scene, this.atlas);
     this.aquaticVisuals = new AquaticVisuals(this.scene);
     this.endVisuals = new EndVisuals(this.scene);
+    this.heavenVisuals = new HeavenVisuals(this.scene);
     this.verityVisuals = new VerityVisuals(this);
     this.appliedPack = settings.texturePack;
     this.material = new THREE.MeshLambertMaterial({
@@ -1425,6 +1427,7 @@ export class Renderer {
     animating = true,
     game = null,
   }) {
+    if(this.world?.dimension === "heaven")time=6000;
     const frameDt = Math.min(
       0.1,
       Math.max(0, this.lastTime ? elapsed - this.lastTime : 0.016),
@@ -1558,6 +1561,7 @@ export class Renderer {
     }
     this.standVisuals?.atmosphere(sky, player, elapsed);
     if(end){sky.set('#17101f');this.hemi.intensity=.88;this.hemi.color.set('#b5a5d2');this.hemi.groundColor.set('#51425e');this.sun.intensity=.6;this.sun.color.set('#dbccf1');}
+    if(this.world?.dimension==="heaven"){sky.set("#b9d9ef");this.caveShade=0;this.hemi.intensity=2.05;this.hemi.color.set("#fff4df");this.hemi.groundColor.set("#b8c6d6");this.sun.intensity=2.2;this.sun.color.set("#fff0cb");this.moonOrb.visible=this.starField.visible=false;}
     this.scene.background.copy(sky);
     this.fog.color.copy(sky);
     this.scene.fog =
@@ -1572,6 +1576,7 @@ export class Renderer {
         ? 48
         : 24
       : distance * (1.12 - this.weatherDark * 0.3);
+    if(this.world?.dimension==="heaven"){this.fog.near=115;this.fog.far=Math.max(210,distance*1.5);this.starField.visible=false;}
     if(end){this.fog.near=85;this.fog.far=Math.max(192,distance*1.5);}
     if (this.standVisuals?.trialFade > 0.01 && !underwater) {
       this.scene.fog = this.fog;
@@ -1789,6 +1794,7 @@ export class Renderer {
     );
     this.modelIcons.setAtlas(this.atlas);
     this.modelIcons.pump();
+    this.heavenVisuals.update(game,this.camera,elapsed);
     this.gl.info.reset();
     this.gl.autoClear = true;
     if(game?.verity)this.verityVisuals.compose(game,frameDt);

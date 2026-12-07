@@ -1,3 +1,4 @@
+import {Heaven} from "./heaven.js";
 import {filterEraEntities} from "./era-mobs.js";
 import {safeTimeArrival} from "./time-travel.js";
 import "./time-machine.css";
@@ -252,6 +253,7 @@ class Game {
     this.friends = new FriendsClient(this);
     this.jukebox = new Jukebox(this);
     this.timeMachine = new TimeMachine(this);
+    this.heaven = new Heaven(this);
     this.chat = new ChatSystem(this);
     this.biolizard = new BiolizardEncounter(this);
     this.giganto = new GigantoEncounter(this);
@@ -522,6 +524,7 @@ class Game {
     this.name = name || "A little wilderness";
     this.dimension = "overworld";
     this.timeMachine.load();
+    this.heaven.load();
     this.realms = {};
     this.portalLinks = {};
     this.portalCooldown = 0;
@@ -633,6 +636,8 @@ class Game {
       this.world.portals = data.portals || {};
       this.world.endgame = data.endgame;
       this.timeMachine.load(data.timeMachine);
+      this.heaven.load(data.heaven);
+      this.heaven.showArrival=this.dimension==="heaven"&&this.heaven.record.choice;
       this.time = data.time;
       this.tickCount = data.tickCount || 0;
       this.spawn = data.spawn || this.world.findSpawn();
@@ -646,7 +651,7 @@ class Game {
         data.realms?.[this.dimension]?.embeddedArrows ?? data.embeddedArrows,
       );
       this.lastDeath = data.lastDeath;
-      if(this.timeMachine.record.era!=="present"&&this.dimension!=="overworld"){
+      if(this.timeMachine.record.era!=="present"&&this.dimension!=="overworld"&&this.dimension!=="heaven"){
         this.realms[this.dimension]=realmState(this);
         const back=this.realms.overworld||restoreRealm(data.seed,"overworld",{},this.timeMachine.record.era);
         this.dimension="overworld";this.world=back.world;this.entities=back.entities;this.drops=back.drops;
@@ -678,6 +683,7 @@ class Game {
       giganto: this.giganto.export(),
       biolizard: this.biolizard.export(),
       timeMachine: this.timeMachine.export(),
+      heaven: this.heaven.export(),
       ruinedPortals:this.world.ruinedPortals||{},
       dimension: this.dimension,
       realms: Object.fromEntries(
@@ -925,6 +931,7 @@ class Game {
     this.resume();
   }
   damage(amount, cause, force = false, source = null) {
+    if(this.heaven?.active)return;
     if(danceLocked(this.player)&&!force)return;
     if (this.multiplayer?.isGuest && this.mode === "survival") return;
     const p = this.player;
@@ -976,11 +983,12 @@ class Game {
       this.running = false;
       this.resetControls();
       document.exitPointerLock?.();
+      this.heaven.death();
       this.ui.death();
       this.save().catch((e) => this.ui.toast("Save failed: " + e.message));
     }
   }
-  respawn() {
+  respawn({preserveXP=false}={}) {
     if (respawnInTrial(this)) return;
     if (this.multiplayer?.isGuest && this.mode === "survival") {
       this.multiplayer.command("respawn");
@@ -998,6 +1006,7 @@ class Game {
         clear = true;
         break;
       }
+    const respawnXP = preserveXP ? this.player.xp : 0;
     const standData = this.player.standData,
       achievements = achievementState(this.player),
       aquaticId = this.player.aquaticId,
@@ -1005,6 +1014,7 @@ class Game {
     this.player = createPlayer(clear ? point : this.world.findSpawn(), {
       achievements,
       aquaticId,
+      xp:respawnXP,
     });
     this.player.multiplayerStats=multiplayerStats;
     if (standData) {
@@ -1126,6 +1136,7 @@ class Game {
     return firePistols(this, damageEntity);
   }
   mine(dt) {
+    if(this.heaven?.active)return;
     if(danceLocked(this.player))return;
     if (standLocked(this)) return;
     if (this.mode === "creative" && this.inventory.held?.id === "trident") {
@@ -1189,6 +1200,7 @@ class Game {
     }
   }
   breakBlock(t) {
+    if(this.heaven?.active)return;
     if (this.mode === "creative" && this.inventory.held?.id === "trident")
       return;
     if (infernalLootBlocked(this, t)) return;
@@ -1314,6 +1326,7 @@ class Game {
     return this.targetEntity()?.type !== "villager";
   }
   use() {
+    if(this.heaven?.use())return;
     if(danceLocked(this.player))return;
     if (standLocked(this)) return;
     if (useTrialExit(this, this.target)) return;
@@ -1627,6 +1640,7 @@ class Game {
       this.prompts?.frame();
       return;
     }
+    this.heaven?.update(dt);
     this.giganto?.overworld(dt);
     this.biolizard?.overworld(dt);
     if (
@@ -1650,8 +1664,8 @@ class Game {
         this.accumulator -= 1 / 60;
         this.subtick = (this.subtick || 0) + 1;
         if (this.subtick % 3 === 0 && !this.multiplayer?.isGuest) {
-          tickSurvival(this);
-          tickPalm(this, damageEntity);
+          if(!this.heaven?.active){tickSurvival(this);
+          tickPalm(this, damageEntity);}
           this.multiplayer?.tickSurvival();
         }
       }

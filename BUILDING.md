@@ -1,3 +1,7 @@
+# 2.37.0 Heaven builds
+
+Run npm test, build the unpacked Electron app, then run node tests/desktop/heaven.mjs in isolation before portable compression. Build standalone HTML and the Windows HTML edition with the existing commands. HEAVEN.md describes the source and native checks. Preserve main and the deployed mobile release.
+
 # 2.36.1 rollback builds
 
 Runtime source is restored byte-for-byte to 2.35.0 except the displayed version. Run npm test and the existing builds; tests/desktop/graphics-rollback.mjs checks an actual 2.36.0 world with the packaged 2.36.1 runtime, removed settings, valid texture-pack choices and reload persistence. Keep main and deployed mobile unchanged.

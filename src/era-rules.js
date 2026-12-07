@@ -2,7 +2,7 @@ export function gameEra(g) {
   return g.timeMachine?.record?.era || g.world?.era || "present";
 }
 export function eraDimensionAllowed(g, to) {
-  return to === "overworld" || gameEra(g) === "present";
+  return to === "overworld" || to === "heaven" || gameEra(g) === "present";
 }
 export function requireEraDimension(g, to) {
   if (eraDimensionAllowed(g, to)) return true;

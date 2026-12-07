@@ -1,3 +1,7 @@
+# 2.37.0 Heaven verification
+
+tests/heaven.test.js covers random-chance boundaries, one roll per death, pending/visit saves, open-sky eligibility, safe deterministic islands/bridges, read-only structures and original pixel geometry. The rollback hash guard still protects every original asset, existing model and arena; tests/helpers/heaven-preservation.js lists only the eight existing sources required for this explicitly authorized feature. Native integration checks actual death/arrival menus, exploration, falls, both loot rules, save/reload, XP and Overworld return with no external requests.
+
 # 2.36.1 rollback verification
 
 The rollback contract compares every tracked runtime source file to the 2.35.0 baseline (only VERSION differs), verifies the exact original texture-pack choices, and rejects the removed conversion modules. Native integration loads a world made by the published 2.36.0 application, checks blocks/inventory/timelines and preference fallback, then saves and reloads with the restored artwork. Windows payloads must match the tested Linux application; native Windows execution remains unverified on this builder.

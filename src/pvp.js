@@ -14,7 +14,7 @@ export const PVP_TUNING = Object.freeze({
     seeker: 48,
   },
 });
-export const multiplayerGame = g=>g.multiplayer?.sharedRealm?.contextFor(g.dimension)||g.multiplayer?.game||g;
+export const multiplayerGame = g=>!g.multiplayer?.connected?g:g.multiplayer?.sharedRealm?.contextFor(g.dimension)||g.multiplayer?.game||g;
 export function playerActors(game,{all=false}={}){
  const root=multiplayerGame(game),m=root.multiplayer,owner=m?.game||root;
  if(!m?.connected)return[];

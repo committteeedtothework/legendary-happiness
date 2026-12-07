@@ -87,7 +87,7 @@ export function meshHorizon(
       const t = sample(x, z),
         h = t.h,
         id =
-          activeEra(world)!=="present"?eraSurface(world,t):world.dimension === "end" ? B.end_stone : world.dimension === "cinderwild"
+          world.dimension==="heaven"?B.quartz_block:activeEra(world)!=="present"?eraSurface(world,t):world.dimension === "end" ? B.end_stone : world.dimension === "cinderwild"
             ? B[CINDER_BIOMES[t.biome]?.surface || "cinderstone"]
             : world.generationVersion >= 4
               ? surfaceBlock(t, h, world.seedInt)
@@ -113,7 +113,7 @@ export function meshHorizon(
         // A fine neighbor may be much lower than this sampled height. Keep a
         // solid skirt on chunk grid lines; ownership clipping removes its hidden
         // half, without opening a vertical crack at LOD boundaries.
-        const low = world.dimension==="end" ? Math.max(18,Math.min(neighbor,h-22)) : edge % 16 === 0 ? Math.min(neighbor, MIN_Y) : neighbor;
+        const low = ["end","heaven"].includes(world.dimension) ? Math.max(18,Math.min(neighbor,h-22)) : edge % 16 === 0 ? Math.min(neighbor, MIN_Y) : neighbor;
         if (low < h) face(id, f, x, low + 1, z, step, h - low, step);
       }
       const level = world.dimension === "cinderwild" ? 68 : SEA;
