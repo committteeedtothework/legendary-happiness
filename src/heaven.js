@@ -38,6 +38,36 @@ export function heavenEligible(g) {
     !["active", "victory"].includes(g.player.standData?.trial?.phase)
   );
 }
+
+// Friendly exploration still permits normal inventory drops and pickup. Items
+// never despawn here, and anything falling off an island is carried to safety.
+export function tickHeavenDrops(g, dt) {
+  for (const d of g.drops || []) {
+    if (d.count <= 0) continue;
+    d.delay = Math.max(0, (d.delay || 0) - dt * 20);
+    d.age = (d.age || 0) + dt * 20;
+    d.vy = Math.max(-15, (d.vy || 0) - dt * 20);
+    const y = d.y + d.vy * dt;
+    if (g.world.solid(d.x, y, d.z)) {
+      d.y = Math.floor(y) + 1.03;
+      d.vy = 0;
+    } else d.y = y;
+    if (d.y < 112 || Math.hypot(d.x, d.z) > 125)
+      Object.assign(d, HEAVEN_SPAWN, { y: HEAVEN_SPAWN.y + 0.5, vy: 0 });
+    if (
+      !d.delay &&
+      Math.hypot(d.x - g.player.x, d.y - g.player.y - 0.5, d.z - g.player.z) <
+        1.7
+    ) {
+      const { x, y, z, vy, age, delay, uid, ...stack } = d;
+      const before = d.count;
+      d.count = g.inventory.add(stack);
+      if (d.count < before) g.ui?.updateHotbar?.();
+    }
+  }
+  g.drops = (g.drops || []).filter((d) => d.count > 0);
+}
+
 export class Heaven {
   constructor(game, { random = Math.random, changeRealm = selectRealm } = {}) {
     this.g = game;
@@ -141,6 +171,7 @@ export class Heaven {
     }
     if (this.active) {
       this.sky = null;
+      if (g.running) tickHeavenDrops(g, dt);
       if (this.showArrival) {
         this.showArrival = false;
         this.choices();

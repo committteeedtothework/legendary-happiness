@@ -1,3 +1,5 @@
+import { tickHeavenDrops } from "../src/heaven.js";
+import { Inventory } from "../src/inventory.js";
 import { multiplayerGame } from "../src/pvp.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -246,4 +248,40 @@ test("private offline realms do not enter the multiplayer dimension whitelist; c
     dimension: "overworld",
     authoritative: true,
   });
+});
+
+test("Heaven drops remain collectible without duplication or metadata leakage; falls and full inventories keep items safe", () => {
+  const g = {
+    player: { ...HEAVEN_SPAWN },
+    world: { solid: () => false },
+    inventory: new Inventory(),
+    drops: [
+      {
+        id: "diamond",
+        count: 2,
+        uid: "drop",
+        x: 0.5,
+        y: 129.5,
+        z: 23.5,
+        vy: 0,
+        delay: 1,
+      },
+    ],
+    ui: { updateHotbar() {} },
+  };
+  tickHeavenDrops(g, 0.1);
+  assert.equal(g.inventory.slots[0].count, 2);
+  assert.equal(g.inventory.slots[0].uid, undefined);
+  assert.equal(g.drops.length, 0);
+  tickHeavenDrops(g, 0.1);
+  assert.equal(g.inventory.slots[0].count, 2);
+  g.inventory.slots = Array.from({ length: 36 }, () => ({
+    id: "stone",
+    count: 64,
+  }));
+  g.drops = [{ id: "diamond", count: 3, x: 500, y: 10, z: 500, delay: 0 }];
+  tickHeavenDrops(g, 0.1);
+  assert.equal(g.drops.length, 1);
+  assert.equal(g.drops[0].count, 3);
+  assert.ok(g.drops[0].y > 128);
 });

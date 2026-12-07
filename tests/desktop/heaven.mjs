@@ -144,6 +144,11 @@ try {
     .getByRole("button", { name: "Stay and Explore", exact: true })
     .click();
   await page.waitForFunction(() => dcsmcraft.running);
+  await page.keyboard.press("KeyQ");
+  await page.waitForFunction(() => !dcsmcraft.inventory.slots[0]);
+  await page.waitForFunction(
+    () => dcsmcraft.inventory.slots[0]?.id === "devin_sword",
+  );
   const start = await page.evaluate(() => dcsmcraft.player.z);
   await page.keyboard.down("KeyW");
   await page.waitForTimeout(650);

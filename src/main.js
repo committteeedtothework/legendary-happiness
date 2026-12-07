@@ -765,6 +765,7 @@ class Game {
     return this.touch?.active ? new Set([...keys, ...this.touch.keys]) : keys;
   }
   beginPrimaryInput() {
+    if(this.heaven?.active)return false;
     if(danceLocked(this.player))return false;
     if (!this.active || this.ui.screen !== "play") return false;
     if (!this.multiplayer?.isGuest && claimPistols(this, this.target))
@@ -787,6 +788,7 @@ class Game {
     this.mining = 0;
   }
   beginSecondaryInput() {
+    if(this.heaven?.use())return;
     if(danceLocked(this.player))return false;
     this.player.activeHand="main";
     if(shouldUseOffhand(this)){useOffhand(this);return;}
