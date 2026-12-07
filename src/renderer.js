@@ -734,6 +734,7 @@ export class Renderer {
     this.effects.push({ m, v: new THREE.Vector3(), life: 0.6, pulse: true });
   }
   syncIncursion(game, time) {
+    if(game.world.settlements?.["matthew-incursion"]?.phase==="ended"){if(this.incursionVisual.signature)this.incursionVisual.clear();return;}
     this.incursionVisual.update(game, time);
     this.pistolHand = game.player.matthewHand || 0;
   }

@@ -1,3 +1,9 @@
+import {
+  ENCOUNTER_ENDINGS,
+  encounterEndUnavailable,
+  resumeGuardSite,
+} from "./encounter-end.js";
+export { encounterEndUnavailable } from "./encounter-end.js";
 import { summonVerity, danceLocked } from "./verity-simulation.js";
 import { beginInvasion, invasionState } from "./invasion.js";
 import { activeTrial, beginTitanTrial } from "./rift-trial.js";
@@ -68,7 +74,7 @@ export const ENCOUNTERS = [
     description: "Open a fissure and challenge its four defenders.",
     unavailable: (g) =>
       invasionState(g.world)?.phase &&
-      invasionState(g.world).phase !== "waiting"
+      !["waiting", "ended"].includes(invasionState(g.world).phase)
         ? "This world already has an incursion."
         : "",
     summon: beginInvasion,
@@ -81,7 +87,8 @@ export const ENCOUNTERS = [
     unavailable: (g) =>
       g.multiplayer?.connected
         ? "Available in singleplayer."
-        : invasionState(g.world)?.trial
+        : invasionState(g.world)?.trial &&
+            invasionState(g.world).trial.phase !== "cancelled"
           ? "This world already has a Titan trial."
           : "",
     summon(g) {
@@ -104,6 +111,7 @@ export const ENCOUNTERS = [
           : "",
     summon(g) {
       const site = relicSite(g.world);
+      resumeGuardSite(g, "devin-temple");
       if (!site || !visitSite(g, { ...site, z: site.z + 20 })) return false;
       populateEncounters(g, createEntity);
       return true;
@@ -128,6 +136,7 @@ export const ENCOUNTERS = [
         ),
       );
       if (!site || !visitSite(g, site)) return false;
+      resumeGuardSite(g, site.id);
       populateEncounters(g, createEntity);
       return true;
     },
@@ -143,6 +152,8 @@ export const ENCOUNTERS = [
         nearbyEndCities(g.world, g.player.x, g.player.z, 2200),
       );
       if (!site || !visitSite(g, site)) return false;
+      if (g.world.endgame?.cityPaused)
+        delete g.world.endgame.cityPaused[site.id];
       tickEndCities(g, { createEntity });
       return true;
     },
@@ -198,6 +209,8 @@ export const ENCOUNTERS = [
     },
   },
 ];
+for (const entry of ENCOUNTERS)
+  Object.assign(entry, ENCOUNTER_ENDINGS[entry.id]);
 function nearestSite(g, sites) {
   return sites.sort(
     (a, b) =>
@@ -269,4 +282,31 @@ export function summonEncounter(g, id) {
       ? `${entry.name} ready.`
       : "No safe encounter site was found. Try open, level ground or move closer to the encounter’s region.",
   };
+}
+
+export async function endEncounter(g, id) {
+  const entry = ENCOUNTERS.find((e) => e.id === id);
+  if (!entry) return { ok: false, message: "Unknown encounter." };
+  const reason = encounterEndUnavailable(g, entry);
+  if (reason) return { ok: false, message: reason };
+  const ok = await entry.end(g);
+  if (!ok)
+    return {
+      ok: false,
+      message: "The encounter could not be ended. Try again.",
+    };
+  g.resetControls?.();
+  try {
+    await g.save();
+    return { ok: true, saved: true, message: entry.name + " ended." };
+  } catch (error) {
+    return {
+      ok: true,
+      saved: false,
+      message:
+        entry.name +
+        " ended, but could not be saved. Use Save World to retry. " +
+        error.message,
+    };
+  }
 }

@@ -1,3 +1,7 @@
+# 2.37.1 encounter controls
+
+Run npm test, build the unpacked desktop app, then run node tests/desktop/encounter-end.mjs in isolation. Build the standalone/Windows HTML and portable editions as usual. The native check exercises real menu cancellation, saved arena returns, controller confirmation, loot preservation and reload. Do not change main or deploy mobile.
+
 # 2.37.0 Heaven builds
 
 Run npm test, build the unpacked Electron app, then run node tests/desktop/heaven.mjs in isolation before portable compression. Build standalone HTML and the Windows HTML edition with the existing commands. HEAVEN.md describes the source and native checks. Preserve main and the deployed mobile release.

@@ -400,7 +400,7 @@ function crystalEntity(p) {
 }
 function seedDragon(g, respawn = false) {
   const s = endState(g.world);
-  if (s.defeated && !respawn) return;
+  if ((s.defeated||s.encounterPaused) && !respawn) return;
   for (const p of END_PILLARS)
     if (
       !s.broken.includes(p.id) &&
@@ -431,6 +431,7 @@ export function summonDragon(g) {
   )
     return false;
   const state = endState(g.world);
+  state.encounterPaused=false;
   state.defeated = false;
   state.broken = [];
   state.hp = 200;

@@ -1,3 +1,7 @@
+# 2.37.1 encounter-ending checks
+
+tests/encounter-end.test.js covers all registry entries, role and transition guards, portal isolation, dance locks, stop/resume flags, no fake victories or rewards, guarded loot, site scope, trial supplies and save-failure reporting. Native menu tests cover actual Titan/Biolizard returns and controller confirmation. The preservation guards permit only explicit lifecycle/UI sources; models, simulations/choreography, original media, content values, Heaven and the restored four texture packs remain protected.
+
 # 2.37.0 Heaven verification
 
 tests/heaven.test.js covers random-chance boundaries, one roll per death, pending/visit saves, open-sky eligibility, safe deterministic islands/bridges, read-only structures and original pixel geometry. The rollback hash guard still protects every original asset, existing model and arena; tests/helpers/heaven-preservation.js lists only the eight existing sources required for this explicitly authorized feature. Native integration checks actual death/arrival menus, exploration, falls, both loot rules, save/reload, XP and Overworld return with no external requests.

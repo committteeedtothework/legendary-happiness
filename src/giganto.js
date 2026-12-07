@@ -1291,11 +1291,11 @@ export class GigantoEncounter {
       }
     }
   }
-  async exit() {
+  async exit({force=false}={}) {
     const g = this.game,
       r = this.record,
       s = this.session;
-    if (!s || this.closing || (s.won && !titanReturnReady(s))) return false;
+    if (!s || this.closing || (s.won && !force && !titanReturnReady(s))) return false;
     this.closing = true;
     g.running = false;
     this.controls.clear();

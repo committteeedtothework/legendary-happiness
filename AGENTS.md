@@ -202,3 +202,12 @@ Keep normal death drops/Keep Inventory, achievements, Stand progression and all
 existing world timelines compatible. Do not introduce the reverted voxel update
 or change existing arena/custom models, media, stats, IDs, recipes, main or the
 deployed mobile build. New Jesus artwork must follow the existing pixel standard.
+
+The 2.37.1 request explicitly authorizes an End Encounter action in the shared
+encounters menu, including access from arena pause/result screens, safe arena
+returns, cancellation of dances/trials/portals/site defenders and persistent
+stop/resume behavior. Unfinished fights must not grant victory rewards, mark
+defenders defeated, unlock guarded loot or reset existing one-time ledgers. Keep
+already earned rewards, inventories, world edits, models, choreography, media,
+Heaven, main and the deployed mobile build unchanged. Required lifecycle hooks,
+UI, tests, desktop builds and the ongoing separate release workflow are in scope.

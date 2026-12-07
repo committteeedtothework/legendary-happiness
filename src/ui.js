@@ -1,4 +1,4 @@
-import { ENCOUNTERS, encounterUnavailable, summonEncounter } from "./encounter-catalog.js";
+import { ENCOUNTERS, encounterUnavailable, summonEncounter, encounterEndUnavailable, endEncounter } from "./encounter-catalog.js";
 import { browseWorlds } from "./world-browser.js";
 import {openWorldRules} from "./world-rules-ui.js";
 import {WORLD_RULES} from "./world-rules.js";
@@ -133,6 +133,7 @@ export class UI {
       if(action==='verity-settings')this.game.verity.settings();
       if (action === 'encounters') this.encounters();
       if (action === 'summon-encounter') this.summonEncounter(button.dataset.encounter);
+      if (action === 'end-encounter') this.endEncounter(button.dataset.endEncounter);
       if (action === "world-chat") this.game.chat.open();
       if(action==='world-rules')openWorldRules(this);
       if (action === "connect-multiplayer") this.connectMultiplayer(button);
@@ -949,10 +950,11 @@ export class UI {
     this.game.pause();
     this.setScreen(
       "encounters",
-      `<main class="dialog"><h2>Summon Encounters</h2>${message ? `<p role="status">${esc(message)}</p>` : ""}<div class="encounter-list">${ENCOUNTERS.map(
+      `<main class="dialog"><h2>Summon Encounters</h2><p>End active encounters or dismiss summoned portals. Unfinished fights do not grant victory rewards.</p>${message ? `<p role="status">${esc(message)}</p>` : ""}<div class="encounter-list">${ENCOUNTERS.map(
         (entry) => {
           const reason = encounterUnavailable(this.game, entry);
-          return `<section><h3>${esc(entry.name)}</h3><p>${esc(entry.description)}</p>${reason ? `<p>${esc(reason)}</p>` : ""}<button class="secondary wide" data-action="summon-encounter" data-encounter="${esc(entry.id)}" ${reason ? "disabled" : ""}>Summon ${esc(entry.name)}</button></section>`;
+          const endReason=encounterEndUnavailable(this.game,entry);
+          return `<section><h3>${esc(entry.name)}</h3><p>${esc(entry.description)}</p>${reason ? `<p>${esc(reason)}</p>` : ""}<button class="secondary wide" data-action="summon-encounter" data-encounter="${esc(entry.id)}" ${reason ? "disabled" : ""}>Summon ${esc(entry.name)}</button><button class="secondary wide" data-action="end-encounter" data-end-encounter="${esc(entry.id)}" aria-label="End ${esc(entry.name)} encounter" ${endReason?`disabled title="${esc(endReason)}"`:""}>End Encounter</button></section>`;
         },
       ).join(
         "",
@@ -960,7 +962,7 @@ export class UI {
     );
   }
   async summonEncounter(id) {
-    if (this.summoningEncounter) return;
+    if (this.summoningEncounter||this.endingEncounter) return;
     this.summoningEncounter = true;
     try {
       this.game.resume();
@@ -977,7 +979,19 @@ export class UI {
       this.summoningEncounter = false;
     }
   }
+  async endEncounter(id){
+    if(this.summoningEncounter||this.endingEncounter)return;
+    this.endingEncounter=true;
+    for(const b of this.overlay.querySelectorAll('[data-action="end-encounter"],[data-action="summon-encounter"]'))b.disabled=true;
+    let message;
+    try{message=(await endEncounter(this.game,id)).message;}
+    catch(error){message="Encounter could not be ended. "+error.message;}
+    finally{this.endingEncounter=false;}
+    this.encounters(message);
+  }
   back() {
+    if(this.screen==="encounters"&&this.game.biolizard?.active){this.game.biolizard.pauseMenu();return;}
+    if(this.screen==="encounters"&&this.game.giganto?.active){this.game.giganto.pauseMenu();return;}
     if (this.screen === "loading" && this.game.loadingWorld) return;
     if (
       [

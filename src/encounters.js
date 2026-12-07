@@ -29,6 +29,7 @@ export function populateEncounters(game, createEntity) {
     let record = w.settlements["devin-temple"];
     if (!record)
       record = w.settlements["devin-temple"] = { created: [], defeated: [] };
+    if(record.encounterPaused)return;
     if (templeGuardiansDefeated(game)) openTempleSeal(w);
     if (
       record.attuned ||

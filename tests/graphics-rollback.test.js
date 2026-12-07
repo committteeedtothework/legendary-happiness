@@ -1,3 +1,4 @@
+import {encounterEndAuthorized} from "./helpers/encounter-end-preservation.js";
 import { heavenAuthorized } from "./helpers/heaven-preservation.js";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,9 +11,9 @@ const baseline = JSON.parse(
     new URL("../reference/graphics-rollback-2.36.1.json", import.meta.url),
   ),
 );
-test("the pre-voxel art, supplied assets and arenas remain unchanged outside authorized Heaven hooks", () => {
+test("the pre-voxel art, supplied assets and arenas remain unchanged outside authorized Heaven and encounter-lifecycle hooks", () => {
   for (const [file, expected] of Object.entries(baseline.files)) {
-    if (heavenAuthorized.has(file)) continue;
+    if (heavenAuthorized.has(file)||encounterEndAuthorized.has(file)) continue;
     let bytes = readFileSync(new URL("../" + file, import.meta.url));
     if (file === "src/data.js")
       bytes = Buffer.from(

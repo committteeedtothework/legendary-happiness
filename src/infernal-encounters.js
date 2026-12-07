@@ -48,6 +48,7 @@ export function populateInfernalEncounter(
     defeated: [],
     site,
   });
+  if(record.encounterPaused)return;
   if (
     game.mode === "creative" ||
     game.difficulty === "peaceful" ||

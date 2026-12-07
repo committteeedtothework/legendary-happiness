@@ -489,7 +489,7 @@ export class BiolizardEncounter {
     this.resetInput();
     g.ui.setScreen(
       "biolizard-pause",
-      `<main class="dialog compact bio-dialog"><h2>Shadow · Biolizard</h2><p>Circle away from its head and tail. Slide under mouth-fired energy balls. Jump the water channels. Attack the glowing life-support pipe when exposed.</p><p>WASD / Left stick · Move<br>Space / ${this.padLabel("jump")} · Jump, then Homing Attack<br>X / Left click / ${this.padLabel("attack")} · Homing Attack<br>Ctrl / ${this.padLabel("crouch")} · Slide under energy balls<br>Shift / ${this.padLabel("mine")} · Faster skating</p>${!this.loadError ? '<button class="primary wide" data-bio="resume">Continue</button>' : "<p>Shadow could not load. Return to the Overworld and try again.</p>"}<button data-bio="music">Arena Music: ${g.settings.biolizardMusic === false ? "Off" : "On"}</button><button data-bio="retry">Restart fight</button><button data-bio="return">Return to Overworld</button><button data-bio="quit">Save and Quit</button></main>`,
+      `<main class="dialog compact bio-dialog"><h2>Shadow · Biolizard</h2><p>Circle away from its head and tail. Slide under mouth-fired energy balls. Jump the water channels. Attack the glowing life-support pipe when exposed.</p><p>WASD / Left stick · Move<br>Space / ${this.padLabel("jump")} · Jump, then Homing Attack<br>X / Left click / ${this.padLabel("attack")} · Homing Attack<br>Ctrl / ${this.padLabel("crouch")} · Slide under energy balls<br>Shift / ${this.padLabel("mine")} · Faster skating</p>${!this.loadError ? '<button class="primary wide" data-bio="resume">Continue</button>' : "<p>Shadow could not load. Return to the Overworld and try again.</p>"}<button data-bio="music">Arena Music: ${g.settings.biolizardMusic === false ? "Off" : "On"}</button><button data-bio="retry">Restart fight</button><button data-bio="return">Return to Overworld</button><button data-action="encounters">Encounters</button><button data-bio="quit">Save and Quit</button></main>`,
     );
   }
   retry() {
@@ -571,7 +571,7 @@ export class BiolizardEncounter {
       else this.resume();
     }
     if (this.game.ui.screen !== "play") {
-      const buttons = [...this.game.ui.overlay.querySelectorAll("[data-bio]")];
+      const buttons = [...this.game.ui.overlay.querySelectorAll("button:not([disabled])")];
       let i = Math.max(0, buttons.indexOf(document.activeElement));
       if (up && !this.padPrevious?.up)
         i = (i + buttons.length - 1) % buttons.length;
@@ -661,7 +661,7 @@ export class BiolizardEncounter {
       document.exitPointerLock?.();
       g.ui.setScreen(
         "biolizard-result",
-        `<main class="dialog compact bio-dialog"><h2>${s.stage === "victory" ? "Biolizard defeated" : "Out of rings"}</h2><p>${s.stage === "victory" ? "The anomaly is stable. Shadow’s task is complete." : "Collect scattered rings after a hit. Slide under energy balls and collect scattered rings after a hit."}</p><button class="primary wide" data-bio="${s.stage === "victory" ? "return" : "retry"}">${s.stage === "victory" ? "Return to Overworld" : "Try Again"}</button><button data-bio="${s.stage === "victory" ? "retry" : "return"}">${s.stage === "victory" ? "Play Again" : "Return to Overworld"}</button><button data-bio="quit">Save and Quit</button></main>`,
+        `<main class="dialog compact bio-dialog"><h2>${s.stage === "victory" ? "Biolizard defeated" : "Out of rings"}</h2><p>${s.stage === "victory" ? "The anomaly is stable. Shadow’s task is complete." : "Collect scattered rings after a hit. Slide under energy balls and collect scattered rings after a hit."}</p><button class="primary wide" data-bio="${s.stage === "victory" ? "return" : "retry"}">${s.stage === "victory" ? "Return to Overworld" : "Try Again"}</button><button data-bio="${s.stage === "victory" ? "retry" : "return"}">${s.stage === "victory" ? "Play Again" : "Return to Overworld"}</button><button data-action="encounters">Encounters</button><button data-bio="quit">Save and Quit</button></main>`,
       );
     }
   }

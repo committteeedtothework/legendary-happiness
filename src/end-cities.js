@@ -213,6 +213,7 @@ export function tickEndCities(g, api) {
   for (const site of nearbyEndCities(w, g.player.x, g.player.z, 72))
     for (const q of cityGuards(site)) {
       if (
+        s.cityPaused?.[site.id] ||
         s.cityDefeated.includes(q.id) ||
         g.entities.some((e) => e.id === q.id) ||
         !w.chunks.has(`${Math.floor(q.x / 16)},${Math.floor(q.z / 16)}`)

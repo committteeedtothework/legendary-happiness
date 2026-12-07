@@ -125,8 +125,10 @@ export function findInvasionSite(g) {
   }
   return null;
 }
-export function beginInvasion(g, site = findInvasionSite(g)) {
+export function beginInvasion(g, site) {
   const old = invasionState(g.world);
+  if(old?.phase==="ended"&&g.world.dimension==="overworld"){old.phase=old.endedPhase||"battle";delete old.endedPhase;old.created=(old.created||[]).filter(i=>(old.defeated||[]).includes(i));old.nextGrabTick=(g.tickCount||0)+1200;return true;}
+  site ??= findInvasionSite(g);
   if (
     g.world.dimension !== "overworld" ||
     (old && old.phase !== "waiting") ||

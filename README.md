@@ -1,3 +1,7 @@
+# DCSMCRAFT 2.37.1 — End Encounter
+
+Every entry in Pause → Summon Encounters now has an End Encounter option. Active arena pause/result screens link to the same menu. End unfinished fights without victory rewards, dismiss summoned portals, stop dances/trials and pause site defenders safely. Existing inventories, rewards, ledgers, models, Heaven and saved worlds remain compatible. See END-ENCOUNTERS.md.
+
 # DCSMCRAFT 2.37.0 — Jesus and Heaven
 
 Jesus Christ can occasionally appear when you look up into the open Overworld sky. A rare singleplayer Survival death may lead to a peaceful Heaven realm: stay and explore its cloud islands and gardens, or return through the welcome menu, golden arch or pause menu. Saves, death-loot rules, Keep Inventory and progression remain compatible. See HEAVEN.md. The reverted voxel update remains removed; existing arenas and custom models are unchanged.

@@ -128,7 +128,7 @@ export function beginTitanTrial(g, createEntity, { summoned = false } = {}) {
   const s = incursionAcrossRealms(g);
   if (
     !s ||
-    s.trial ||
+    (s.trial&&s.trial.phase!=="cancelled") ||
     g.dimension !== "overworld" ||
     (g.mode !== "survival" && !summoned) ||
     (g.multiplayer?.isGuest||(g.multiplayer?.connected&&!g.multiplayer.sharedRealm)) ||
@@ -140,7 +140,8 @@ export function beginTitanTrial(g, createEntity, { summoned = false } = {}) {
     g.world.seed,
     "cinderwild",
   ));
-  const arena = findTrialSite(state.world, s);
+  const restarting=s.trial?.phase==="cancelled";
+  const arena = restarting?s.trial.arena:findTrialSite(state.world, s);
   if (!arena) {
     delete s.grab;
     delete g.player.riftGrip;
@@ -160,7 +161,8 @@ export function beginTitanTrial(g, createEntity, { summoned = false } = {}) {
     bossHP: TITAN_HP,
   });
   delete s.grab;
-  buildTrialArena(state.world, t);
+  if(!restarting)buildTrialArena(state.world, t);
+  else state.entities=state.entities.filter(e=>e.id!==t.bossId);
   selectRealm(g, "cinderwild");
   const e = createEntity(g, "mad_titan", arena.x, arena.z - 5, t.bossId);
   Object.assign(e, {
@@ -221,19 +223,19 @@ export function recordTitanDeath(g, e) {
   g.audio?.tone?.("rune");
   return true;
 }
-export function useTrialExit(g, target) {
+export function useTrialExit(g, target, {cancel=false}={}) {
   const t = activeTrial(g);
   if (
     !t ||
     g.dimension !== "cinderwild" ||
-    !target ||
+    (!cancel&&(!target ||
     target.x !== t.arena.x ||
     target.y !== t.arena.y + 1 ||
     target.z !== t.arena.z + 15 ||
-    g.world.get(target.x, target.y, target.z) !== B.trial_exit
+    g.world.get(target.x, target.y, target.z) !== B.trial_exit))
   )
     return false;
-  if (
+  if (!cancel&&
     Math.hypot(
       g.player.x - target.x - 0.5,
       g.player.y + 1.5 - target.y - 0.5,
@@ -241,7 +243,7 @@ export function useTrialExit(g, target) {
     ) > 4.5
   )
     return true;
-  if (t.phase !== "victory") {
+  if (t.phase !== "victory"&&!cancel) {
     g.ui?.toast?.(
       "The return rune is sealed. Defeat A Mad Titan; bullets cannot hurt it.",
     );
@@ -291,7 +293,8 @@ export function useTrialExit(g, target) {
     );
     return true;
   }
-  t.phase = "escaped";
+  t.phase = cancel&&t.phase!=="victory"?"cancelled":"escaped";
+  if(cancel){const state=g.realms.cinderwild;state.entities=state.entities.filter(e=>e.id!==t.bossId);}
   placePlayer(g, { ...point, yaw: t.return.yaw, pitch: t.return.pitch });
   g.ui?.announce?.(
     "ESCAPED CINDERWORLD",
@@ -427,4 +430,10 @@ export function tickRiftTrial(g, createEntity) {
     }
   }
   return false;
+}
+
+export function endTitanTrial(g){
+ const t=activeTrial(g);if(!t||g.dimension!=="cinderwild")return false;
+ useTrialExit(g,null,{cancel:true});
+ return g.dimension==="overworld"&&["cancelled","escaped"].includes(t.phase);
 }
