@@ -1,3 +1,18 @@
+# Working preferences
+
+Inspect the existing implementation and its callers before making changes.
+Preserve working mechanics and reuse functioning systems. Keep fixes focused
+and avoid unnecessary rewrites or placeholders.
+
+Maintain compatibility with existing world saves and check for regressions in
+related systems. Test through the normal player entry points before declaring
+work complete. Identify known bugs, unfinished features and verification gaps
+that affect the requested work. Prioritize mechanical accuracy, graphical
+fidelity and performance.
+
+Keep progress updates brief and save them for when work is close to finished.
+Flag blockers promptly when they need the user's attention.
+
 # Current user scope
 
 Only change the Giganto boss encounter unless the user explicitly authorizes
