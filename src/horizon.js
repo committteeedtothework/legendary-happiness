@@ -9,6 +9,7 @@ import { VILLAGE_STYLES } from "./village-styles.js";
 import { FACES } from "./mesher.js";
 import { blockArtUV } from "./block-art.js";
 import { ruinedPortalBlocks, visibleRuinedPortal } from "./ruined-portals.js";
+import { woodFor } from "./edition-generation.js";
 import { DETAIL_RADIUS, FULL_DETAIL_RADIUS, terrainPriority } from "./terrain-distance.js";
 // Far tiles sample height fields directly: no 98,304-byte voxel chunk allocations,
 // cave simulation or container generation. Two batched meshes cover a 64×64 tile.
@@ -144,8 +145,15 @@ export function meshHorizon(
         if (!tree || sample(x, z).palm) continue;
         const { ground, height } = tree;
         const top = ground + height;
-        const log = past ? B.cycad_log : tree.log;
-        const leaf = past ? B.cycad_leaves : tree.leaf;
+        let log = past ? B.cycad_log : tree.log;
+        let leaf = past ? B.cycad_leaves : tree.leaf;
+        if (!past && world.generationVersion >= 16 && log === B.log) {
+          const wood = woodFor(world, wx, wz, sample(x, z).biome);
+          if (wood !== "oak") {
+            log = B[`${wood}_log`] ?? log;
+            leaf = B[`${wood}_leaves`] ?? leaf;
+          }
+        }
         const edited = world.edits?.get(`${wx},${ground + 1},${wz}`);
         if (edited !== undefined && edited !== log) continue;
         const base = Math.min(ground, sample(Math.floor(x / step) * step, Math.floor(z / step) * step).h);

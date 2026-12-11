@@ -2,6 +2,7 @@
 // arena sources are still verified against the existing preservation baselines.
 export const terrainStreamingAuthorized = new Set([
   "src/biomes.js",
+  "src/edition-generation.js",
   "src/era-world.js",
   "src/graphics.js",
   "src/horizon.js",

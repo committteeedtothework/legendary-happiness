@@ -5,6 +5,8 @@ import { Renderer, buildGeometry } from "../src/renderer.js";
 import { World } from "../src/world.js";
 import { ATLAS_COLS, ATLAS_ROWS, MIN_Y } from "../src/data.js";
 import { overworldTreeAt } from "../src/biomes.js";
+import { B } from "../src/data.js";
+import { blockArtTile } from "../src/block-art.js";
 import { meshHorizon, terrainPlan } from "../src/horizon.js";
 import { installTerrainPreview } from "../src/terrain-streaming.js";
 import { coveredTerrainEntry, drainTerrainResults, surfaceMeshRequired } from "../src/terrain-stream.js";
@@ -104,11 +106,12 @@ test("canonical trees keep the same trunk position and height in both distant de
   for (let z = 0; z < 64 && !anchor; z++)
     for (let x = 0; x < 64 && !anchor; x++) {
       const tree = overworldTreeAt(world, x, z);
-      if (tree && world.get(x, tree.ground + tree.height, z) === tree.log)
+      if (tree && world.get(x, tree.ground + tree.height, z) === B.dark_oak_log)
         anchor = { ...tree, x, z };
     }
   assert.ok(anchor);
-  const { x, z, ground, height, log } = anchor;
+  const { x, z, ground, height } = anchor;
+  const tile = blockArtTile(B.dark_oak_log, 2, "renewed");
   for (const step of [2, 8]) {
     const [solid] = meshHorizon(world, 0, 0, { step });
     let found = false;
@@ -117,7 +120,7 @@ test("canonical trees keep the same trunk position and height in both distant de
       const u = Math.floor(solid.uv[i * 2] * ATLAS_COLS);
       const v = Math.floor((1 - solid.uv[i * 2 + 1]) * ATLAS_ROWS);
       if (px === x && py === ground + height + 1 && pz === z &&
-          Math.floor((v * ATLAS_COLS + u) / 3) === log) found = true;
+          v * ATLAS_COLS + u === tile) found = true;
     }
     assert.ok(found, `Generated trunk is visible at step ${step}`);
   }

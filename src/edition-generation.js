@@ -11,7 +11,7 @@ const woodByBiome = {
   snowy_taiga: ["spruce"],
   swamp: ["mangrove"],
 };
-function woodFor(w, x, z, biome) {
+export function woodFor(w, x, z, biome) {
   const a = woodByBiome[biome] || ["oak"];
   return a[
     Math.min(
