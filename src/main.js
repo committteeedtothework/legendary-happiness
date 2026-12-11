@@ -874,14 +874,20 @@ class Game {
       return;
     }
     this.pointerLockFallback = false;
+    const canvas = this.renderer.gl.domElement;
+    canvas.style.cursor = "";
+    if (typeof canvas.requestPointerLock !== "function") {
+      this.useUnlockedMouse();
+      return;
+    }
+    // Preparing a world can outlast the menu click's activation. The canvas
+    // already retries capture on its next click, with a fresh user gesture.
+    if (navigator.userActivation?.isActive === false) {
+      if (!this.store.temporary) this.ui.toast("Click the game to capture the mouse.");
+      return;
+    }
     this.lockRequested = true;
-    this.renderer.gl.domElement.style.cursor = "";
     try {
-      const canvas = this.renderer.gl.domElement;
-      if (typeof canvas.requestPointerLock !== "function") {
-        this.useUnlockedMouse();
-        return;
-      }
       const result = canvas.requestPointerLock();
       result?.catch(() => this.useUnlockedMouse());
     } catch {
@@ -897,7 +903,7 @@ class Game {
     this.ui.toast(
       "Mouse capture unavailable. Move the mouse over the game to look. Escape pauses." +
         (this.store.temporary
-          ? " Saves are session-only; export before closing."
+          ? " Browser storage is blocked. Export a backup before closing."
           : ""),
       10000,
     );

@@ -40,13 +40,14 @@ for (const mode of ["survival", "creative"]) {
       z: dcsmcraft.player.z,
     }));
     await page.keyboard.down("KeyW");
-    await page.waitForTimeout(600);
-    await page.keyboard.up("KeyW");
-    const moved = await page.evaluate(
-      (p) => Math.hypot(dcsmcraft.player.x - p.x, dcsmcraft.player.z - p.z),
-      before,
-    );
-    expect(moved).toBeGreaterThan(0.1);
+    try {
+      await page.waitForFunction(
+        (p) => Math.hypot(dcsmcraft.player.x - p.x, dcsmcraft.player.z - p.z) > 0.1,
+        before,
+      );
+    } finally {
+      await page.keyboard.up("KeyW");
+    }
     await page.evaluate(() => dcsmcraft.openInventory("personal"));
     await expect(page.locator(mode === "creative" ? ".creative-catalog" : ".inventory-window")).toBeVisible();
     const id = await page.evaluate(async () => {
