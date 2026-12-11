@@ -7,7 +7,7 @@ import { B, BLOCKS, RECIPES, SMELTS, FUELS, makeStack } from "../src/data.js";
 import { hashSeed } from "../src/random.js";
 import { Inventory } from "../src/inventory.js";
 import { meshChunk } from "../src/mesher.js";
-import { frameDue, easeAngle, particleCount } from "../src/graphics.js";
+import { FramePacer, easeAngle, particleCount } from "../src/graphics.js";
 import { FirstPersonAnimator } from "../src/animation.js";
 import { VOICE_PROFILES, voiceSamples } from "../src/voices.js";
 test("all thirteen biomes occur with bounded terrain, ridges and ocean floors in deterministic climate fields", () => {
@@ -144,19 +144,24 @@ test("mesher caches biome tint per column and blend/color controls change shadin
   assert.deepEqual(on[0].position, blended[0].position);
   assert.notDeepEqual(on[0].color, off[0].color);
 });
-test("FPS pacing respects chosen caps and free rendering without changing clock state", () => {
-  for (const limit of [30, 60, 120]) {
-    let last,
-      count = 0;
-    for (let now = 0; now < 1000; now += 1000 / 240)
-      if (frameDue(now, last, limit)) {
-        last = now;
-        count++;
-      }
-    assert.ok(count <= limit + 1 && count >= limit - 1);
+test("frame caps retain their cadence on displays with non-divisible refresh rates", () => {
+  for (const [refresh, limit] of [[60, 30], [120, 60], [144, 30], [144, 60], [165, 120], [60, 144]]) {
+    const pacer = new FramePacer();
+    let count = 0;
+    for (let frame = 0; frame < refresh * 10; frame++) {
+      if (pacer.due(frame * 1000 / refresh, limit)) count++;
+    }
+    assert.ok(Math.abs(count - Math.min(refresh, limit) * 10) <= 1,
+      `${refresh} Hz, ${limit} FPS cap produced ${count / 10} FPS`);
   }
-  assert.equal(frameDue(1, 0, 0), true);
-  assert.equal(frameDue(1, 0, 30), false);
+  const pacer = new FramePacer();
+  assert.equal(pacer.due(0, 30), true);
+  assert.equal(pacer.due(10, 30), false);
+  assert.equal(pacer.due(10, 60), true);
+  assert.equal(pacer.due(1000, 60), true);
+  assert.equal(pacer.due(1001, 60), false);
+  assert.equal(pacer.due(1001, 0), true);
+  assert.equal(pacer.due(1002, 0), true);
 });
 test("angle smoothing follows the shortest wrap and particle levels are real budgets", () => {
   const a = easeAngle(Math.PI - 0.01, -Math.PI + 0.01, 0.5);

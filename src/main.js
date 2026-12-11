@@ -8,7 +8,7 @@ import {loadWorldOnce} from './world-load.js';
 import {danceLocked} from './verity-simulation.js';
 import {FriendsClient} from "./friends-client.js";
 import {combatTargets} from "./pvp.js";
-import {normalizeWorldRules,ruleEnabled} from "./world-rules.js";
+import {normalizeWorldRules,ruleEnabled,blocksFallDamage,respawnExperience} from "./world-rules.js";
 import {useOffhand,swapHands,withOffhand,shieldMelee,shouldUseOffhand} from "./offhand.js";
 import {dragoonHead} from "./end-hitboxes.js";
 import {useEndItem} from "./end-runtime.js";
@@ -66,7 +66,7 @@ import { Multiplayer } from "./multiplayer.js";
 import { launchSeeker } from "./seeker.js";
 import { restoreWeather, setWeather } from "./weather.js";
 import { SKINS } from "./skins.js";
-import { frameDue, effectiveFrameLimit, VIDEO_CHOICES } from "./graphics.js";
+import { FramePacer, effectiveFrameLimit, VIDEO_CHOICES } from "./graphics.js";
 import {
   extractRelic,
   resetExtraction,
@@ -212,6 +212,7 @@ function readSettings() {
 class Game {
   constructor() {
     this.settings = readSettings();
+    this.framePacer = new FramePacer();
     this.devStands =
       typeof __DCSMCRAFT_DEV__ !== "undefined" && __DCSMCRAFT_DEV__;
     this.standProjectiles = [];
@@ -938,7 +939,7 @@ class Game {
     if (this.multiplayer?.isGuest && this.mode === "survival") return;
     const p = this.player;
     if(p.multiplayerAway)return;
-    if(cause==="fall" && !force && this.rules?.fallDamage===false)return;
+    if (blocksFallDamage(this, cause, force)) return;
     if ((this.mode === "creative" && !force) || p.health <= 0 || p.hurt > 0)
       return;
     amount=shieldMelee(this,amount,cause,source);
@@ -1008,7 +1009,7 @@ class Game {
         clear = true;
         break;
       }
-    const respawnXP = preserveXP ? this.player.xp : 0;
+    const respawnXP = respawnExperience(this, this.player, preserveXP);
     const standData = this.player.standData,
       achievements = achievementState(this.player),
       aquaticId = this.player.aquaticId,
@@ -1608,15 +1609,9 @@ class Game {
   }
   animate(now) {
     requestAnimationFrame((t) => this.animate(t));
-    if (
-      !frameDue(
-        now,
-        this.lastFrame,
-        effectiveFrameLimit(this.settings, this.ui.screen),
-      )
-    )
+    if (!this.framePacer.due(now, effectiveFrameLimit(this.settings, this.ui.screen)))
       return;
-    const realFrameSeconds = (now - (this.lastFrame || now)) / 1000;
+    const realFrameSeconds = (now - (this.lastFrame ?? now)) / 1000;
     const dt = Math.min(0.1, realFrameSeconds);
     this.lastFrame = now;
     this.elapsed += dt;

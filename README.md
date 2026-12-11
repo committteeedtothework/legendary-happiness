@@ -1,3 +1,9 @@
+# DCSMCRAFT 2.37.2 — World reliability and smoother frame pacing
+
+The Fall Damage rule now applies to real landings. Keep Inventory retains XP when you respawn, including in co-op and Cinderworld trials. Frame limits track their intended cadence across display refresh rates. World backups still open as JSON, and large exports use standard gzip when available. Import accepts either format up to 128 MiB of JSON.
+
+Supplied assets, the four texture packs, and existing world data remain compatible. Further work includes profiling terrain streaming in heavily edited worlds and testing on native Windows and physical devices.
+
 # DCSMCRAFT 2.37.1 — End Encounter
 
 Every entry in Pause → Summon Encounters now has an End Encounter option. Active arena pause/result screens link to the same menu. End unfinished fights without victory rewards, dismiss summoned portals, stop dances/trials and pause site defenders safely. Existing inventories, rewards, ledgers, models, Heaven and saved worlds remain compatible. See END-ENCOUNTERS.md.

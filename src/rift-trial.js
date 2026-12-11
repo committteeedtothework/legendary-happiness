@@ -1,3 +1,4 @@
+import { respawnExperience } from "./world-rules.js";
 import {requireEraDimension} from "./era-rules.js";
 import { preserveAchievements } from "./achievements.js";
 // Persistent, single-player incursion trial. The arena is an edited area of the
@@ -187,7 +188,8 @@ export function respawnInTrial(g) {
   const t = activeTrial(g);
   if (!t || g.dimension !== "cinderwild") return false;
   const standData = g.player.standData;
-  g.player = preserveAchievements(g.player,createPlayer(checkpoint(t)));
+  const xp = respawnExperience(g, g.player);
+  g.player = preserveAchievements(g.player, createPlayer(checkpoint(t), { xp }));
   if (standData) {
     g.player.standData = standData;
     standData.summoned = false;

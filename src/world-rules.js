@@ -37,3 +37,13 @@ export function parseRule(key, value) {
     throw Error("Use true or false.");
   return { name, value: value === undefined ? undefined : value === "true" };
 }
+
+
+export function blocksFallDamage(game, cause, force = false) {
+  return !force && (cause === "fall" || cause === "a fall") &&
+    !ruleEnabled(game, "fallDamage");
+}
+
+export function respawnExperience(game, player, preserve = false) {
+  return preserve || ruleEnabled(game, "keepInventory") ? player.xp ?? 0 : 0;
+}

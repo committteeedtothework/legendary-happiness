@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { test, expect } from "@playwright/test";
 import { createReadStream, readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -275,4 +276,132 @@ test("a newer live export and overlapping game saves do not return an older snap
   await expect(page.locator("#save-status")).toContainText("SAVE FAILED");
   await page.evaluate(() => dcsmcraft.save());
   await expect(page.locator("#storage-warning")).toBeHidden();
+});
+
+test("the world menu imports old JSON and large gzip backups, and real falls and respawns obey world rules", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "dcsmcraft-settings",
+      JSON.stringify({
+        renderDistance: 2,
+        graphics: 1,
+        distantTerrain: false,
+        volume: 0,
+        musicEnabled: false,
+        frameLimit: 30,
+      }),
+    );
+  });
+  await page.goto(origin);
+  await page.locator('[data-action="worlds"]').click();
+  const backup = {
+    format: 1,
+    id: "historical-world",
+    name: "Old JSON",
+    seed: "Wildflower",
+    mode: "survival",
+    difficulty: "normal",
+    generationVersion: 16,
+    time: 6000,
+    spawn: { x: 8.5, y: 161, z: 8.5 },
+    player: { x: 8.5, y: 161, z: 8.5, xp: 27, pitch: 0, yaw: 0 },
+    inventory: {
+      slots: [{ id: "stone", count: 4 }],
+      offhand: [{ id: "torch", count: 3 }],
+    },
+    edits: { "8,160,8": B.stone, "9,160,8": B.planks },
+    rules: {
+      keepInventory: true,
+      fallDamage: false,
+      doMobSpawning: false,
+      naturalRegeneration: false,
+    },
+    realms: {
+      cinderwild: { generationVersion: 16, edits: { "1,65,2": B.cobble } },
+    },
+  };
+  await page.locator("#import-world").setInputFiles({
+    name: "old-world.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  const old = page.locator(".world-row").filter({ hasText: "Old JSON" });
+  await expect(old).toHaveCount(1);
+  await page.locator("#import-world").setInputFiles({
+    name: "large-world.json.gz",
+    mimeType: "application/gzip",
+    buffer: gzipSync(
+      JSON.stringify({
+        ...backup,
+        name: "Large gzip",
+        historicalMetadata: " ".repeat(21 * 1024 * 1024),
+      }),
+    ),
+  });
+  const large = page.locator(".world-row").filter({ hasText: "Large gzip" });
+  await expect(large).toHaveCount(1);
+  expect(
+    await old.locator('[data-action="load"]').getAttribute("data-id"),
+  ).not.toBe(
+    await large.locator('[data-action="load"]').getAttribute("data-id"),
+  );
+  await large.locator('[data-action="load"]').click();
+  await page.waitForFunction(() => dcsmcraft.active && dcsmcraft.running);
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        xp: dcsmcraft.player.xp,
+        offhand: dcsmcraft.inventory.offhand[0]?.count,
+        archive: dcsmcraft.realms.cinderwild.world.get(1, 65, 2),
+      })),
+    )
+    .toEqual({ xp: 27, offhand: 3, archive: B.cobble });
+
+  for (const enabled of [false, true]) {
+    await page.evaluate((enabled) => {
+      const game = dcsmcraft;
+      game.rules.fallDamage = enabled;
+      game.player.health = 20;
+      game.player.hurt = 0;
+      Object.assign(game.player, {
+        x: 8.5,
+        y: 171,
+        z: 8.5,
+        fallStart: 171,
+        vy: 0,
+        vx: 0,
+        vz: 0,
+        onGround: false,
+      });
+    }, enabled);
+    await page.waitForFunction(
+      () => dcsmcraft.player.onGround && dcsmcraft.player.y < 162,
+    );
+    const health = await page.evaluate(() => dcsmcraft.player.health);
+    if (enabled) expect(health).toBeLessThan(20);
+    else expect(health).toBe(20);
+  }
+
+  await page.evaluate(() => {
+    const game = dcsmcraft;
+    game.heaven.random = () => 0.99;
+    game.player.hurt = 0;
+    game.damage(100, "the void", true);
+  });
+  await page.getByRole("button", { name: "Respawn", exact: true }).click();
+  await page.waitForFunction(
+    () => dcsmcraft.running && dcsmcraft.player.health > 0,
+  );
+  expect(
+    await page.evaluate(() => ({
+      xp: dcsmcraft.player.xp,
+      stone: dcsmcraft.inventory.slots[0]?.count,
+      offhand: dcsmcraft.inventory.offhand[0]?.count,
+    })),
+  ).toEqual({ xp: 27, stone: 4, offhand: 3 });
+  expect(errors).toEqual([]);
 });

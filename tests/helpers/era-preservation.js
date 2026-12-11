@@ -1,3 +1,4 @@
+import { gamePolishAuthorized } from "./game-polish-authorized.js";
 import {encounterEndAuthorized} from "./encounter-end-preservation.js";
 import {heavenAuthorized} from "./heaven-preservation.js";
 import { readFileSync } from "node:fs";
@@ -33,6 +34,7 @@ export function withoutEraData(k, v) {
 // Every 2.33 exported content value is separately fingerprinted, and untouched
 // assets and Titan/Biolizard simulation files retain their original hashes.
 export const eraAuthorized = new Set([
+ ...gamePolishAuthorized,
  ...encounterEndAuthorized,
  ...heavenAuthorized,
  "src/item-model-icons.js",

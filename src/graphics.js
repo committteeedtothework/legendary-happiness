@@ -163,8 +163,22 @@ export const VIDEO_CHOICES = Object.fromEntries(
     .filter((f) => Array.isArray(f[2]))
     .map((f) => [f[0], f[2]]),
 );
-export function frameDue(now, last, limit) {
-  return !limit || last === undefined || now - last >= 1000 / limit - 0.5;
+export class FramePacer {
+  due(now, limit) {
+    if (!limit || this.limit !== limit || this.deadline === undefined) {
+      this.limit = limit;
+      this.deadline = limit ? now + 1000 / limit : undefined;
+      return true;
+    }
+    if (now + 0.5 < this.deadline) return false;
+    const interval = 1000 / limit;
+    // Keep the fractional phase of the cap across refreshes. Drop missed
+    // deadlines after a stall rather than rendering a burst to catch up.
+    this.deadline = now - this.deadline >= interval
+      ? now + interval
+      : this.deadline + interval;
+    return true;
+  }
 }
 export function effectiveFrameLimit(settings, screen) {
   const game = settings.frameLimit || 0,

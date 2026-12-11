@@ -1,7 +1,7 @@
 import {danceLocked} from './verity-simulation.js';
 import {recordPeerAction} from "./multiplayer-animation.js";
 import {updateTrickster} from "./matthew.js";
-import {ruleEnabled} from "./world-rules.js";
+import {ruleEnabled,blocksFallDamage,respawnExperience} from "./world-rules.js";
 import {shieldMelee} from "./offhand.js";
 import {sortBackpack,dropCursorStack} from "./inventory-qol.js";
 import { achievementState, recordAchievement, scanAchievements } from "./achievements.js";
@@ -98,7 +98,7 @@ export function damagePeer(session, peer, amount, cause, force = false, source =
     p.hurt > 0
   )
     return;
-  if(cause==="fall"&&!force&&!ruleEnabled(session.game,"fallDamage"))return;
+  if (blocksFallDamage(session.game, cause, force)) return;
   amount=shieldMelee(ctx,amount,cause,source);
   if(amount<=0)return;
   p.health = Math.max(
@@ -312,6 +312,7 @@ export function respawnPeer(session, peer) {
   peer.player = createPlayer(clear ? point : g.world.findSpawn(), {
     achievements,
     aquaticId,
+    xp: respawnExperience(g, peer.player),
   });
   peer.player.multiplayerStats=multiplayerStats;
   if (standData) {

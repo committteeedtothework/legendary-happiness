@@ -1,3 +1,4 @@
+import { decodeWorldBackup, encodeWorldBackup } from "./world-backup.js";
 import { ENCOUNTERS, encounterUnavailable, summonEncounter, encounterEndUnavailable, endEncounter } from "./encounter-catalog.js";
 import { browseWorlds } from "./world-browser.js";
 import {openWorldRules} from "./world-rules-ui.js";
@@ -738,7 +739,7 @@ export class UI {
   async worlds() {
     this.setScreen(
       "worlds",
-      `${this.header()}<main class="dialog list-dialog"><div class="dialog-top"><button class="close" data-action="title" aria-label="Close">×</button></div><h2>Your Worlds</h2><p class="muted">Saved on this device. Export a backup before clearing browser data.</p><div class="world-browser-controls"><input id="world-search" type="search" aria-label="Search worlds or seeds" placeholder="Search worlds or seeds" value="${esc(this.worldQuery || "")}" autocomplete="off"><select id="world-sort" aria-label="Sort worlds"><option value="recent" ${this.worldOrder !== "name" ? "selected" : ""}>Recently played</option><option value="name" ${this.worldOrder === "name" ? "selected" : ""}>Name</option></select></div><div id="world-list" class="world-list">Loading worlds…</div><div class="world-list-actions"><button class="primary" data-action="create">Create New World</button><label class="import-button">Import backup<input id="import-world" type="file" accept="application/json,.json" hidden/></label></div></main>`,
+      `${this.header()}<main class="dialog list-dialog"><div class="dialog-top"><button class="close" data-action="title" aria-label="Close">×</button></div><h2>Your Worlds</h2><p class="muted">Saved on this device. Export a backup before clearing browser data.</p><div class="world-browser-controls"><input id="world-search" type="search" aria-label="Search worlds or seeds" placeholder="Search worlds or seeds" value="${esc(this.worldQuery || "")}" autocomplete="off"><select id="world-sort" aria-label="Sort worlds"><option value="recent" ${this.worldOrder !== "name" ? "selected" : ""}>Recently played</option><option value="name" ${this.worldOrder === "name" ? "selected" : ""}>Name</option></select></div><div id="world-list" class="world-list">Loading worlds…</div><div class="world-list-actions"><button class="primary" data-action="create">Create New World</button><label class="import-button">Import backup<input id="import-world" type="file" accept="application/json,application/gzip,.json,.gz" hidden/></label></div></main>`,
     );
     this.worldEntries = null;
     const version = this.screenVersion;
@@ -788,45 +789,7 @@ export class UI {
   }
   async importWorld(file) {
     try {
-      if (file.size > 20 * 1024 * 1024)
-        throw new Error("The backup is larger than 20 MB.");
-      const data = JSON.parse(await file.text());
-      if (
-        data.format !== 1 ||
-        typeof data.seed !== "string" ||
-        !data.player ||
-        !data.inventory ||
-        !data.edits ||
-        !["survival", "creative"].includes(data.mode)
-      )
-        throw new Error("This is not a supported DCSMCRAFT backup.");
-      for (const s of [
-        ...(data.inventory.slots || []),
-        ...(data.inventory.craft || []),
-        ...(data.inventory.equipment || []),
-        data.inventory.cursor,
-      ])
-        if (
-          s &&
-          (!ITEMS[s.id] ||
-            !Number.isInteger(s.count) ||
-            s.count < 1 ||
-            s.count > ITEMS[s.id].stack)
-        )
-          throw new Error("Invalid inventory in backup.");
-      for (const [pos, id] of Object.entries(data.edits))
-        if (
-          !/^-?\d+,-?\d+,-?\d+$/.test(pos) ||
-          !Number.isInteger(id) ||
-          !BLOCKS[id]
-        )
-          throw new Error("Invalid terrain edits in backup.");
-      if (
-        ![data.player.x, data.player.y, data.player.z, data.time].every(
-          Number.isFinite,
-        )
-      )
-        throw new Error("Invalid player data in backup.");
+      const data = await decodeWorldBackup(file);
       data.id = uniqueId();
       data.name = String(data.name || "Imported world").slice(0, 48);
       const outcome = await this.game.store.save(data);
@@ -845,12 +808,11 @@ export class UI {
   async exportWorld(id) {
     try {
       const data = await exportWorldState(this.game, id),
-        url = URL.createObjectURL(
-          new Blob([JSON.stringify(data)], { type: "application/json" }),
-        ),
+        { blob, extension } = await encodeWorldBackup(data),
+        url = URL.createObjectURL(blob),
         a = document.createElement("a");
       a.href = url;
-      a.download = `dcsmcraft-${data.name.replace(/[^a-z0-9]/gi, "-")}.json`;
+      a.download = `dcsmcraft-${String(data.name || "world").replace(/[^a-z0-9]/gi, "-")}${extension}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       this.toast("World backup exported.");

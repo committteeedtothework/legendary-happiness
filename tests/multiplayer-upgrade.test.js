@@ -4,7 +4,7 @@ import { fixture } from "./multiplayer-fixture.js";
 import { normalizeWorldRules } from "../src/world-rules.js";
 import { runOwnerCommand } from "../src/chat.js";
 import { damagePvP, pvpActors } from "../src/pvp.js";
-import { damagePeer, peerSave } from "../src/coop-survival.js";
+import { damagePeer, peerSave, respawnPeer } from "../src/coop-survival.js";
 import { makeStack, B } from "../src/data.js";
 import { selectRealm } from "../src/realms.js";
 import { arenaFrame } from "../src/multiplayer-arena.js";
@@ -127,8 +127,11 @@ test("custom PvP range caps, death attribution, drops, keepInventory and away sa
   peer.player.hurt = 0;
   g.rules.keepInventory = true;
   peer.inventory.slots[0] = makeStack("diamond", 4);
+  peer.player.xp = 19;
   damagePeer(session, peer, 99, "test");
   assert.equal(peer.inventory.slots[0].count, 4);
+  assert.equal(respawnPeer(session, peer), true);
+  assert.equal(peer.player.xp, 19);
   peer.player.multiplayerAway = true;
   assert.equal(peerSave(peer).player.multiplayerAway, undefined);
 });
@@ -321,9 +324,10 @@ test("Fall Damage rule applies equally to host-validated guests", () => {
   const { game, peer, session } = fixture();
   game.rules = { fallDamage: false };
   damagePeer(session, peer, 8, "fall");
+  damagePeer(session, peer, 8, "a fall");
   assert.equal(peer.player.health, 20);
   game.rules.fallDamage = true;
-  damagePeer(session, peer, 8, "fall");
+  damagePeer(session, peer, 8, "a fall");
   assert.equal(peer.player.health, 12);
 });
 

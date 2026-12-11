@@ -226,3 +226,9 @@ defenders defeated, unlock guarded loot or reset existing one-time ledgers. Keep
 already earned rewards, inventories, world edits, models, choreography, media,
 Heaven, main and the deployed mobile build unchanged. Required lifecycle hooks,
 UI, tests, desktop builds and the ongoing separate release workflow are in scope.
+
+
+The 2.37.2 general improvement pass targets verified player-facing issues in
+Survival rules, frame pacing and world backups. Keep changes compatible with
+existing saves and retain the established artwork, encounter mechanics and
+versions. Separate desktop builds and release publishing remain authorized.

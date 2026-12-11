@@ -313,10 +313,13 @@ test("death respawn and out-of-bounds recovery retain the arena and damaged boss
   const g = fixture(),
     t = trial(g);
   boss(g).hp = 180;
+  g.rules = { keepInventory: true };
+  g.player.xp = 28;
   g.player.health = 0;
   assert.equal(respawnInTrial(g), true);
   assert.equal(g.dimension, "cinderwild");
   assert.equal(g.player.health, 20);
+  assert.equal(g.player.xp, 28);
   assert.equal(boss(g).hp, 180);
   g.player.x = t.arena.x + 50;
   tickRiftTrial(g, createEntity);
