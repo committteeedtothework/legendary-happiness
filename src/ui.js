@@ -1006,7 +1006,8 @@ export class UI {
   back() {
     if(this.screen==="encounters"&&this.game.biolizard?.active){this.game.biolizard.pauseMenu();return;}
     if(this.screen==="encounters"&&this.game.giganto?.active){this.game.giganto.pauseMenu();return;}
-    if (this.screen === "loading" && this.game.loadingWorld) return;
+    if (this.screen === "loading" &&
+        (this.game.loadingWorld || this.creatingWorld || this.game.renderer.preparingView)) return;
     if (
       [
         "video",

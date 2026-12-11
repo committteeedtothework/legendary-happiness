@@ -41,6 +41,8 @@ test("creation and reopening draw the entire selected terrain plan before gamepl
   const progress = page.getByRole("progressbar", { name: "Terrain ready" });
   await expect(progress).toBeVisible();
   expect(await page.evaluate(() => !dcsmcraft.running)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(progress).toBeVisible();
   await page.waitForFunction(() => dcsmcraft.running && dcsmcraft.ui.screen === "play");
   await page.evaluate(async () => {
     const game = dcsmcraft;

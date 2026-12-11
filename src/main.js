@@ -852,7 +852,8 @@ class Game {
   }
   resume() {
     if (this.timeMachine?.busy) return;
-    if (this.ui.screen === "loading" && (this.loadingWorld || this.ui.creatingWorld)) return;
+    if (this.ui.screen === "loading" &&
+        (this.loadingWorld || this.ui.creatingWorld || this.renderer.preparingView)) return;
     if (this.multiplayer?.isGuest && !this.multiplayer.connected) {
       this.ui.toast(
         "The host is offline. Leave this session and rejoin with an invitation.",
