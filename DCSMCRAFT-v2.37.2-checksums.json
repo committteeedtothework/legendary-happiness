@@ -1,0 +1,30 @@
+{
+  "DCSMCRAFT-2.37.2-Portable.exe": {
+    "bytes": 237411728,
+    "sha256": "92971752b3e44a8d9abe52b4a31ab2dcefae9fcf6eb7dc710d4360460b134884"
+  },
+  "DCSMCRAFT-Browser-2.37.2.zip": {
+    "bytes": 129563466,
+    "sha256": "b871ed38115aedb94ac0b9bd4e68dabd968e63a5d925cde23a6cf33b558db1a9"
+  },
+  "DCSMCRAFT-Windows-HTML-2.37.2.zip": {
+    "bytes": 129622451,
+    "sha256": "823f6def62e449aba805613f6b8fdb35f857d886b5c1fb94e7b01407518945f1"
+  },
+  "DCSMCRAFT-Windows-HTML-2.37.2-verification.json": {
+    "bytes": 355,
+    "sha256": "f10812c26554ad2319a28cd1e534a6933cd8a78ce37831646d98a34e4af33dea"
+  },
+  "dcsmcraft-source-v2.37.2.zip": {
+    "bytes": 131143561,
+    "sha256": "e7b398b751fd90f81cbe630f51ea83ca36b7920d06d93a35a232a54d2c89dbd0"
+  },
+  "DCSMCRAFT-Launcher-1.0.0-Portable.exe": {
+    "bytes": 112917839,
+    "sha256": "602a989e1f91a2a8f9275a02aef1162fd52ec46c59af3287da478ba12e0c6e3a"
+  },
+  "DCSMCRAFT-Verification-2.37.2.zip": {
+    "bytes": 79158,
+    "sha256": "bfdca9b585750de6d9d80a93666bd79a7a50a9ea6483fbc78c3127c15bbccb39"
+  }
+}
