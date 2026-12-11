@@ -1038,6 +1038,50 @@ svg {
   background: #213e33;
   color: var(--paper);
 }
+.world-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #e8eedb;
+  background: radial-gradient(ellipse at 50% 45%, #28413c 0%, #101e22 70%);
+}
+.world-loading h2 {
+  margin: 0;
+  font-size: clamp(20px, 4vw, 28px);
+}
+.world-load-map {
+  width: min(56vw, 48dvh, 288px);
+  aspect-ratio: 1;
+  padding: 14px;
+  background: #0d191d;
+  border: 1px solid #536a54;
+  image-rendering: pixelated;
+}
+.world-load-status,
+.world-loading progress {
+  width: min(76vw, 320px);
+}
+.world-load-status {
+  display: flex;
+  justify-content: space-between;
+  color: #c1cab5;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.world-loading progress {
+  height: 8px;
+  margin-top: -8px;
+  border: 0;
+  color: #aed185;
+  background: #0d191d;
+  accent-color: #aed185;
+}
+.world-loading progress::-webkit-progress-bar { background: #0d191d; }
+.world-loading progress::-webkit-progress-value { background: #aed185; }
 .loading-screen svg {
   width: 60px;
   animation: float 2s infinite;

@@ -5,6 +5,8 @@ import "./time-machine.css";
 import {TimeMachine,useTimeMachine} from "./time-machine.js";
 import {VerityEncounter} from './verity.js';
 import {loadWorldOnce} from './world-load.js';
+import { MAX_RENDER_DISTANCE } from "./terrain-distance.js";
+import { terrainPreparation } from "./terrain-streaming.js";
 import {danceLocked} from './verity-simulation.js';
 import {FriendsClient} from "./friends-client.js";
 import {combatTargets} from "./pvp.js";
@@ -142,7 +144,7 @@ function readSettings() {
     menuVolume: [0, 1],
     droppedItemDistance: [0.25, 1.5],
     blockEntityDistance: [16, 128],
-    renderDistance: [2, 24],
+    renderDistance: [2, MAX_RENDER_DISTANCE],
     graphics: [1, 5],
     brightness: [0, 1],
     mipmapLevels: [0, 4],
@@ -517,8 +519,11 @@ class Game {
     this.giganto.clear();
     this.multiplayer?.disconnect();
     if (this.multiplayer) this.multiplayer.isGuest = false;
-    this.ui.loading("Creating world…");
-    await new Promise((r) => setTimeout(r, 30));
+    this.running = false;
+    this.active = false;
+    this.resetControls();
+    const progress = this.ui.worldLoading("Creating world");
+    await new Promise((resolve) => setTimeout(resolve, 32));
     this.multiplayer?.restorePlayers();
     this.chat.lines = [];
     this.id = uniqueId();
@@ -564,8 +569,7 @@ class Game {
     this.lastAutoSave = this.elapsed;
     seedCreatures(this);
     this.renderer.setWorld(this.world);
-    this.renderer.loadAround(this.player.x, this.player.z, 2, 9);
-    this.active = true;
+    await this.prepareWorldView(progress);
     this.lastDeath = null;
     await this.save();
     this.ui.play();
@@ -580,14 +584,38 @@ class Game {
   loadWorld(id) {
     return loadWorldOnce(this, id, (worldId) => this.restoreSavedWorld(worldId));
   }
+  async prepareWorldView(progress) {
+    const { renderer, player } = this;
+    renderer.preparingView = true;
+    try {
+      let state;
+      do {
+        renderer.loadAround(player.x, player.z, this.settings.renderDistance);
+        state = terrainPreparation(renderer);
+        progress(state);
+        if (state.ready === state.entries.length && !renderer.jobs.size) break;
+        await new Promise((resolve) => setTimeout(resolve, 12));
+      } while (true);
+
+      // Draw through the normal world renderer under the loading overlay so
+      // spawn objects, terrain and already-available materials reach the GPU.
+      renderer.camera.position.set(player.x, player.y + playerEye(player), player.z);
+      this.active = true;
+      this.renderWorld(0, false);
+    } finally {
+      renderer.preparingView = false;
+      this.lastFrame = performance.now();
+    }
+  }
   async restoreSavedWorld(id) {
     this.running = false;
     this.resetControls();
     this.multiplayer?.disconnect();
     if (this.multiplayer) this.multiplayer.isGuest = false;
-    this.ui.loading("Loading world…");
+    const progress = this.ui.worldLoading("Loading world");
     try {
       const { data, recovered } = await this.store.load(id);
+      this.active = false;
       this.biolizard?.clear();
       this.verity?.clear();
     this.giganto.clear();
@@ -659,8 +687,7 @@ class Game {
         Object.assign(this.player,safeTimeArrival(this.world,this.spawn),{vx:0,vy:0,vz:0});
       }
       this.renderer.setWorld(this.world);
-      this.renderer.loadAround(this.player.x, this.player.z, 2, 9);
-      this.active = true;
+      await this.prepareWorldView(progress);
       this.giganto.load(data.giganto);
       this.biolizard.load(data.biolizard);
       restoreTitanAchievements(this,data.giganto);
@@ -1609,6 +1636,7 @@ class Game {
   }
   animate(now) {
     requestAnimationFrame((t) => this.animate(t));
+    if (this.renderer.preparingView) return;
     if (!this.framePacer.due(now, effectiveFrameLimit(this.settings, this.ui.screen)))
       return;
     const realFrameSeconds = (now - (this.lastFrame ?? now)) / 1000;
@@ -1736,14 +1764,30 @@ class Game {
       );
       this.renderer.camera.lookAt(vista.x - 9, vista.y + 1, vista.z - 10);
     }
-    this.renderer.setHeld(this.inventory.held?.id, this.inventory.held);
-    this.renderer.setArmor(this.inventory.equipment);
-    this.renderer.updateTarget(this.running ? this.target : null, this.mining);
     const visualActive =
       this.active &&
       (this.running ||
         this.multiplayer?.connected ||
         ["inventory", "trading", "enchanting"].includes(this.ui.screen));
+    this.renderWorld(dt, visualActive);
+    this.multiplayer?.watch.capture(now);
+    this.ui.frame();
+    this.jukebox.update();
+    this.chat.frame();
+    this.prompts?.frame();
+    if (
+      this.ui.screen === "inventory" &&
+      this.elapsed - (this.lastInvUpdate || 0) > 0.2
+    ) {
+      this.lastInvUpdate = this.elapsed;
+      this.ui.refreshInventory();
+    }
+  }
+  renderWorld(dt, visualActive) {
+    const p = this.player;
+    this.renderer.setHeld(this.inventory.held?.id, this.inventory.held);
+    this.renderer.setArmor(this.inventory.equipment);
+    this.renderer.updateTarget(this.running ? this.target : null, this.mining);
     this.visualTime = (this.visualTime || 0) + (visualActive ? dt : 0);
     this.renderer.syncEntities(
       this.entities,
@@ -1774,18 +1818,6 @@ class Game {
       underwater: p.underwater,
       animating: this.running,
     });
-    this.multiplayer?.watch.capture(now);
-    this.ui.frame();
-    this.jukebox.update();
-    this.chat.frame();
-    this.prompts?.frame();
-    if (
-      this.ui.screen === "inventory" &&
-      this.elapsed - (this.lastInvUpdate || 0) > 0.2
-    ) {
-      this.lastInvUpdate = this.elapsed;
-      this.ui.refreshInventory();
-    }
   }
 }
 if (document.querySelector("script[data-dcsmcraft-bundle]")) {

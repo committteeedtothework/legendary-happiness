@@ -8,6 +8,26 @@ import { meshChunk } from "./mesher.js";
 let world, signature;
 const contexts = new Map();
 let stamps;
+let horizonContext;
+
+function applyJobEdits(world, edits) {
+  world.edits = new Map(Object.entries(edits || {}));
+  world.editChunks.clear();
+  for (const [pos, id] of world.edits) {
+    const [x, y, z] = pos.split(",").map(Number),
+      key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`;
+    if (!world.editChunks.has(key)) world.editChunks.set(key, []);
+    world.editChunks.get(key).push([x, y, z, id]);
+  }
+}
+
+function postMesh(ticket, groups, worldVisuals = [], generated) {
+  const buffers = groups.filter(Boolean).flatMap((g) => Object.values(g).map((a) => a.buffer));
+  if (generated) buffers.push(generated.data.buffer);
+  const cacheStats = { chunks: world?.chunks.size ?? 0, contexts: contexts.size };
+  self.postMessage({ ticket, groups, worldVisuals, cacheStats, generated }, buffers);
+}
+
 self.onmessage = ({ data: job }) => {
   try {
     const next = [
@@ -19,6 +39,27 @@ self.onmessage = ({ data: job }) => {
       job.epoch ?? 0,
       JSON.stringify([job.portals, job.palm, job.relicClaimed,job.protectedAreas]),
     ].join(":");
+    if (job.horizon) {
+      // Horizon tiles never generate voxel neighborhoods. A distant job must
+      // not evict the warm 3×3 cache used by the next nearby surface job.
+      if (horizonContext?.signature !== next)
+        horizonContext = {
+          signature: next,
+          world: new World(job.seed, {}, job.dimension, job.generationVersion, job.era || "present"),
+        };
+      const distant = horizonContext.world;
+      distant.palm = job.palm || null;
+      distant.protectedAreas = job.protectedAreas || [];
+      distant.ruinedPortals = job.ruinedPortals || {};
+      applyJobEdits(distant, job.edits);
+      postMesh(job.ticket, meshHorizon(distant, job.cx, job.cz, {
+        span: job.span || 1,
+        step: job.span > 1 ? job.distantDetail || 4 : 2,
+        biomeColors: job.biomeColors,
+        texturePack: job.texturePack,
+      }));
+      return;
+    }
     if (next !== signature) {
       let saved = contexts.get(next);
       if (!saved) {
@@ -96,69 +137,41 @@ self.onmessage = ({ data: job }) => {
     world.generatedLights.clear();
     world.caneRoots.clear();
     world.aquaticCells?.clear();
-    world.edits = new Map(Object.entries(job.edits || {}));
-    world.editChunks.clear();
-    for (const [pos, id] of world.edits) {
-      const [x, y, z] = pos.split(",").map(Number),
-        key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`;
-      if (!world.editChunks.has(key)) world.editChunks.set(key, []);
-      world.editChunks.get(key).push([x, y, z, id]);
-    }
+    applyJobEdits(world, job.edits);
     world.itemLightSources = job.itemLightSources || [];
     world.palm = job.palm || null;
     world.portals = job.portals || {};
     world.relicClaimed = !!job.relicClaimed;
     applyMeshSnapshot(world, job.chunks);
-    if (!job.horizon)
-      for (let dz = -1; dz <= 1; dz++)
-        for (let dx = -1; dx <= 1; dx++) world.ensure(job.cx + dx, job.cz + dz);
-    const groups = job.horizon
-      ? meshHorizon(world, job.cx, job.cz, {
-          span: job.span || 1,
-          step: job.span > 1 ? job.distantDetail || 4 : 2,
-          biomeColors: job.biomeColors,
-          texturePack: job.texturePack,
-        })
-      : meshChunk(world, world.ensure(job.cx, job.cz), {
-          surfaceOnly: job.surfaceOnly,
-          interactiveModels: true,
-          ambientOcclusion: job.ambientOcclusion,
-          biomeColors: job.biomeColors,
-          biomeBlend: job.biomeBlend,
-          texturePack: job.texturePack,
-        });
-    const cacheStats = { chunks: world.chunks.size, contexts: contexts.size };
-    const buffers = groups
-      .filter(Boolean)
-      .flatMap((g) => Object.values(g).map((a) => a.buffer));
-    const worldVisuals = job.horizon
-      ? []
-      : world.ensure(job.cx, job.cz).worldVisuals || [];
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) world.ensure(job.cx + dx, job.cz + dz);
+    const c = world.ensure(job.cx, job.cz);
+    const groups = meshChunk(world, c, {
+      surfaceOnly: job.surfaceOnly,
+      interactiveModels: true,
+      ambientOcclusion: job.ambientOcclusion,
+      biomeColors: job.biomeColors,
+      biomeBlend: job.biomeBlend,
+      texturePack: job.texturePack,
+    });
     let generated;
     if (
-      !job.horizon &&
       !job.surfaceOnly &&
-      !job.chunks?.some((c) => c.key === job.key)
+      c.streamMeta &&
+      !job.chunks?.some((snapshot) => snapshot.key === job.key)
     ) {
-      const c = world.ensure(job.cx, job.cz);
-      if (c.streamMeta) {
-        generated = {
-          full: true,
-          era: world.era,
-          cx: c.cx,
-          cz: c.cz,
-          maxY: c.maxY,
-          data: c.data.slice(),
-          meta: c.streamMeta,
-          revision: job.revision || 0,
-        };
-        buffers.push(generated.data.buffer);
-      }
+      generated = {
+        full: true,
+        era: world.era,
+        cx: c.cx,
+        cz: c.cz,
+        maxY: c.maxY,
+        data: c.data.slice(),
+        meta: c.streamMeta,
+        revision: job.revision || 0,
+      };
     }
-    self.postMessage(
-      { ticket: job.ticket, groups, worldVisuals, cacheStats, generated },
-      buffers,
-    );
+    postMesh(job.ticket, groups, c.worldVisuals || [], generated);
   } catch (error) {
     self.postMessage({ ticket: job.ticket, error: error.message });
   }

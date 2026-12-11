@@ -1,4 +1,5 @@
 import { gamePolishAuthorized } from "./game-polish-authorized.js";
+import { terrainStreamingAuthorized } from "./terrain-streaming-authorized.js";
 import {encounterEndAuthorized} from "./encounter-end-preservation.js";
 import {heavenAuthorized} from "./heaven-preservation.js";
 import { readFileSync } from "node:fs";
@@ -37,6 +38,7 @@ export const eraAuthorized = new Set([
  ...gamePolishAuthorized,
  ...encounterEndAuthorized,
  ...heavenAuthorized,
+ ...terrainStreamingAuthorized,
  "src/item-model-icons.js",
  "src/item-shapes.js",
   "src/java-item-motion.js",

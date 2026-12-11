@@ -1,14 +1,15 @@
-import {activeEra,eraSurface,citySites,cityBuildings} from "./era-world.js";
+import {activeEra,eraSurface,citySites,cityBuildings,prehistoricTreeAt} from "./era-world.js";
 import {END_PILLARS} from "./end-terrain.js";
 import { palmColumn, nearbyPalmSites } from "./palm-terrain.js";
 import { CINDER_BIOMES, nearbyCinderSites } from "./cinderworld.js";
 import { relicSite } from "./relic.js";
 import { B, BLOCKS, ATLAS_COLS, ATLAS_ROWS, SEA, MIN_Y } from "./data.js";
-import { BIOMES, surfaceBlock } from "./biomes.js";
+import { BIOMES, surfaceBlock, overworldTreeAt } from "./biomes.js";
 import { VILLAGE_STYLES } from "./village-styles.js";
-import { hash } from "./random.js";
 import { FACES } from "./mesher.js";
 import { blockArtUV } from "./block-art.js";
+import { ruinedPortalBlocks, visibleRuinedPortal } from "./ruined-portals.js";
+import { DETAIL_RADIUS, FULL_DETAIL_RADIUS, terrainPriority } from "./terrain-distance.js";
 // Far tiles sample height fields directly: no 98,304-byte voxel chunk allocations,
 // cave simulation or container generation. Two batched meshes cover a 64×64 tile.
 export function meshHorizon(
@@ -64,7 +65,7 @@ export function meshHorizon(
     }
     out.i.push(start, start + 1, start + 2, start, start + 2, start + 3);
   }
-  function box(wx, y, wz, w, h, d, id) {
+  function box(wx, y, wz, w, h, d, id, visibleFace = () => true) {
     const x = wx - ox,
       z = wz - oz,
       x0 = Math.max(0, x),
@@ -77,6 +78,7 @@ export function meshHorizon(
         ? BIOMES[world.terrain(wx, wz).biome]?.tint || [1, 1, 1]
         : [1, 1, 1];
     for (const f of FACES) {
+      if (!visibleFace(f)) continue;
       if (f.n[0] && (f.n[0] > 0 ? x + w > width : x < 0)) continue;
       if (f.n[2] && (f.n[2] > 0 ? z + d > width : z < 0)) continue;
       face(id, f, x0, y, z0, x1 - x0, h, z1 - z0, tint);
@@ -128,38 +130,63 @@ export function meshHorizon(
           1,
           step,
         );
-      if (
-        world.dimension === "overworld" &&
-        !t.village &&
-        h > SEA + 1 &&
-        BIOMES[t.biome]?.tree &&
-        hash((ox + x) / step, 1, (oz + z) / step, world.seedInt) <
-          Math.min(0.48, (BIOMES[t.biome].density || 0) * step * step)
-      ) {
-        const pine = ["pine_forest", "snowy_taiga"].includes(t.biome),
-          leaves = activeEra(world)==="past"?B.cycad_leaves:pine
-            ? B.pine_leaves
-            : t.biome === "birch_woodland"
-              ? B.birch_leaves
-              : B.leaves,
-          wx = ox + x + 1,
-          wz = oz + z + 1;
-        if (pine)
-          for (let tier = 0; tier < 3; tier++)
-            box(
-              wx + tier * 0.5,
-              h + 3 + tier * 2,
-              wz + tier * 0.5,
-              4 - tier,
-              2,
-              4 - tier,
-              leaves,
-            );
-        else box(wx - 1, h + 4, wz - 1, 4, 3, 4, leaves);
-      }
     }
+  const era = activeEra(world);
+  if (world.dimension === "overworld" && era !== "future") {
+    const past = era === "past";
+    const padding = past ? 5 : 3;
+    // The trees use the same anchors as the voxel generator at every sampling
+    // level. Scan the margin so crowns line up across neighboring tiles.
+    for (let z = -padding; z < width + padding; z++)
+      for (let x = -padding; x < width + padding; x++) {
+        const wx = ox + x, wz = oz + z;
+        const tree = past ? prehistoricTreeAt(world, wx, wz) : overworldTreeAt(world, wx, wz);
+        if (!tree || sample(x, z).palm) continue;
+        const { ground, height } = tree;
+        const top = ground + height;
+        const log = past ? B.cycad_log : tree.log;
+        const leaf = past ? B.cycad_leaves : tree.leaf;
+        const edited = world.edits?.get(`${wx},${ground + 1},${wz}`);
+        if (edited !== undefined && edited !== log) continue;
+        const base = Math.min(ground, sample(Math.floor(x / step) * step, Math.floor(z / step) * step).h);
+        box(wx, base + 1, wz, 1, top - base, 1, log);
+        if (tree.tiered) {
+          for (let dy = 2; dy <= height; dy += 2) {
+            const r = Math.max(1, Math.ceil((height - dy) / 3));
+            box(wx - r, ground + dy, wz - r, r * 2 + 1, 1, r * 2 + 1, leaf);
+          }
+        } else if (past) {
+          box(wx - 5, top, wz - 1, 11, 1, 3, leaf);
+          box(wx - 1, top, wz - 5, 3, 1, 11, leaf);
+          box(wx - 3, top, wz - 3, 7, 2, 7, leaf);
+        } else if (tree.pine) {
+          for (let dy = 3; dy <= height + 1; dy += 2) {
+            const r = Math.min(3, Math.floor((height + 2 - dy) / 2));
+            box(wx - r, ground + dy, wz - r, r * 2 + 1, Math.min(2, height + 2 - dy), r * 2 + 1, leaf);
+          }
+        } else {
+          const r = tree.wide ? 3 : 2;
+          const bottom = top - (tree.flat ? 1 : 2);
+          box(wx - r, bottom, wz - r, r * 2 + 1, top - bottom + 1, r * 2 + 1, leaf);
+          box(wx - r + 1, top + 1, wz - r + 1, r * 2 - 1, 1, r * 2 - 1, leaf);
+        }
+      }
+  }
   if(activeEra(world)==="future")for(const site of citySites(world,ox+width/2,oz+width/2,width/2+50))for(const b of cityBuildings(world,site)){
     box(b.x,b.y,b.z,b.w,b.h,b.d,B.chrome_bricks);box(b.x,b.y+b.h-2,b.z,b.w,1,b.d,b.neon);
+  }
+  if (world.dimension === "overworld" && era === "present") {
+    for (let rz = Math.floor(oz / 192); rz <= Math.floor((oz + width - 1) / 192); rz++)
+      for (let rx = Math.floor(ox / 192); rx <= Math.floor((ox + width - 1) / 192); rx++) {
+        const site = visibleRuinedPortal(world, rx, rz);
+        if (!site || site.x < ox || site.x >= ox + width || site.z < oz || site.z >= oz + width) continue;
+        const visible = new Map();
+        ruinedPortalBlocks(world, site, (dx, dy, dz, id) => {
+          if (dy >= -1) visible.set(`${dx},${dy},${dz}`, [site.x + dx, site.y + dy, site.z + dz, id]);
+        });
+        for (const [x, y, z, id] of visible.values())
+          if (id && !world.edits?.has(`${x},${y},${z}`)) box(x, y, z, 1, 1, 1, id);
+      }
   }
   for (const v of world.nearbyVillages(
     ox + width / 2,
@@ -261,8 +288,11 @@ export function meshHorizon(
       for (const [x, y, z, id] of world.editChunks.get(
         `${cx + dx},${cz + dz}`,
       ) || [])
-        if (id && BLOCKS[id]?.solid && y >= world.terrain(x, z).h)
-          box(x, y, z, 1, 1, 1, id);
+        if (id && (BLOCKS[id]?.solid || BLOCKS[id]?.foliage) && y >= sample(x - ox, z - oz).h)
+          box(x, y, z, 1, 1, 1, id, ({ n: [dx, dy, dz] }) => {
+            const b = BLOCKS[world.edits?.get(`${x + dx},${y + dy},${z + dz}`)];
+            return !b?.solid || b.transparent || b.shape;
+          });
   if(world.dimension==='end')for(const p of END_PILLARS){
     box(p.x-p.r,50,p.z-p.r,p.r*2+1,p.top-49,p.r*2+1,B.obsidian);
     box(p.x,p.top+1,p.z,1,1,1,B.bedrock);
@@ -281,7 +311,7 @@ export function meshHorizon(
 }
 export function terrainPlan(cx, cz, radius) {
   const entries = [],
-    near = Math.min(8, radius);
+    near = Math.min(DETAIL_RADIUS, radius);
   for (let dz = -near; dz <= near; dz++)
     for (let dx = -near; dx <= near; dx++)
       if (dx * dx + dz * dz <= (near + 0.4) ** 2)
@@ -291,7 +321,9 @@ export function terrainPlan(cx, cz, radius) {
           key: `${cx + dx},${cz + dz}`,
           distance: Math.hypot(dx, dz),
           span: 1,
+          surfaceOnly: dx * dx + dz * dz > FULL_DETAIL_RADIUS ** 2,
         });
+  const detailed = new Set(entries.map((entry) => entry.key));
   if (radius >= 1)
     for (
       let mz = Math.floor((cz - radius) / 4);
@@ -307,6 +339,9 @@ export function terrainPlan(cx, cz, radius) {
           tz = mz * 4,
           d = Math.hypot(tx + 1.5 - cx, tz + 1.5 - cz);
         if (d > radius + 2.8) continue;
+        const columns = [];
+        for (let dz = 0; dz < 4; dz++)
+          for (let dx = 0; dx < 4; dx++) columns.push(`${tx + dx},${tz + dz}`);
         entries.push({
           cx: tx,
           cz: tz,
@@ -314,13 +349,12 @@ export function terrainPlan(cx, cz, radius) {
           distance: d,
           span: 4,
           horizon: true,
+          surfaceOnly: true,
+          coveredBy: columns.every((key) => detailed.has(key)) ? columns : null,
         });
       }
-  // Establish the first horizon after nearby collision geometry, before spending
-  // time on every middle-distance cave/structure mesh.
+  // Fill near terrain and emerging edges before the farthest tiles.
   return entries.sort(
-    (a, b) =>
-      (a.horizon ? Math.min(3, radius * 0.5) + a.distance / 100 : a.distance) -
-      (b.horizon ? Math.min(3, radius * 0.5) + b.distance / 100 : b.distance),
+    (a, b) => terrainPriority(a.horizon, a.distance) - terrainPriority(b.horizon, b.distance),
   );
 }

@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { Renderer, buildGeometry } from "../src/renderer.js";
 import { World } from "../src/world.js";
-import { MIN_Y } from "../src/data.js";
+import { ATLAS_COLS, ATLAS_ROWS, MIN_Y } from "../src/data.js";
+import { overworldTreeAt } from "../src/biomes.js";
 import { meshHorizon, terrainPlan } from "../src/horizon.js";
 import { installTerrainPreview } from "../src/terrain-streaming.js";
-import { drainTerrainResults } from "../src/terrain-stream.js";
+import { coveredTerrainEntry, drainTerrainResults, surfaceMeshRequired } from "../src/terrain-stream.js";
 
 function renderer(world = new World("Coverage proof")) {
   const r = Object.create(Renderer.prototype);
@@ -68,6 +69,57 @@ test("even minimum view distance has fallback coverage for unfinished detail", (
           z < e.cz + e.span,
       ),
     );
+  }
+});
+
+test("32 chunks have uninterrupted coverage without extending the voxel meshing ring", () => {
+  const center = [-5, 7];
+  const plan = terrainPlan(...center, 32);
+  assert.equal(plan.filter((e) => !e.horizon).length,
+    terrainPlan(...center, 8).filter((e) => !e.horizon).length);
+  const selected = new Map(plan.map((e) => [e.key, e]));
+  for (let dz = -32; dz <= 32; dz++)
+    for (let dx = -32; dx <= 32; dx++) {
+      if (dx * dx + dz * dz > 32 ** 2) continue;
+      const x = center[0] + dx, z = center[1] + dz;
+      assert.ok(selected.has(`${x},${z}`) ||
+        selected.has(`${Math.floor(x / 4) * 4},${Math.floor(z / 4) * 4},h4`));
+    }
+  const covered = plan.find((e) => e.coveredBy);
+  assert.ok(covered);
+  const r = { meshes: new Map(covered.coveredBy.map((key) => [key, {}])) };
+  assert.equal(coveredTerrainEntry(r, covered), true);
+  r.meshes.delete(covered.coveredBy[0]);
+  assert.equal(coveredTerrainEntry(r, covered), false);
+  const full = { userData: { surfaceOnly: false } };
+  assert.equal(surfaceMeshRequired({ distance: 4.9 }, full), false);
+  assert.equal(surfaceMeshRequired({ distance: 5.1 }, full), true);
+});
+
+test("canonical trees keep the same trunk position and height in both distant detail levels", () => {
+  const world = new World("Wildflower");
+  world.terrain = () => ({ h: 95, biome: "woodland", river: 0.8, land: 0.8 });
+  world.nearbyVillages = () => [];
+  let anchor;
+  for (let z = 0; z < 64 && !anchor; z++)
+    for (let x = 0; x < 64 && !anchor; x++) {
+      const tree = overworldTreeAt(world, x, z);
+      if (tree && world.get(x, tree.ground + tree.height, z) === tree.log)
+        anchor = { ...tree, x, z };
+    }
+  assert.ok(anchor);
+  const { x, z, ground, height, log } = anchor;
+  for (const step of [2, 8]) {
+    const [solid] = meshHorizon(world, 0, 0, { step });
+    let found = false;
+    for (let i = 0; i < solid.position.length / 3; i++) {
+      const [px, py, pz] = solid.position.subarray(i * 3, i * 3 + 3);
+      const u = Math.floor(solid.uv[i * 2] * ATLAS_COLS);
+      const v = Math.floor((1 - solid.uv[i * 2 + 1]) * ATLAS_ROWS);
+      if (px === x && py === ground + height + 1 && pz === z &&
+          Math.floor((v * ATLAS_COLS + u) / 3) === log) found = true;
+    }
+    assert.ok(found, `Generated trunk is visible at step ${step}`);
   }
 });
 test("a preview creates no simulation chunks and is replaced atomically by worker geometry", () => {

@@ -5,18 +5,21 @@ import * as THREE from "three";
 import { snapshotMeshChunks } from "./mesh-snapshot.js";
 import { chunkKey } from "./world.js";
 import { meshHorizon, terrainPlan } from "./horizon.js";
+import { DETAIL_RADIUS, terrainViewRadius } from "./terrain-distance.js";
 import {
+  coveredTerrainEntry,
   geometryFromData,
   drainTerrainResults,
   coarseCover,
+  surfaceMeshRequired,
 } from "./terrain-stream.js";
 
 export function entryRevision(r, entry) {
   if (!entry.span || entry.span === 1)
     return r.world.revisions.get(entry.key) || 0;
   let revision = 0;
-  for (let dz = 0; dz < (entry.span || 1); dz++)
-    for (let dx = 0; dx < (entry.span || 1); dx++)
+  for (let dz = -1; dz <= entry.span; dz++)
+    for (let dx = -1; dx <= entry.span; dx++)
       revision +=
         r.world.revisions.get(chunkKey(entry.cx + dx, entry.cz + dz)) || 0;
   return revision;
@@ -51,7 +54,7 @@ export function updateHorizonMask(r, x, z) {
 // containers or simulation state just to cover a temporarily unloaded region.
 export function installTerrainPreview(r) {
   if (typeof r.world.terrain !== "function") return false;
-  const entry = r.plan.find((e) => e.horizon && !r.meshes.has(e.key));
+  const entry = r.plan.find((e) => e.horizon && !r.meshes.has(e.key) && !coveredTerrainEntry(r, e));
   if (!entry) return false;
   const revision = r.entryRevision(entry);
   const geometry = meshHorizon(r.world, entry.cx, entry.cz, {
@@ -70,7 +73,7 @@ export function installTerrainPreview(r) {
 }
 
 export function loadAround(r, x, z, radius, budget = 1) {
-  radius = r.settings.distantTerrain === false ? Math.min(radius, 6) : radius;
+  radius = terrainViewRadius(r.settings, radius);
   const cx = Math.floor(x / 16),
     cz = Math.floor(z / 16),
     planKey = `${cx},${cz},${radius}`;
@@ -103,11 +106,12 @@ export function loadAround(r, x, z, radius, budget = 1) {
     (e) => r.meshes.has(e.key) && r.world.dirty.has(e.key),
   );
   for (const entry of [...edited, ...r.plan]) {
-    const { key, distance } = entry,
+    const { key } = entry,
       mesh = r.meshes.get(key),
-      horizon = entry.horizon || distance > 8,
-      surfaceOnly = !!horizon || distance > 4,
+      horizon = !!entry.horizon,
+      surfaceOnly = surfaceMeshRequired(entry, mesh),
       revision = r.entryRevision(entry);
+    if (horizon && ((r.preparingView && entry.coveredBy) || coveredTerrainEntry(r, entry))) continue;
     if (
       mesh &&
       !mesh.userData.preview &&
@@ -195,18 +199,20 @@ export function loadAround(r, x, z, radius, budget = 1) {
       dispatched++;
     }
   }
-  if (budget === 1 && r.workers.length && !r.workerFallback)
+  if (budget === 1 && r.workers.length && !r.workerFallback && !r.preparingView)
     installTerrainPreview(r);
   for (const [key, group] of r.meshes) {
     const [mx, mz] = key.split(",").map(Number);
     const distance = Math.hypot(mx - cx, mz - cz);
     const horizon = group.userData.horizon;
-    const limit = horizon ? radius + 6 : Math.min(radius, 8) + 2;
+    const limit = horizon ? radius + 6 : Math.min(radius, DETAIL_RADIUS) + 2;
     const coveredRetirement =
       !horizon &&
-      distance > Math.min(radius, 8) + 0.75 &&
+      distance > Math.min(radius, DETAIL_RADIUS) + 0.75 &&
       coarseCover(r, mx, mz);
-    if (distance <= limit && !coveredRetirement) continue;
+    const replaced = horizon && coveredTerrainEntry(r, r.planEntries?.get(key));
+    const awaitingCover = !horizon && distance <= radius && !coarseCover(r, mx, mz);
+    if (!coveredRetirement && !replaced && (distance <= limit || awaitingCover)) continue;
     r.scene.remove(group);
     group.children.forEach((mesh) => mesh.geometry.dispose());
     r.meshes.delete(key);
@@ -218,6 +224,21 @@ export function loadAround(r, x, z, radius, budget = 1) {
   r.settledRevision = r.world.meshRevision;
   r.settledEpoch = r.epoch;
   r.settledDirtySize = r.world.dirty.size;
+}
+
+export function terrainPreparation(r) {
+  const pending = new Set([...r.jobs.values()].map((job) => job.key));
+  let ready = 0;
+  const entries = r.plan.map((entry) => {
+    const mesh = r.meshes.get(entry.key);
+    const complete = coveredTerrainEntry(r, entry) ||
+      (mesh && !mesh.userData.preview && !r.world.dirty.has(entry.key) &&
+        mesh.userData.revision === r.entryRevision(entry) &&
+        mesh.userData.surfaceOnly === surfaceMeshRequired(entry, mesh));
+    if (complete) ready++;
+    return { ...entry, status: complete ? 2 : pending.has(entry.key) ? 1 : 0 };
+  });
+  return { entries, ready, center: r.streamCenter };
 }
 
 export function installTerrainMesh(

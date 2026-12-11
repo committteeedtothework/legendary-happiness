@@ -138,24 +138,34 @@ export function meshChunk(
     tints.set(key, tint);
     return tint;
   };
+  const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const bright = new Set([B.fire, B.torch, B.portal, B.emberglass, B.lava, B.glow_crystal]);
+  const skipAO = new Set([B.water, B.portal, B.lava, B.emberglass, B.torch]);
   const face = (out, id, f, x, y, z, bounds) => {
+    const block = BLOCKS[id];
+    const liquid = fluid(id);
+    const artwork = liquid && !block.aquaticWater ? B[liquid.type] : id;
+    const mappedUV = id === B.torch || texturePack === "supplied" || block.edition || block.endContent || block.eraContent;
+    const shade = liquid?.type === "lava" || bright.has(id) ? 1.7 : f.shade;
+    const tint = biomeColors &&
+      ((id === B.grass && f.t === 0) || id === B.leaves || block.foliage || id === B.wild_grass || id === B.fern)
+      ? columnTint(x, z) : [1, 1, 1];
+    const neighbor = [x + f.n[0], y + f.n[1], z + f.n[2]];
+    const level = Math.max(emittedLight(id), blockLight(c.cx * 16 + neighbor[0], neighbor[1], c.cz * 16 + neighbor[2]));
+    const light = Math.pow(level / 15, 2) * 1.5;
+    const aoAxes = ambientOcclusion && !bounds && !skipAO.has(id) ? [0, 1, 2].filter((a) => f.n[a] === 0) : null;
+    const opaque = (a, b) => {
+      const p = [...neighbor];
+      p[aoAxes[0]] += a;
+      p[aoAxes[1]] += b;
+      const other = BLOCKS[get(...p)];
+      return other.solid && !other.transparent ? 1 : 0;
+    };
     const start = out.p.length / 3,
-      tile =
-        (bSnow(id)
-          ? B.snow
-          : fluid(id) && !BLOCKS[id]?.aquaticWater
-            ? B[fluid(id).type]
-            : id) *
-          3 +
-        f.t,
+      tile = (bSnow(id) ? B.snow : artwork) * 3 + f.t,
       tx = tile % COLS,
-      ty = Math.floor(tile / COLS),
-      uvs = [
-        [0, 0],
-        [1, 0],
-        [1, 1],
-        [0, 1],
-      ];
+      ty = Math.floor(tile / COLS);
+    const faceIndex = mappedUV ? FACES.indexOf(f) : -1;
     for (let i = 0; i < 4; i++) {
       const v = f.v[i],
         px = x + (bounds ? bounds[0] + v[0] * (bounds[3] - bounds[0]) : v[0]),
@@ -163,104 +173,46 @@ export function meshChunk(
         pz = z + (bounds ? bounds[2] + v[2] * (bounds[5] - bounds[2]) : v[2]);
       out.p.push(px, py, pz);
       out.n.push(...f.n);
-      const level = Math.max(
-        emittedLight(id),
-        blockLight(c.cx * 16 + x + f.n[0], y + f.n[1], c.cz * 16 + z + f.n[2]),
-      );
-      out.light.push(Math.pow(level / 15, 2) * 1.5);
-      if (id === B.torch || texturePack === "supplied" || (BLOCKS[id]?.edition||BLOCKS[id]?.endContent||BLOCKS[id]?.eraContent))
-        out.uv.push(
-          ...blockArtUV(
-            fluid(id) && !BLOCKS[id]?.aquaticWater ? B[fluid(id).type] : id,
-            FACES.indexOf(f),
-            ...uvs[i],
-            texturePack,
-          ),
-        );
+      out.light.push(light);
+      if (mappedUV)
+        out.uv.push(...blockArtUV(artwork, faceIndex, ...uvs[i], texturePack));
       else
         out.uv.push(
           (tx + 0.015 + uvs[i][0] * 0.97) / COLS,
           1 - (ty + 1 - 0.015 - uvs[i][1] * 0.97) / ROWS,
         );
-      const shade =
-        fluid(id)?.type === "lava" || id === B.fire
-          ? 1.7
-          : [B.torch, B.portal, B.emberglass, B.lava, B.glow_crystal].includes(
-                id,
-              )
-            ? 1.7
-            : f.shade;
       let ao = 1;
-      if (
-        ambientOcclusion &&
-        !bounds &&
-        ![B.water, B.portal, B.lava, B.emberglass, B.torch].includes(id)
-      ) {
-        const axes = [0, 1, 2].filter((a) => f.n[a] === 0),
-          base = [x + f.n[0], y + f.n[1], z + f.n[2]];
-        const offset = axes.map((a) => (v[a] === 0 ? -1 : 1));
-        const opaque = (a, b) => {
-          const p = [...base];
-          p[axes[0]] += a;
-          p[axes[1]] += b;
-          const block = BLOCKS[get(...p)];
-          return block.solid && !block.transparent ? 1 : 0;
-        };
-        const side1 = opaque(offset[0], 0),
-          side2 = opaque(0, offset[1]),
-          corner = opaque(offset[0], offset[1]);
+      if (aoAxes) {
+        const a = v[aoAxes[0]] === 0 ? -1 : 1, b = v[aoAxes[1]] === 0 ? -1 : 1;
+        const side1 = opaque(a, 0), side2 = opaque(0, b), corner = opaque(a, b);
         ao = side1 && side2 ? 0.52 : 1 - (side1 + side2 + corner) * 0.14;
       }
-      const tint =
-        biomeColors &&
-        ((id === B.grass && f.t === 0) ||
-          id === B.leaves ||
-          BLOCKS[id].foliage ||
-          id === B.wild_grass ||
-          id === B.fern)
-          ? columnTint(x, z)
-          : [1, 1, 1];
-      out.col.push(...tint.map((t) => shade * ao * t));
+      const brightness = shade * ao;
+      out.col.push(brightness * tint[0], brightness * tint[1], brightness * tint[2]);
     }
     out.i.push(start, start + 1, start + 2, start, start + 2, start + 3);
   };
-  const heights = new Map();
-  const surface = (x, z) => {
-    const key = x + "," + z;
-    if (heights.has(key)) return heights.get(key);
-    const h = world.terrain(c.cx * 16 + x, c.cz * 16 + z).h;
-    const y = Math.min(h, SEA);
-    heights.set(key, y);
-    return y;
-  };
-  for (
-    let y = surfaceOnly
-      ? Math.max(
-          MIN_Y,
-          Math.min(
-            ...Array.from({ length: 256 }, (_, i) =>
-              surface(i % 16, Math.floor(i / 16)),
-            ),
-          ) - 18,
-        )
-      : MIN_Y;
-    y <= c.maxY;
-    y++
-  )
+  let bottom = MIN_Y;
+  let renderFloor;
+  if (surfaceOnly) {
+    const heights = new Int16Array(18 * 18);
+    renderFloor = new Int16Array(16 * 16);
+    let lowest = SEA;
+    for (let z = -1; z <= 16; z++)
+      for (let x = -1; x <= 16; x++)
+        heights[x + 1 + (z + 1) * 18] = Math.min(SEA, world.terrain(c.cx * 16 + x, c.cz * 16 + z).h);
     for (let z = 0; z < 16; z++)
       for (let x = 0; x < 16; x++) {
-        if (
-          surfaceOnly &&
-          y <
-            Math.min(
-              surface(x, z),
-              surface(x - 1, z),
-              surface(x + 1, z),
-              surface(x, z - 1),
-              surface(x, z + 1),
-            )
-        )
-          continue;
+        const i = x + 1 + (z + 1) * 18;
+        lowest = Math.min(lowest, heights[i]);
+        renderFloor[x + z * 16] = Math.min(heights[i], heights[i - 1], heights[i + 1], heights[i - 18], heights[i + 18]);
+      }
+    bottom = Math.max(MIN_Y, lowest - 18);
+  }
+  for (let y = bottom; y <= c.maxY; y++)
+    for (let z = 0; z < 16; z++)
+      for (let x = 0; x < 16; x++) {
+        if (renderFloor && y < renderFloor[x + z * 16]) continue;
         const id = c.data[index(x, y, z)];
         if (!id) continue;
         const b = BLOCKS[id],
@@ -272,7 +224,7 @@ export function meshChunk(
                 ? 1
                 : 0
             ];
-        if (interactiveModels && !surfaceOnly) {
+        if (interactiveModels) {
           const kind = worldVisualKind(id);
           if (kind && !b.door?.upper && c.worldVisuals.length < 64) {
             c.worldVisuals.push({

@@ -1,3 +1,9 @@
+# DCSMCRAFT 2.38.0 — Terrain streaming and world loading
+
+New and saved worlds show live terrain progress before they open. The loading map shows the spawn chunk and the work underway across your selected view distance. Its design takes inspiration from Java Edition's chunk map. [Minecraft loading screen reference](https://minecraft.wiki/w/Loading_screen)
+
+Video Settings now offers up to 32 chunks (512 blocks), and the Detailed preset starts at 24. Terrain workers keep their local chunk cache while building the horizon, and detailed terrain takes over from distant tiles as it arrives. Distant trees use their generated positions, ruined portals are visible earlier, and chests stay visible after their lid animation goes out of range. Existing worlds retain their generation, edits and settings.
+
 # DCSMCRAFT 2.37.2 — World reliability and smoother frame pacing
 
 The Fall Damage rule now applies to real landings. Keep Inventory retains XP when you respawn, including in co-op and Cinderworld trials. Frame limits track their intended cadence across display refresh rates. World backups still open as JSON, and large exports use standard gzip when available. Import accepts either format up to 128 MiB of JSON.

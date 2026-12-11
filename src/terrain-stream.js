@@ -1,4 +1,17 @@
 import * as THREE from "three";
+import { FULL_DETAIL_RADIUS, terrainPriority } from "./terrain-distance.js";
+
+export function coveredTerrainEntry(r, entry) {
+  return !!entry?.coveredBy?.every((key) => r.meshes.has(key));
+}
+
+export function surfaceMeshRequired(entry, existing) {
+  const surface = entry.surfaceOnly ?? !!(entry.horizon || entry.distance > FULL_DETAIL_RADIUS);
+  // Retain full geometry for another chunk after leaving the inner ring. This
+  // avoids repeatedly swapping the same mesh at the boundary while walking.
+  return surface && (entry.horizon || entry.distance > FULL_DETAIL_RADIUS + 1 ||
+    existing?.userData.surfaceOnly !== false);
+}
 export const geometryFromData = (data) => {
   if (!data) return null;
   const g = new THREE.BufferGeometry();
@@ -47,11 +60,12 @@ export function drainTerrainResults(
   if (r.streamCenter && r.readyMeshes?.length > 1) {
     const priority = ({ job }) => {
       if (r.meshes?.has(job.key) && r.world?.dirty.has(job.key)) return -1;
+      const offset = ((job.span ?? 1) - 1) / 2;
       const distance = Math.hypot(
-        job.cx - r.streamCenter.cx,
-        job.cz - r.streamCenter.cz,
+        job.cx + offset - r.streamCenter.cx,
+        job.cz + offset - r.streamCenter.cz,
       );
-      return job.horizon ? 3 + distance / 100 : distance;
+      return terrainPriority(job.horizon, distance);
     };
     r.readyMeshes.sort((a, b) => priority(a) - priority(b));
   }
@@ -64,10 +78,10 @@ export function drainTerrainResults(
     const expected = r.planEntries?.get(job.key);
     const wrongDetail =
       expected &&
-      (job.horizon !== !!(expected.horizon || expected.distance > 8) ||
-        job.surfaceOnly !== !!(expected.horizon || expected.distance > 4));
+      (job.horizon !== !!expected.horizon ||
+        job.surfaceOnly !== surfaceMeshRequired(expected, r.meshes?.get(job.key)));
     if (
-      wrongDetail ||
+      wrongDetail || coveredTerrainEntry(r, expected) ||
       job.epoch !== r.epoch ||
       r.entryRevision(job) !== job.revision ||
       (r.planKeys && !r.planKeys.has(job.key))
@@ -99,6 +113,12 @@ export function coarseCover(r, cx, cz) {
   return r.meshes.has(`${Math.floor(cx / 4) * 4},${Math.floor(cz / 4) * 4},h4`);
 }
 export function injectTerrainCoverage(shader, r, horizon = false) {
+  // A circular terrain plan fades at the same distance at the edges of a wide
+  // view as it does at the center. Three's default fog follows camera depth.
+  shader.vertexShader = shader.vertexShader.replace(
+    "#include <fog_vertex>",
+    "#include <fog_vertex>\n#ifdef USE_FOG\nvFogDepth=length(mvPosition.xyz);\n#endif",
+  );
   // Detailed meshes are always opaque. Only the coarse layer samples ownership.
   if (!horizon) return;
   shader.uniforms.dcsmCoverage = { value: r.horizonMask };

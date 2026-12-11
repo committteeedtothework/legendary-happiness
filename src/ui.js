@@ -826,6 +826,58 @@ export class UI {
       `<div class="loading-screen">${cube}<h2>${esc(message)}</h2><span class="loading-dots">■ ■ ■</span></div>`,
     );
   }
+  worldLoading(title) {
+    this.setScreen(
+      "loading",
+      `<main class="world-loading" aria-labelledby="world-load-title">
+        <h2 id="world-load-title">${esc(title)}</h2>
+        <canvas class="world-load-map" aria-hidden="true"></canvas>
+        <div class="world-load-status"><span>Preparing terrain</span><span data-load-percent>0%</span></div>
+        <progress aria-label="Terrain ready" max="100" value="0"></progress>
+      </main>`,
+    );
+    const panel = this.overlay.querySelector(".world-loading");
+    const map = panel.querySelector("canvas");
+    const paint = map.getContext("2d");
+    const percent = panel.querySelector("[data-load-percent]");
+    const progress = panel.querySelector("progress");
+    const colors = {
+      horizon: ["#253b39", "#785d37", "#587365"],
+      detail: ["#354b45", "#d2a15a", "#b6d98c"],
+    };
+    let lastPaint = -Infinity;
+    return ({ entries, ready, center }) => {
+      const done = ready === entries.length;
+      const now = performance.now();
+      if (!done && now - lastPaint < 80) return;
+      lastPaint = now;
+      const value = Math.floor(100 * ready / entries.length);
+      progress.value = value;
+      percent.textContent = `${value}%`;
+      if (!paint) return;
+      let radius = 0;
+      for (const e of entries)
+        radius = Math.max(radius, Math.abs(e.cx - center.cx), Math.abs(e.cz - center.cz),
+          Math.abs(e.cx + e.span - 1 - center.cx), Math.abs(e.cz + e.span - 1 - center.cz));
+      const size = (2 * radius + 1) * 4;
+      if (map.width !== size || map.height !== size) map.width = map.height = size;
+      paint.clearRect(0, 0, size, size);
+      // Paint batched distant terrain first, then the individual voxel chunks.
+      for (const horizon of [true, false]) {
+        for (const e of entries) {
+          if (!!e.horizon !== horizon) continue;
+          paint.fillStyle = colors[horizon ? "horizon" : "detail"][e.status];
+          const x = (e.cx - center.cx + radius) * 4;
+          const z = (e.cz - center.cz + radius) * 4;
+          for (let dz = 0; dz < e.span; dz++)
+            for (let dx = 0; dx < e.span; dx++)
+              paint.fillRect(x + dx * 4, z + dz * 4, 3, 3);
+        }
+      }
+      paint.fillStyle = "#f4f0d3";
+      paint.fillRect(radius * 4 + 1, radius * 4 + 1, 1, 1);
+    };
+  }
   error(message) {
     this.setScreen(
       "error",

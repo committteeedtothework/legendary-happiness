@@ -1,11 +1,12 @@
 // Every exposed setting is consumed by the renderer, mesher or frame scheduler.
+import { MAX_RENDER_DISTANCE } from "./terrain-distance.js";
 export const VIDEO_GROUPS = [
   [
     "Display & performance",
     "Resolution and view distance have the largest performance cost.",
     [
       ["graphics", "Resolution scale", 1, 5, 1],
-      ["renderDistance", "Render distance", 2, 24, 1],
+      ["renderDistance", "Render distance", 2, MAX_RENDER_DISTANCE, 1],
       [
         "frameLimit",
         "Max Framerate",
@@ -234,7 +235,7 @@ export const GRAPHICS_PRESETS = {
   },
   detailed: {
     graphics: 4,
-    renderDistance: 16,
+    renderDistance: 24,
     maxPixelRatio: 2,
     frameLimit: 0,
     menuFrameLimit: 30,

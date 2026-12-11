@@ -60,16 +60,13 @@ export function ruinedPortalLoot(w, s) {
   }
   return { type: "chest", ruinedPortal: s.id, slots };
 }
-export function generateRuinedPortals(w, c, put) {
-  const rx = Math.floor((c.cx * 16) / 192),
-    rz = Math.floor((c.cz * 16) / 192),
-    s = ruinedPortalSite(w, rx, rz);
-  if (!s || Math.floor(s.x / 16) !== c.cx || Math.floor(s.z / 16) !== c.cz)
-    return;
-  w.ruinedPortals ||= {};
-  if (!w.ruinedPortals[s.id]) {
+export function visibleRuinedPortal(w, rx, rz) {
+  const s = ruinedPortalSite(w, rx, rz);
+  if (!s) return null;
+  if (!w.ruinedPortals?.[s.id]) {
+    const chunk = `${Math.floor(s.x / 16)},${Math.floor(s.z / 16)}`;
     if (
-      (w.editChunks.get(c.key) || []).some(
+      (w.editChunks.get(chunk) || []).some(
         ([x, y, z]) =>
           Math.abs(x - s.x) <= 5 &&
           Math.abs(z - s.z) <= 5 &&
@@ -77,18 +74,19 @@ export function generateRuinedPortals(w, c, put) {
           y < s.y + 8,
       )
     )
-      return;
+      return null;
     if (
       (w.protectedAreas || []).some(
         (a) =>
           Math.hypot((a.x ?? 0) - s.x, (a.z ?? 0) - s.z) < (a.radius || 16) + 8,
       )
     )
-      return;
-    w.ruinedPortals[s.id] = { x: s.x, y: s.y, z: s.z };
+      return null;
   }
-  const set = (x, y, z, id) =>
-    put(s.x + x - c.cx * 16, s.y + y, s.z + z - c.cz * 16, id);
+  return s;
+}
+
+export function ruinedPortalBlocks(w, s, set) {
   for (let dz = -3; dz <= 3; dz++)
     for (let dx = -4; dx <= 4; dx++)
       if (Math.abs(dx) + Math.abs(dz) < 7) {
@@ -107,9 +105,20 @@ export function generateRuinedPortals(w, c, put) {
   set(-1, 4, 0, B.obsidian);
   for (let x = -1; x <= 0; x++)
     for (let y = 1; y <= 3; y++) set(x, y, 0, B.air);
-  const chest = { x: s.x + 3, y: s.y, z: s.z + 2 },
-    key = `${chest.x},${chest.y},${chest.z}`;
   set(3, 0, 2, B.chest);
+}
+
+export function generateRuinedPortals(w, c, put) {
+  const rx = Math.floor((c.cx * 16) / 192),
+    rz = Math.floor((c.cz * 16) / 192),
+    s = visibleRuinedPortal(w, rx, rz);
+  if (!s || Math.floor(s.x / 16) !== c.cx || Math.floor(s.z / 16) !== c.cz)
+    return;
+  w.ruinedPortals ||= {};
+  w.ruinedPortals[s.id] ||= { x: s.x, y: s.y, z: s.z };
+  ruinedPortalBlocks(w, s, (x, y, z, id) =>
+    put(s.x + x - c.cx * 16, s.y + y, s.z + z - c.cz * 16, id));
+  const key = `${s.x + 3},${s.y},${s.z + 2}`;
   if (!w.containers[key] && !w.edits.has(key))
     w.containers[key] = ruinedPortalLoot(w, s);
 }

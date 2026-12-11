@@ -42,8 +42,8 @@ function settledRenderer(radius = 24) {
     r.meshes.set(e.key, {
       children: [],
       userData: {
-        horizon: !!(e.horizon || e.distance > 8),
-        surfaceOnly: !!(e.horizon || e.distance > 8) || e.distance > 4,
+        horizon: !!e.horizon,
+        surfaceOnly: e.surfaceOnly,
         revision: 0,
       },
     });
@@ -242,7 +242,8 @@ test("distant animated block models skip animation work and return correctly whe
       ui: { screen: "play" },
     };
     r.update(g, 1 / 60, 0);
-    assert.equal(model.visible, false);
+    assert.equal(model.visible, true);
+    assert.equal(model.userData.openness, 0);
     g.player.x = g.player.z = 1;
     r.update(g, 1 / 60, 0);
     assert.equal(model.visible, true);

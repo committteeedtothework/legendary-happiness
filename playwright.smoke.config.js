@@ -7,6 +7,7 @@ export default defineConfig({
     "build-smoke.spec.js",
     "save-durability.spec.js",
     "world-creation.spec.js",
+    "terrain-preparation.spec.js",
   ],
   use: { ...base.use, trace: "off" },
   webServer: {

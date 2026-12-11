@@ -29,7 +29,7 @@ import {
 import { carveCaveSystems } from "./caves.js";
 import { cinderTerrain, generateCinderworld } from "./cinderworld.js";
 import { createWeather, precipitation } from "./weather.js";
-import { variedTerrain, surfaceBlock, decorateTrees } from "./biomes.js";
+import { variedTerrain, surfaceBlock, decorateTrees, overworldTreeAt } from "./biomes.js";
 import {
   B,
   BLOCKS,
@@ -325,14 +325,11 @@ export class World {
       for (let az = -3; az < 19; az++)
         for (let ax = -3; ax < 19; ax++) {
           const wx = cx * 16 + ax,
-            wz = cz * 16 + az,
-            t = this.terrain(wx, wz);
-          if (t.h <= SEA + 1 || t.biome === "desert" || t.biome === "alpine")
-            continue;
-          const r = hash(wx, 0, wz, s + 291);
-          if (r > (t.biome === "woodland" ? 0.026 : 0.006)) continue;
-          const height = 4 + Math.floor(hash(wx, 1, wz, s) * 3);
-          for (let y = 1; y <= height; y++) put(ax, t.h + y, az, B.log);
+            wz = cz * 16 + az;
+          const tree = overworldTreeAt(this, wx, wz);
+          if (!tree) continue;
+          const { ground, height } = tree;
+          for (let y = 1; y <= height; y++) put(ax, ground + y, az, B.log);
           for (let dy = height - 2; dy <= height + 1; dy++)
             for (let dz = -2; dz <= 2; dz++)
               for (let dx = -2; dx <= 2; dx++) {
@@ -343,7 +340,7 @@ export class World {
                   continue;
                 const x = ax + dx,
                   z = az + dz,
-                  y = t.h + dy;
+                  y = ground + dy;
                 if (
                   x >= 0 &&
                   x < 16 &&

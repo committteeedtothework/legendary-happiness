@@ -72,14 +72,22 @@ export class WorldAnimations {
         dz = t.z - game.player.z,
         dy = t.y - (game.player.y ?? t.y);
       const range = game.settings.blockEntityDistance ?? 96;
-      m.visible =
-        game.active !== false && dx * dx + dy * dy + dz * dz <= range * range;
+      const nearby = dx * dx + dy * dy + dz * dz <= range * range;
+      m.visible = game.active !== false && (nearby || u.kind === "chest");
       if (!m.visible) continue;
       const record = game.world.containers[key],
         shared = remote.get(key);
       if (u.kind === "chest") {
         const facing = record?.facing ?? t.facing ?? 0;
-        u.chestPivot.rotation.y = (-(((facing % 4) + 4) % 4) * Math.PI) / 2;
+        if (u.facing !== facing) {
+          u.facing = facing;
+          u.chestPivot.rotation.y = (-(((facing % 4) + 4) % 4) * Math.PI) / 2;
+        }
+        if (!nearby) {
+          if (u.openness) u.hinge.rotation.x = u.openness = 0;
+          u.want = undefined;
+          continue;
+        }
         const want = open.has(key);
         if (
           want !== u.want &&

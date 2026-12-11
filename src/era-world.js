@@ -119,6 +119,17 @@ export function eraSurface(w, t) {
         ? B.neon_turf
         : B.circuit_soil;
 }
+const pastTreeDensity = (biome) => biome === "fern_jungle" ? 0.018 : biome === "primordial_wetlands" ? 0.012 : 0.004;
+const pastTreeHeight = (x, z, seed) => 6 + Math.floor(hash(x, 55, z, seed + 43034) * 7);
+
+export function prehistoricTreeAt(w, x, z) {
+  const roll = hash(x, 54, z, w.seedInt + 43034);
+  if (roll >= 0.018) return null;
+  const t = w.terrain(x, z);
+  if (t.h <= SEA + 1 || roll >= pastTreeDensity(t.biome)) return null;
+  return { ground: t.h, height: pastTreeHeight(x, z, w.seedInt), tiered: t.biome === "amber_highlands" };
+}
+
 export function generateEraChunk(w, c, { carve, ores }) {
   const index = (x, y, z) => (y - MIN_Y) * 256 + z * 16 + x,
     { cx, cz, data, key } = c,
@@ -201,15 +212,9 @@ export function generateEraChunk(w, c, { carve, ores }) {
           wz = cz * 16 + az,
           t = w.terrain(wx, wz);
         if (t.h <= SEA + 1) continue;
-        const n = hash(wx, 54, wz, s + 43034),
-          density =
-            t.biome === "fern_jungle"
-              ? 0.018
-              : t.biome === "primordial_wetlands"
-                ? 0.012
-                : 0.004;
-        if (n < density) {
-          const height = 6 + Math.floor(hash(wx, 55, wz, s + 43034) * 7);
+        const n = hash(wx, 54, wz, s + 43034);
+        if (n < pastTreeDensity(t.biome)) {
+          const height = pastTreeHeight(wx, wz, s);
           for (let dy = 1; dy <= height; dy++)
             put(ax, t.h + dy, az, B.cycad_log);
           if (t.biome === "amber_highlands") {

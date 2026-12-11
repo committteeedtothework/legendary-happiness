@@ -54,6 +54,7 @@ import {
   installTerrainMesh,
 } from "./terrain-streaming.js";
 import { WeatherRenderer } from "./weather-renderer.js";
+import { terrainViewRadius } from "./terrain-distance.js";
 import {
   CloudField,
   positionCelestials,
@@ -211,11 +212,9 @@ export class Renderer {
       const sourceURL = URL.createObjectURL(
         new Blob([workerSource], { type: "application/javascript" }),
       );
-      for (
-        let i = 0;
-        i < Math.min(2, navigator.hardwareConcurrency || 1);
-        i++
-      ) {
+      const cores = navigator.hardwareConcurrency || 1;
+      const workerCount = cores >= 8 && (navigator.deviceMemory ?? 8) >= 8 ? 3 : Math.min(2, cores);
+      for (let i = 0; i < workerCount; i++) {
         const worker = new Worker(sourceURL),
           slot = { worker, busy: false };
         worker.onmessage = ({ data }) => queueTerrainResult(this, slot, data);
@@ -1570,13 +1569,13 @@ export class Renderer {
     this.starField.visible =
       this.settings.stars !== false && this.caveShade < 0.6;
     this.starField.material.opacity = cinder ? 0 : end ? .65 : lighting.stars * 0.8;
-    const distance = this.settings.renderDistance * 16;
+    const distance = terrainViewRadius(this.settings) * 16;
     this.fog.near = underwater ? 2 : distance * (0.83 - this.weatherDark * 0.3);
     this.fog.far = underwater
       ? player.effects?.conduit_power
         ? 48
         : 24
-      : distance * (1.12 - this.weatherDark * 0.3);
+      : distance * (1 - this.weatherDark * 0.3);
     if(this.world?.dimension==="heaven"){this.fog.near=115;this.fog.far=Math.max(210,distance*1.5);this.starField.visible=false;}
     if(end){this.fog.near=85;this.fog.far=Math.max(192,distance*1.5);}
     if (this.standVisuals?.trialFade > 0.01 && !underwater) {

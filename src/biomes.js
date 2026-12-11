@@ -151,35 +151,45 @@ export function surfaceBlock(t, y, s) {
         : B.dirt
       : B.stone;
 }
+const maxTreeDensity = Math.max(...Object.values(BIOMES).filter((b) => b.tree).map((b) => b.density));
+
+export function overworldTreeAt(world, x, z) {
+  const s = world.seedInt;
+  const roll = hash(x, 0, z, s + 291);
+  const legacy = world.generationVersion < 4;
+  if (roll > (legacy ? 0.026 : maxTreeDensity)) return null;
+  const t = world.terrain(x, z);
+  if (t.h <= SEA + 1) return null;
+  if (legacy) {
+    if (["desert", "alpine"].includes(t.biome) || roll > (t.biome === "woodland" ? 0.026 : 0.006))
+      return null;
+    return { ground: t.h, height: 4 + Math.floor(hash(x, 1, z, s) * 3), log: B.log, leaf: B.leaves, legacy };
+  }
+  const b = BIOMES[t.biome];
+  if (!b?.tree || t.village || roll > b.density) return null;
+  const pine = b.tree === "pine", birch = b.tree === "birch", flat = b.tree === "savanna";
+  const height = (pine ? 7 : flat ? 4 : b.tree === "jungle" ? 10 : 5) + Math.floor(hash(x, 1, z, s) * 3);
+  return {
+    ground: t.h, height, pine, flat, wide: flat || b.tree === "jungle",
+    log: pine ? B.pine_log : birch ? B.birch_log : B.log,
+    leaf: pine ? B.pine_leaves : birch ? B.birch_leaves : B.leaves,
+  };
+}
+
 export function decorateTrees(world, chunk, put) {
-  const { cx, cz } = chunk,
-    s = world.seedInt;
+  const { cx, cz } = chunk;
   for (let az = -4; az < 20; az++)
     for (let ax = -4; ax < 20; ax++) {
       const x = cx * 16 + ax,
-        z = cz * 16 + az,
-        t = world.terrain(x, z),
-        b = BIOMES[t.biome];
-      if (
-        !b?.tree ||
-        t.village ||
-        t.h <= SEA + 1 ||
-        hash(x, 0, z, s + 291) > b.density
-      )
-        continue;
-      const pine = b.tree === "pine",
-        birch = b.tree === "birch",
-        flat = b.tree === "savanna",
-        h =
-          (pine ? 7 : flat ? 4 : b.tree === "jungle" ? 10 : 5) +
-          Math.floor(hash(x, 1, z, s) * 3),
-        log = pine ? B.pine_log : birch ? B.birch_log : B.log,
-        leaf = pine ? B.pine_leaves : birch ? B.birch_leaves : B.leaves;
-      for (let dy = 1; dy <= h; dy++) put(ax, t.h + dy, az, log);
+        z = cz * 16 + az;
+      const tree = overworldTreeAt(world, x, z);
+      if (!tree) continue;
+      const { ground, height: h, pine, flat, wide, log, leaf } = tree;
+      for (let dy = 1; dy <= h; dy++) put(ax, ground + dy, az, log);
       for (let dy = pine ? 3 : flat ? h - 1 : h - 2; dy <= h + 1; dy++) {
         const radius = pine
           ? Math.min(3, Math.floor((h + 2 - dy) / 2))
-          : flat || b.tree === "jungle"
+          : wide
             ? 3
             : 2;
         for (let dz = -radius; dz <= radius; dz++)
@@ -197,10 +207,10 @@ export function decorateTrees(world, chunk, put) {
               lx < 16 &&
               lz >= 0 &&
               lz < 16 &&
-              chunk.data[(t.h + dy + 64) * 256 + lz * 16 + lx] !== B.air
+              chunk.data[(ground + dy + 64) * 256 + lz * 16 + lx] !== B.air
             )
               continue;
-            put(lx, t.h + dy, lz, leaf);
+            put(lx, ground + dy, lz, leaf);
           }
       }
     }
