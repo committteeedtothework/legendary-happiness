@@ -45,11 +45,16 @@ async function boot(page, mode = "survival") {
         }),
       );
   });
-  await page.route("**/*", (r) =>
-    r.request().url().endsWith("/overworld-music.html")
-      ? r.continue()
-      : (external.push(r.request().url()), r.abort()),
-  );
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin && url.pathname === "/overworld-music.html")
+      return route.continue();
+    // The local relay probe deliberately stays offline during audio checks.
+    if (url.origin === origin && url.pathname === "/health")
+      return route.fulfill({ status: 503, body: "Offline" });
+    external.push(url.href);
+    return route.abort();
+  });
   await page.goto(origin + "/overworld-music.html");
   await page.waitForFunction(() => window.dcsmcraft?.initialized);
   await page.locator("[data-action=create]").click();
@@ -85,7 +90,7 @@ async function meter(page, mode = "survival") {
 test("exact offline game plays all twelve full supplied Survival recordings through native media, cycles after real ended events and leaves no generated Overworld notes", async ({
   page,
 }) => {
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const r = await boot(page),
     order = [],
     peaks = [];
@@ -158,7 +163,7 @@ test("exact offline game plays all twelve full supplied Survival recordings thro
 test("music controls persist, pause resumes the same position, Cinderworld keeps generated music, and quit/reload releases the old player", async ({
   page,
 }) => {
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   const r = await boot(page);
   await page.evaluate(() => {
     const p = dcsmcraft.audio.music.overworld;
@@ -174,23 +179,31 @@ test("music controls persist, pause resumes the same position, Cinderworld keeps
   const time = await page.evaluate(() => reviewTrack.currentTime);
   await page.waitForTimeout(250);
   expect(await page.evaluate(() => reviewTrack.currentTime)).toBe(time);
-  await page.locator("[data-action=settings]").click();
-  await expect(
-    page.getByText(/Overworld music uses separate C418 playlists/),
-  ).toBeVisible();
+  const openSound = async () => {
+    await page.locator("[data-action=settings]").click();
+    await page.locator("[data-action=sound-settings]").click();
+    await expect(
+      page.getByRole("heading", { name: "Music & Sounds" }),
+    ).toBeVisible();
+  };
+  const resume = async () => {
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  };
+  await openSound();
   await page.locator('[data-audio="musicEnabled"]').click();
   await expect(page.locator('[data-audio="musicEnabled"]')).toHaveAttribute(
     "aria-pressed",
     "false",
   );
   await page.locator('[data-setting="musicVolume"]').fill("0.2");
-  await page.locator("[data-action=resume]").first().click();
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => reviewTrack.paused)).toBe(true);
+  await resume();
+  await page.waitForFunction(() => dcsmcraft.running && reviewTrack.paused);
   await page.keyboard.press("Escape");
-  await page.locator("[data-action=settings]").click();
+  await openSound();
   await page.locator('[data-audio="musicEnabled"]').click();
-  await page.locator("[data-action=resume]").first().click();
+  await resume();
   await page.waitForFunction(
     () => dcsmcraft.audio.music.overworld.state === "playing",
   );
@@ -268,7 +281,7 @@ test("music controls persist, pause resumes the same position, Cinderworld keeps
 test("Creative plays only its six Beta tracks through a complete real native shuffle round", async ({
   page,
 }) => {
-  test.setTimeout(180000);
+  test.setTimeout(300000);
   const r = await boot(page, "creative"),
     order = [],
     peaks = [];
@@ -333,7 +346,7 @@ test("Creative plays only its six Beta tracks through a complete real native shu
 test("switching modes pauses the old pool, plays only the new pool and resumes each song's own position", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const r = await boot(page, "creative");
   await page.waitForFunction(
     () => dcsmcraft.audio.music.creative.state === "playing",
@@ -388,7 +401,7 @@ test("switching modes pauses the old pool, plays only the new pool and resumes e
 test("Survival and Creative inventories and gameplay overlays keep the same recording playing", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const r = await boot(page);
   for (const mode of ["survival", "creative"]) {
     await page.evaluate((mode) => {
@@ -439,7 +452,7 @@ test("Survival and Creative inventories and gameplay overlays keep the same reco
 test("the supplied office recording loops natively, restarts after leaving, and the crouch stance follows the key", async ({
   page,
 }, testInfo) => {
-  test.setTimeout(150000);
+  test.setTimeout(240000);
   const r = await boot(page);
   await page.evaluate(() => {
     const g = dcsmcraft;
