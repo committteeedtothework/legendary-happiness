@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import * as THREE from "three";
 import { SKINS, armAppearanceFor } from "../src/skins.js";
+import { decodeWardrobe, importedSkinPixel } from "../src/wardrobe-png.js";
 import { skinPartTexture } from "../src/skin-art.js";
 import {
   createPlayerModel,
@@ -180,5 +181,51 @@ test("the sneak pose eases into a forward lean, keeps the feet grounded, and res
     assert(Math.abs(u.pelvis.rotation.x) < 0.001);
     assert(Math.abs(u.legs[0].position.y - 0.675) < 0.001);
     disposeSkinModel(model);
+  }
+});
+
+test("imported skins use the corresponding arm and preserve offhand texture orientation", () => {
+  for (const [height, slim, id] of [
+    [64, false, "custom-12887654"],
+    [64, true, "custom-12387654"],
+    [32, false, "custom-12345644"],
+  ]) {
+    const pixels = new Uint8Array(64 * height * 4);
+    const arm = slim ? 3 : 4;
+    for (let row = 0; row < 12; row++)
+      for (let x = 0; x < arm; x++) {
+        pixels.set([40 + x, 30, 10, 255], 4 * ((20 + row) * 64 + 44 + x));
+        if (height === 64)
+          pixels.set([140 + x, 30, 10, 255], 4 * ((52 + row) * 64 + 36 + x));
+      }
+    decodeWardrobe({
+      imports: [{ id, name: "Asymmetric skin", height, slim, data: Buffer.from(pixels).toString("base64") }],
+    }, SKINS);
+    try {
+      const model = createPlayerModel(id);
+      const right = createHandRig(), left = createHandRig();
+      left.root.scale.x = -1;
+      const look = armAppearanceFor(id);
+      assert.equal(look.id, id);
+      applyHandAppearance(right, look);
+      applyHandAppearance(left, look);
+      assert.equal(right.skin.map, model.userData.forearms[1].children[1].material.map);
+      assert.equal(left.skin.map, model.userData.forearms[0].children[1].material.map);
+      assert.equal(right.cuff.geometry.parameters.width, slim ? 0.12 : 0.16);
+      assert.equal(left.forearm.geometry.parameters.width, slim ? 0.12 : 0.16);
+      const map = left.skin.map, uv = left.forearm.geometry.attributes.uv;
+      const offhandR = height === 64 ? 140 : 40 + arm - 1;
+      assert.equal(importedSkinPixel(SKINS[id],"arm",5,0,10,1), "#281e0a");
+      assert.equal(importedSkinPixel(SKINS[id],"arm",5,0,10,-1), `#${offhandR.toString(16)}1e0a`);
+      const insideFace = map.userData.rects[1];
+      assert.ok(uv.getX(0) > insideFace[0] / map.image.width);
+      assert.ok(uv.getX(0) < (insideFace[0]+insideFace[2]) / map.image.width);
+      assert.ok(uv.getX(20) > uv.getX(21), "front texels compensate for the mirrored hand rig");
+      disposeSkinModel(model);
+      disposeSkinModel(right.root);
+      disposeSkinModel(left.root);
+    } finally {
+      delete SKINS[id];
+    }
   }
 });

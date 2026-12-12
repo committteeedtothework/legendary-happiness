@@ -96,24 +96,24 @@ export function applyHandAppearance(rig, appearance, armorId) {
   rig.appearance = appearance;
   rig.skin.color.set("#ffffff");
   rig.sleeve.color.set("#ffffff");
+  const side = rig.root.scale.x < 0 ? -1 : 1;
+  const width = appearance.slim ? 0.12 : 0.16;
+  const mirrorX = appearance.imported && side < 0;
   for (const [mesh, part, material] of [
     [rig.forearm, "hand", rig.skin],
     [rig.cuff, "sleeve", rig.sleeve],
   ]) {
-    const map = skinPartTexture(
-      appearance.id,
-      part,
-      rig.root.scale.x < 0 ? -1 : 1,
-    );
+    const map = skinPartTexture(appearance.id, part, side);
     if (material.map !== map) {
       material.map = map;
       material.userData.sharedMap = true;
       material.needsUpdate = true;
       mesh.geometry.dispose();
       mesh.geometry = skinBoxGeometry(
-        [0.16, 1, 0.16],
+        [width, 1, 0.16],
         map,
         part === "hand" ? [8.8, 12] : [0, 8.8],
+        mirrorX,
       );
     }
   }

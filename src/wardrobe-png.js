@@ -106,14 +106,16 @@ export async function readSkinPNG(file, slim) {
 export function importedSkinPixel(skin, part, face, x, y, side) {
   const modern = skin.imageHeight === 64;
   const arm = skin.slim ? 3 : 4;
-  const left = modern && side > 0;
+  // The gameplay rig mounts the main hand on +X and the offhand on -X.
+  const offhand = side < 0;
+  const left = modern && offhand;
   const [u, v, w, d, ou, ov] = {
     head: [0, 0, 8, 8, 32, 0],
     body: [16, 16, 8, 4, 16, 32],
     arm: left ? [32, 48, arm, 4, 48, 48] : [40, 16, arm, 4, 40, 32],
     leg: left ? [16, 48, 4, 4, 0, 48] : [0, 16, 4, 4, 0, 32],
   }[part];
-  if (!modern && side > 0 && ["arm", "leg"].includes(part)) {
+  if (!modern && offhand && ["arm", "leg"].includes(part)) {
     if (face === 0 || face === 1) face = 1 - face;
     x = (face < 2 ? d : w) - 1 - x;
   }
@@ -133,7 +135,7 @@ export function importedSkinPixel(skin, part, face, x, y, side) {
   const tint = [0, 1, 2].map((channel) =>
     Math.round(
       (pixels[i + 3] ? pixels[i + channel] : 32) * (1 - alpha) +
-        pixels[j + channel] * alpha,
+        (alpha ? pixels[j + channel] * alpha : 0),
     )
       .toString(16)
       .padStart(2, "0"),

@@ -124,20 +124,21 @@ export function outfitPixel(skin, part, face, x, y, w, h, side) {
 }
 // The same costume palette and hand proportions serve F5 and first person.
 // Glove distances are measured from the fingertips along the 0.6-unit F5 arm.
-const ARM_APPEARANCES = Object.fromEntries(
-  Object.entries(SKINS).map(([id, s]) => [
-    id,
-    Object.freeze({
-      id,
-      skin: s.skin,
-      sleeve: s.shirt,
+const armAppearances = new WeakMap();
+export function armAppearanceFor(id) {
+  const skin = skinFor(id);
+  if (!armAppearances.has(skin))
+    armAppearances.set(skin, Object.freeze({
+      id: skin === SKINS.explorer ? "explorer" : id,
+      skin: skin.skin,
+      sleeve: skin.shirt,
       handLength: 0.18,
-      glove: GLOVE_STYLES[s.style] || null,
-    }),
-  ]),
-);
-export const armAppearanceFor = (id) =>
-  ARM_APPEARANCES[id] || ARM_APPEARANCES.explorer;
+      glove: GLOVE_STYLES[skin.style] || null,
+      imported: !!skin.pixels,
+      slim: !!skin.slim,
+    }));
+  return armAppearances.get(skin);
+}
 const outfitPortraits = new WeakMap();
 // The small wardrobe portraits use the exact front texels of the 3D outfit.
 export function skinPreview(id) {

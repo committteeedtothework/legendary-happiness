@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { SKINS } from "../../src/skins.js";
-const html = readFileSync("dist/DCSMCRAFT-Standalone.html");
+const html = readFileSync(process.env.DCSMCRAFT_SKIN_TEST_HTML || "dist/DCSMCRAFT-Standalone.html");
 const out = "/workspace/artifacts/skin-overhaul-278";
 mkdirSync(out, { recursive: true });
 let server, origin;
@@ -312,4 +312,74 @@ test("selected outfits use the new model in actual F5 views, retain held-item at
   );
   expect(evidence.errors).toEqual([]);
   expect(evidence.external).toEqual([]);
+});
+
+test("an asymmetric imported skin keeps the wardrobe usable and appears on both hands after reload", async ({page}) => {
+  test.setTimeout(120000);
+  await page.setViewportSize({width:360,height:740});
+  const {errors} = await boot(page);
+  await page.locator("[data-action=skins]").click();
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#766653";
+    context.fillRect(0,0,64,64);
+    context.clearRect(40,32,16,16);
+    context.clearRect(48,48,16,16);
+    context.fillStyle = "#4b9319";
+    context.fillRect(40,16,16,16);
+    context.fillStyle = "#9b3074";
+    context.fillRect(32,48,16,16);
+    return canvas.toDataURL().split(",")[1];
+  });
+  const name = "W".repeat(32);
+  await page.locator("#imported-slim").check();
+  await page.locator("#skin-import").setInputFiles({
+    name: `${name}.png`,
+    mimeType: "image/png",
+    buffer: Buffer.from(png,"base64"),
+  });
+  await expect(page.locator("#skin-name")).toHaveText(name);
+  const imported = await page.evaluate(() => dcsmcraft.settings.skin);
+  expect(imported).toMatch(/^custom-/);
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({width,height:740});
+    await expect.poll(() => page.evaluate(() => {
+      const cycle = document.querySelector(".wardrobe-cycle");
+      const next = cycle.querySelector('[data-step="1"]');
+      const file = document.querySelector("#skin-import");
+      return document.querySelector(".wardrobe").getBoundingClientRect().right <= innerWidth &&
+        next.getBoundingClientRect().right <= cycle.getBoundingClientRect().right + 1 &&
+        file.getBoundingClientRect().right <= document.querySelector(".wardrobe-picker").getBoundingClientRect().right + 1 &&
+        cycle.scrollWidth <= cycle.clientWidth + 1;
+    })).toBe(true);
+  }
+  await page.getByRole("button",{name:"Favorite",exact:true}).click();
+  await page.getByRole("button",{name:"Done",exact:true}).click();
+  await page.reload();
+  await page.waitForFunction(id => dcsmcraft.initialized && dcsmcraft.settings.skin === id, imported);
+  await page.locator("[data-action=create]").click();
+  await page.locator("[name=seed]").fill("Wildflower");
+  await page.locator("[data-action=start-world]").click();
+  await page.waitForFunction(() => dcsmcraft.running);
+  const appearance = await page.evaluate(() => {
+    const renderer = dcsmcraft.renderer;
+    return [renderer.handRig, renderer.leftHandRig].map(rig => {
+      const {image, userData} = rig.skin.map;
+      const [x] = userData.rects[5];
+      const offset = ((image.height-1-10)*image.width+x)*4;
+      return {color:[...image.data.slice(offset,offset+3)], width:rig.forearm.geometry.parameters.width};
+    });
+  });
+  expect(appearance).toEqual([
+    {color:[75,147,25],width:0.12},
+    {color:[155,48,116],width:0.12},
+  ]);
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".inventory-model canvas")).toBeVisible();
+  expect(await page.evaluate(() => dcsmcraft.ui.inventoryPreview.id)).toBe(imported);
+  await page.locator("[data-action=close-inv]").click();
+  await expect(page.locator("#hotbar")).toBeVisible();
+  expect(errors).toEqual([]);
 });

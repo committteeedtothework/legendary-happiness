@@ -892,7 +892,7 @@
 /* Outfit Chest: one shared-rig 3D stage and a compact, keyboard-friendly list. */
 #overlay .skin-dialog.wardrobe {
   width: min(880px, 96vw);
-  max-width: 880px;
+  max-width: min(880px, 100%);
   padding: 22px;
   color: #f4f1e8;
   background-color: #36332e;
@@ -983,7 +983,7 @@
 }
 .wardrobe-cycle {
   display: grid;
-  grid-template-columns: 34px 1fr 34px;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
   gap: 8px;
   align-items: center;
   text-align: center;
@@ -994,11 +994,15 @@
   min-height: 36px;
 }
 .wardrobe-cycle h3 {
+  overflow-wrap: anywhere;
   margin: 0 0 6px;
   font:
     14px/1.5 DCSMPixel,
     monospace;
   color: #fff0b5;
+}
+#skin-import {
+  max-inline-size: 100%;
 }
 #skin-number {
   font-size: 9px;

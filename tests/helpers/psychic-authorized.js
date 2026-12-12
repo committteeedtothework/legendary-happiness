@@ -20,6 +20,11 @@ export const psychicAuthorized = new Set([
   "src/player-model.js",
   "src/renderer.js",
   "src/simulation.js",
+  // 2.40.1 corrects imported skin sampling, first-person arm UVs and the wardrobe layout.
+  "src/first-person.js",
+  "src/pixel-surfaces.js",
+  "src/pixel-ui.css",
+  "src/wardrobe-png.js",
   "src/skin-art.js",
   "src/skin-preview.js",
   "src/skins.js",

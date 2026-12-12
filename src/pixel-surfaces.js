@@ -29,18 +29,21 @@ export function faceTexture([w, h, d], paint, metadata = {}) {
   map.userData = { ...metadata, rects, dimensions: [w, h, d] };
   return map;
 }
-export function faceBoxGeometry(size, texture, range) {
+export function faceBoxGeometry(size, texture, range, mirrorX = false) {
   const geometry = new THREE.BoxGeometry(...size),
     uv = geometry.attributes.uv,
     { width, height } = texture.image;
-  texture.userData.rects.forEach(([x, y, w, h], face) => {
+  const { rects } = texture.userData;
+  rects.forEach((rect, face) => {
+    // Match the unmirrored texture after the hand rig reflects across X.
+    const [x, y, w, h] = mirrorX && face < 2 ? rects[1 - face] : rect;
     const crop = range && ![2, 3].includes(face) ? range : [0, h];
     for (let i = face * 4; i < face * 4 + 4; i++) {
       const u = uv.getX(i),
         v = uv.getY(i);
       uv.setXY(
         i,
-        (x + 0.01 + u * (w - 0.02)) / width,
+        (x + 0.01 + (mirrorX ? 1 - u : u) * (w - 0.02)) / width,
         1 -
           (y + crop[0] + 0.01 + (1 - v) * (crop[1] - crop[0] - 0.02)) / height,
       );
