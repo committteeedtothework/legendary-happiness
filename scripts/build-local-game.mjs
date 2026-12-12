@@ -11,6 +11,7 @@ import {
 import { resolve, basename, extname } from "node:path";
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
+import { OFFICE_MUSIC_PATH } from "../src/music-playback.js";
 
 // Shared on-demand asset packaging for mobile and the offline desktop runtime.
 export async function buildLocalGame(destination, { mobile = true } = {}) {
@@ -137,6 +138,7 @@ export const WYVERN_SCORE=${JSON.stringify({ url: await asset("public/audio/wyve
     define: {
       __DCSMCRAFT_SOCIAL_URL__:JSON.stringify(process.env.DCSMCRAFT_SOCIAL_URL||''),
       __DCSMCRAFT_DEV__: "false",
+      __DCSMCRAFT_OFFICE_MUSIC__: JSON.stringify(await asset("public" + OFFICE_MUSIC_PATH)),
       __DCSMCRAFT_MOBILE__: String(mobile),
     },
     loader: { ".css": "css" },

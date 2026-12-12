@@ -8,6 +8,11 @@ export const psychicAuthorized = new Set([
   "src/encounter-catalog.js",
   "src/encounter-end.js",
   "src/hostile-combat.js",
+  // 2.39.1 adds office playback, music continuity and the player sneak pose.
+  "src/jukebox.js",
+  "src/music.js",
+  "src/overworld-music.js",
+  "src/player-motion.js",
   "src/main.js",
   "src/models.js",
   "src/multiplayer.js",

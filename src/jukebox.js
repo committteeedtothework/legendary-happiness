@@ -1,3 +1,5 @@
+import { canPlayWorldMusic } from "./music-playback.js";
+import { insidePsychicOffice } from "./psychic-sites.js";
 import { B, ITEMS, makeStack } from "./data.js";
 import { LocalMusicLibrary } from "./local-music.js";
 export const DISC_IDS = [
@@ -346,7 +348,7 @@ export class Jukebox {
       this.stop("Jukebox stopped: its disc, block or world changed.");
       return;
     }
-    const show = ["play", "jukebox"].includes(g.ui.screen)&&!g.verity?.active;
+    const show = canPlayWorldMusic(g) && !insidePsychicOffice(g);
     if (!show && this.state === "playing") {
       this.audio.pause();
       this.state = "menu-paused";
@@ -357,9 +359,18 @@ export class Jukebox {
       media
         .play()
         .then(() => {
-          if (this.audio === media) this.state = "playing";
+          if (this.audio !== media || this.state !== "menu-paused") return;
+          if (canPlayWorldMusic(g) && !insidePsychicOffice(g)) this.state = "playing";
+          else {
+            media.pause();
+            this.autoResume = true;
+          }
         })
-        .catch(() => this.status("Press Play in the jukebox to resume."));
+        .catch(() => {
+          if (this.audio !== media || this.state !== "menu-paused") return;
+          this.state = "paused";
+          this.status("Press Play in the jukebox to resume.");
+        });
     }
     this.syncVolume();
   }

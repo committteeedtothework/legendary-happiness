@@ -1,16 +1,25 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-const html = readFileSync("dist/DCSMCRAFT-Standalone.html");
+const html = readFileSync(
+  process.env.DCSMCRAFT_MUSIC_TEST_HTML || "dist/DCSMCRAFT-Standalone.html",
+);
 let server, origin;
 // Stream the exact file over loopback. Route.fulfill base64-encodes large HTML
 // into a single DevTools message, exceeding the browser protocol's frame limit.
-test.use({trace:"off"});
-test.beforeAll(async()=>{
- server=createServer((request,response)=>{response.setHeader("Content-Type","text/html; charset=utf-8");response.end(html);});
- await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));origin=`http://127.0.0.1:${server.address().port}`;
+test.use({ trace: "off" });
+test.beforeAll(async () => {
+  server = createServer((request, response) => {
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    response.end(html);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  origin = `http://127.0.0.1:${server.address().port}`;
 });
-test.afterAll(async()=>{server?.closeAllConnections();if(server)await new Promise(resolve=>server.close(resolve));});
+test.afterAll(async () => {
+  server?.closeAllConnections();
+  if (server) await new Promise((resolve) => server.close(resolve));
+});
 async function boot(page, mode = "survival") {
   const errors = [],
     external = [];
@@ -41,7 +50,7 @@ async function boot(page, mode = "survival") {
       ? r.continue()
       : (external.push(r.request().url()), r.abort()),
   );
-  await page.goto(origin+"/overworld-music.html");
+  await page.goto(origin + "/overworld-music.html");
   await page.waitForFunction(() => window.dcsmcraft?.initialized);
   await page.locator("[data-action=create]").click();
   await page.locator("[name=seed]").fill("C418 playlist review");
@@ -57,10 +66,7 @@ async function boot(page, mode = "survival") {
 }
 async function meter(page, mode = "survival") {
   return page.evaluate(async (mode) => {
-    const p =
-        mode === "creative"
-          ? dcsmcraft.audio.music.creative
-          : dcsmcraft.audio.music.overworld,
+    const p = dcsmcraft.audio.music[mode === "survival" ? "overworld" : mode],
       analyser = dcsmcraft.audio.context.createAnalyser();
     analyser.fftSize = 2048;
     p.output.connect(analyser);
@@ -128,25 +134,11 @@ test("exact offline game plays all twelve full supplied Survival recordings thro
       m.currentTime = m.duration - 0.12;
     });
     await page.waitForFunction(
-      () => dcsmcraft.audio.music.overworld.state === "waiting",
-    );
-    const delay = await page.evaluate(
-      () =>
-        dcsmcraft.audio.music.overworld.nextTrackAt -
-        dcsmcraft.audio.context.currentTime,
-    );
-    expect(delay).toBeGreaterThan(7);
-    expect(delay).toBeLessThanOrEqual(18);
-    if (i > 0)
-      await page.evaluate(
-        () =>
-          (dcsmcraft.audio.music.overworld.nextTrackAt =
-            dcsmcraft.audio.context.currentTime),
-      );
-    await page.waitForFunction(
-      () => dcsmcraft.audio.music.overworld.state === "playing",
-      null,
-      { timeout: 22000 },
+      (previous) =>
+        dcsmcraft.audio.music.overworld.state === "playing" &&
+        dcsmcraft.audio.music.overworld.currentTrack?.id !== previous,
+      info.id,
+      { timeout: 10000 },
     );
   }
   expect(new Set(order.slice(0, 12)).size).toBe(12);
@@ -158,8 +150,7 @@ test("exact offline game plays all twelve full supplied Survival recordings thro
     JSON.stringify({
       order,
       peaks,
-      naturalFirstGap: true,
-      laterGapsAccelerated: true,
+      continuousPlayback: true,
       trackEndsReachedBySeeking: true,
     }),
   );
@@ -318,12 +309,11 @@ test("Creative plays only its six Beta tracks through a complete real native shu
       p.media.currentTime = p.media.duration - 0.12;
     });
     await page.waitForFunction(
-      () => dcsmcraft.audio.music.creative.state === "waiting",
-    );
-    await page.evaluate(
-      () =>
-        (dcsmcraft.audio.music.creative.nextTrackAt =
-          dcsmcraft.audio.context.currentTime),
+      (previous) =>
+        dcsmcraft.audio.music.creative.state === "playing" &&
+        dcsmcraft.audio.music.creative.currentTrack?.id !== previous,
+      info.id,
+      { timeout: 10000 },
     );
   }
   expect(new Set(order.slice(0, 6)).size).toBe(6);
@@ -335,7 +325,7 @@ test("Creative plays only its six Beta tracks through a complete real native shu
     JSON.stringify({
       order,
       peaks,
-      gapsAccelerated: true,
+      continuousPlayback: true,
       trackEndsReachedBySeeking: true,
     }),
   );
@@ -391,6 +381,160 @@ test("switching modes pauses the old pool, plays only the new pool and resumes e
   );
   await page.waitForTimeout(180);
   expect(await meter(page, "creative")).toBeLessThan(0.000001);
+  expect(r.errors).toEqual([]);
+  expect(r.external).toEqual([]);
+});
+
+test("Survival and Creative inventories and gameplay overlays keep the same recording playing", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const r = await boot(page);
+  for (const mode of ["survival", "creative"]) {
+    await page.evaluate((mode) => {
+      dcsmcraft.mode = mode;
+    }, mode);
+    await page.waitForFunction(
+      (mode) =>
+        dcsmcraft.audio.music[mode === "survival" ? "overworld" : "creative"]
+          .state === "playing",
+      mode,
+    );
+    const before = await page.evaluate((mode) => {
+      window.menuMedia =
+        dcsmcraft.audio.music[
+          mode === "survival" ? "overworld" : "creative"
+        ].media;
+      return menuMedia.currentTime;
+    }, mode);
+    await page.keyboard.press("KeyE");
+    await expect(page.locator("#overlay")).toHaveAttribute(
+      "data-screen",
+      "inventory",
+    );
+    await page.waitForFunction(
+      (time) => !menuMedia.paused && menuMedia.currentTime > time + 0.2,
+      before,
+    );
+    await page.keyboard.press("KeyE");
+    await page.waitForFunction(() => dcsmcraft.running);
+    await page.keyboard.press("Backslash");
+    await expect(page.locator("#overlay")).toHaveAttribute(
+      "data-screen",
+      "psychic",
+    );
+    expect(await page.evaluate(() => menuMedia.paused)).toBe(false);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#overlay")).toHaveAttribute(
+      "data-screen",
+      "pause",
+    );
+    await page.waitForFunction(() => menuMedia.paused);
+    await page.locator('[data-action="resume"]').click();
+    await page.waitForFunction(() => !menuMedia.paused);
+  }
+  expect(r.errors).toEqual([]);
+});
+
+test("the supplied office recording loops natively, restarts after leaving, and the crouch stance follows the key", async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(150000);
+  const r = await boot(page);
+  await page.evaluate(() => {
+    const g = dcsmcraft;
+    const office = {
+      kind: "office",
+      x: Math.floor(g.player.x),
+      y: 179,
+      z: Math.floor(g.player.z),
+    };
+    g.world.settlements["psychic:office"] = office;
+    g.rules.doMobSpawning = false;
+    for (let x = -5; x <= 5; x++)
+      for (let z = -6; z <= 5; z++) {
+        g.world.set(office.x + x, office.y - 1, office.z + z, 3);
+        if (Math.abs(x) <= 4 && z >= -3 && z <= 3)
+          g.world.set(
+            office.x + x,
+            office.y + 4 + Math.floor((5 - Math.abs(x)) / 2),
+            office.z + z,
+            3,
+          );
+      }
+    Object.assign(g.player, {
+      x: office.x + 0.5,
+      y: office.y,
+      z: office.z - 4.5,
+      yaw: Math.PI,
+      pitch: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      fallStart: office.y,
+    });
+    window.outsideMusic = g.audio.music.overworld.media;
+  });
+  await page.waitForFunction(() => dcsmcraft.audio.music.office.media === null);
+  await page.keyboard.down("KeyW");
+  await page.waitForFunction(
+    () => dcsmcraft.audio.music.office.state === "playing",
+  );
+  await page.keyboard.up("KeyW");
+  const info = await page.evaluate(() => {
+    window.officeTrack = dcsmcraft.audio.music.office.media;
+    return {
+      loop: officeTrack.loop,
+      duration: officeTrack.duration,
+      outsidePaused: outsideMusic.paused,
+    };
+  });
+  expect(info.duration).toBeCloseTo(140.25, 0);
+  expect(info.loop && info.outsidePaused).toBe(true);
+  expect(await meter(page, "office")).toBeGreaterThan(0.00001);
+  await page.evaluate(() => {
+    officeTrack.currentTime = officeTrack.duration - 0.3;
+  });
+  await page.waitForFunction(
+    () => officeTrack.currentTime > 135 && !officeTrack.seeking,
+  );
+  await page.waitForFunction(
+    () => officeTrack.currentTime < 3 && !officeTrack.paused,
+  );
+  await page.keyboard.down("KeyS");
+  await page.waitForFunction(
+    () => dcsmcraft.audio.music.office.media === null && !outsideMusic.paused,
+  );
+  await page.keyboard.up("KeyS");
+  expect(
+    await page.evaluate(
+      () => officeTrack.paused && !officeTrack.getAttribute("src"),
+    ),
+  ).toBe(true);
+  await page.keyboard.down("KeyW");
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.audio.music.office.state === "playing" &&
+      dcsmcraft.audio.music.office.media !== officeTrack &&
+      dcsmcraft.audio.music.office.media.currentTime < 3,
+  );
+  await page.keyboard.up("KeyW");
+  await page.keyboard.press("F5");
+  await page.keyboard.down("ShiftLeft");
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.player.crouching &&
+      dcsmcraft.renderer.playerModel?.userData.pelvis.rotation.x < -0.43 &&
+      dcsmcraft.renderer.visualEye < 1.4,
+  );
+  await page.screenshot({ path: testInfo.outputPath("crouch.png") });
+  await page.keyboard.up("ShiftLeft");
+  await page.waitForFunction(
+    () =>
+      !dcsmcraft.player.crouching &&
+      dcsmcraft.renderer.playerModel.userData.pelvis.rotation.x > -0.05 &&
+      dcsmcraft.renderer.visualEye > 1.58,
+  );
   expect(r.errors).toEqual([]);
   expect(r.external).toEqual([]);
 });

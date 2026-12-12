@@ -16,7 +16,10 @@ const size = (m) => {
   return m.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
 };
 test("all eleven costumes share classic 32-pixel proportions, contact at shoulders/hips and a 1.8-unit silhouette", () => {
-  assert.equal(Object.values(SKINS).filter((skin) => !skin.collection).length, 11);
+  assert.equal(
+    Object.values(SKINS).filter((skin) => !skin.collection).length,
+    11,
+  );
   for (const id of Object.keys(SKINS)) {
     const m = createPlayerModel(id),
       u = m.userData;
@@ -145,4 +148,37 @@ test("updated armor and both pistol grips remain connected through running, crou
       }
       disposeSkinModel(m);
     }
+});
+
+test("the sneak pose eases into a forward lean, keeps the feet grounded, and restores the upright rig", () => {
+  for (const held of [undefined, "matthew_dual_pistols"]) {
+    const model = createPlayerModel("devin", [], held);
+    const u = model.userData;
+    const player = { onGround: true, pitch: 0.19, crouching: false, vy: 0 };
+    animatePlayerModel(model, player, 1 / 60, false);
+    model.updateMatrixWorld(true);
+    const original = u.head.getWorldPosition(new THREE.Vector3());
+    player.crouching = true;
+    animatePlayerModel(model, player, 1 / 60, false);
+    assert(u.pelvis.rotation.x < 0 && u.pelvis.rotation.x > -0.2);
+    for (let i = 0; i < 30; i++)
+      animatePlayerModel(model, player, 1 / 60, false);
+    model.updateMatrixWorld(true);
+    const joint = u.head.getWorldPosition(new THREE.Vector3());
+    assert(joint.y < original.y - 0.1 && joint.z < original.z - 0.15);
+    assert(
+      Math.abs(u.legs[0].position.y - 0.675 * Math.cos(u.legs[0].rotation.x)) <
+        0.005,
+    );
+    assert(Math.abs(u.rig.rotation.x) < 0.001);
+    assert(
+      Math.abs(u.head.rotation.x + u.pelvis.rotation.x - player.pitch) < 0.001,
+    );
+    player.crouching = false;
+    for (let i = 0; i < 40; i++)
+      animatePlayerModel(model, player, 1 / 60, false);
+    assert(Math.abs(u.pelvis.rotation.x) < 0.001);
+    assert(Math.abs(u.legs[0].position.y - 0.675) < 0.001);
+    disposeSkinModel(model);
+  }
 });

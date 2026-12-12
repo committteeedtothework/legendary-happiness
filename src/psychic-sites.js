@@ -38,6 +38,27 @@ export function psychicOffice(g) {
   return office;
 }
 
+// The threshold is the interior edge of the entrance wall. The porch and
+// roof overhang are exterior even though they share the office footprint.
+export function insidePsychicOffice(g) {
+  const office = psychicOffice(g);
+  const p = g.player;
+  if (!office || !p) return false;
+  const x = Math.floor(p.x) - office.x;
+  const z = Math.floor(p.z) - office.z;
+  if (
+    Math.abs(x) > 3 ||
+    Math.abs(z) > 2 ||
+    p.y < office.y - 0.06 ||
+    p.y >= office.y + 4 + Math.floor((5 - Math.abs(x)) / 2)
+  )
+    return false;
+  const roof = office.y + 4 + Math.floor((5 - Math.abs(x)) / 2);
+  return (
+    weatherColumnLoaded(g.world, p.x, p.z) && g.world.solid(p.x, roof, p.z)
+  );
+}
+
 function placeSite(g, key, kind, cx, cz) {
   const world = g.world;
   const x = cx * 16 + 8,

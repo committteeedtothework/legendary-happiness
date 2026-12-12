@@ -1,4 +1,16 @@
-# DCSMCRAFT 2.39.0
+# DCSMCRAFT 2.39.1
+
+## Music and sneaking
+
+The supplied Reigen theme plays from the beginning whenever you enter the
+Spirits and Such office. It loops at the end and stops when you cross back
+outside. Your Survival or Creative playlist resumes where it left off. Gameplay
+menus keep the music playing, while Pause and Options suspend the current song.
+The playlists move straight to the next track and recover from stalls.
+
+Hold Shift to sneak on keyboard. The third-person model leans at the hips and
+takes shorter steps, and the camera smoothly lowers and rises. The same pose
+works in co-op and with armor or held items.
 
 ## Psychic combat and boss fights
 

@@ -2,6 +2,36 @@ import { weaponActionPose } from "./weapon-motion.js";
 import { customItemMotion } from "./java-item-motion.js";
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+export const playerSneaking = (p) =>
+  p.crouching &&
+  !p.flying &&
+  !p.swimming &&
+  !p.gliding &&
+  !p.boatId &&
+  !p.horseId &&
+  !(p.inWater && !p.onGround);
+
+export function applyCrouchPose(rig, player, blend, moving, usingItem) {
+  rig.crouch = mix(rig.crouch || 0, playerSneaking(player) ? 1 : 0, blend);
+  const amount = rig.crouch;
+  const legHeight = 0.675;
+  const kneeLine = 0.43 * amount;
+  const lean = -0.52 * amount;
+  const hipY = legHeight * Math.cos(kneeLine);
+  const hipZ = legHeight * Math.sin(kneeLine) * 0.54;
+  rig.pelvis.position.set(0, hipY, hipZ);
+  rig.pelvis.rotation.x = lean;
+  for (const leg of rig.legs) {
+    leg.position.y = hipY;
+    leg.position.z = hipZ;
+    leg.rotation.x += kneeLine;
+  }
+  rig.head.rotation.x = clamp(rig.head.rotation.x - lean, -1.5, 1.5);
+  if (!usingItem)
+    for (const arm of rig.arms)
+      arm.rotation.x += amount * (moving ? 0.18 : 0.27);
+}
+
 // A visual rig only: the authoritative upright player collision body is unchanged.
 export function animateArticulatedPlayer(
   model,
@@ -19,7 +49,7 @@ export function animateArticulatedPlayer(
   const swimming = !!p.inWater && !p.flying && (!p.onGround || !!p.underwater);
   u.swim = mix(u.swim || 0, swimming ? 1 : 0, alpha);
   u.prone = mix(u.prone || 0, swimming && moving ? 1 : 0, alpha);
-  u.crouch = mix(u.crouch || 0, p.crouching && !swimming ? 1 : 0, alpha);
+
   u.stride =
     (u.stride || 0) +
     (moving ? dt * (p.sprinting ? 13 : p.crouching ? 6 : 8.2) : 0);
@@ -42,7 +72,7 @@ export function animateArticulatedPlayer(
       Math.sin(swimPhase * 1.7 + i * Math.PI) *
       (prone * 0.35 + (s - prone) * 0.12);
     leg.rotation.x = mix(land, kick, s);
-    leg.rotation.z = sign * (s * 0.055 + u.crouch * 0.035);
+    leg.rotation.z = sign * s * 0.055;
   });
   let weapon = null;
   if (visualAction && customItemMotion(u.heldId, u.heldKind))
@@ -107,12 +137,10 @@ export function animateArticulatedPlayer(
   });
   // Lean around hip height so a prone head stays near the water surface, with
   // smooth treading and recovery rather than a frozen walking cycle in water.
-  const lean =
-    -prone * (1.22 - clamp(p.pitch || 0, -0.7, 0.7) * 0.3) + u.crouch * 0.18;
+  const lean = -prone * (1.22 - clamp(p.pitch || 0, -0.7, 0.7) * 0.3);
   u.rig.rotation.x = lean;
   u.rig.position.y =
     0.8 * (1 - Math.cos(lean)) -
-    u.crouch * 0.25 +
     breathing +
     s * Math.sin(swimPhase * 2) * 0.018;
   u.rig.position.z = -0.8 * Math.sin(lean);
@@ -120,6 +148,7 @@ export function animateArticulatedPlayer(
   // Attack rotation belongs to the shoulder, not a separately twisting torso.
   u.body.rotation.set(0, 0, 0);
   u.head.rotation.x = clamp((p.pitch || 0) - lean * 0.55, -1.1, 1.1);
+  applyCrouchPose(u, p, alpha, moving, active > 0 || p.shieldRaised);
   const wrist =
     u.heldKind === "block" ? -0.1 : u.heldKind === "spear" ? -1.0 : -0.62;
   u.grip.rotation.x =

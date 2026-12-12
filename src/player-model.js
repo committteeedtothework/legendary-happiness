@@ -7,7 +7,7 @@ import {
 } from "./weapon-poses.js";
 import { isWeapon } from "./weapon-art.js";
 import { animateRangedWeapon } from "./ranged-weapon-models.js";
-import { animateArticulatedPlayer } from "./player-motion.js";
+import { animateArticulatedPlayer, applyCrouchPose } from "./player-motion.js";
 import {
   createPistolModel,
   animatePistolModel,
@@ -208,7 +208,18 @@ export function createPlayerModel(skinId, equipment = [], held, atlas) {
   }
   const elytraWings=[];
   if(equipment[1]?.id==="elytra")for(const sign of[-1,1]){const wing=new THREE.Group();wing.position.set(sign*.08,1.25,.17);wing.rotation.z=sign*.15;box(wing,[.35,.72,.05],[sign*.12,-.28,.02],"#8b7f9c");rig.add(wing);elytraWings.push(wing);}
+  // Keep all upper-body attachments on the same hip pivot, including armor,
+  // weapon grips and capes. The legs stay attached to the grounded rig.
+  const pelvis = new THREE.Group();
+  const torsoFrame = new THREE.Group();
+  pelvis.position.y = PLAYER_PROPORTIONS.leg[1];
+  torsoFrame.position.y = -pelvis.position.y;
+  for (const child of [...rig.children])
+    if (!legs.includes(child)) torsoFrame.add(child);
+  pelvis.add(torsoFrame);
+  rig.add(pelvis);
   root.userData = {
+    pelvis,
     elytraWings,
     coat,
     armor,
@@ -279,11 +290,12 @@ export function animatePlayerModel(
     }
     return;
   }
+  if (dt <= 0) return;
   const u = model.userData;
 
-  u.stride = (u.stride || 0) + (moving ? dt * (p.sprinting ? 14 : 9) : 0);
+  u.stride = (u.stride || 0) + (moving ? dt * (p.sprinting ? 14 : p.crouching ? 6 : 9) : 0);
   const alpha = 1 - Math.exp(-14 * dt),
-    gait = moving ? (p.sprinting ? 0.65 : 0.4) : 0;
+    gait = moving ? (p.sprinting ? 0.65 : p.crouching ? 0.23 : 0.4) : 0;
   u.gait = (u.gait || 0) + (gait - (u.gait || 0)) * alpha;
   u.legs.forEach(
     (g, i) => (g.rotation.x = Math.sin(u.stride + i * Math.PI) * u.gait),
@@ -353,7 +365,9 @@ export function animatePlayerModel(
     tail.rotation.x += (-target - tail.rotation.x) * alpha;
     tail.rotation.z = (i ? 1 : -1) * (0.035 + u.gait * 0.08);
   });
-  u.head.rotation.x = p.pitch;
-  u.rig.rotation.x = p.crouching ? 0.18 : 0;
-  u.rig.position.y = p.crouching ? -0.25 : 0;
+  u.head.rotation.x = p.pitch || 0;
+  u.rig.rotation.x = 0;
+  u.rig.position.y = 0;
+  applyCrouchPose(u, p, alpha, moving, action > 0);
+
 }

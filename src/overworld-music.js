@@ -1,4 +1,5 @@
 import { OVERWORLD_TRACKS, CREATIVE_TRACKS } from "./overworld-music-data.js";
+import { canPlayWorldMusic } from "./music-playback.js";
 
 // Native media decoding keeps one full-length recording active, rather than
 // allocating PCM buffers for an entire soundtrack. Nothing is fetched online.
@@ -6,6 +7,7 @@ export class OverworldMusic {
   constructor(context, output, options = {}) {
     this.context = context;
     this.mode = options.mode || "survival";
+    this.loop = options.loop === true;
     this.tracks =
       options.tracks ||
       (this.mode === "creative" ? CREATIVE_TRACKS : OVERWORLD_TRACKS);
@@ -51,12 +53,14 @@ export class OverworldMusic {
     this.wanted = false;
     this.token++;
     this.pending = false;
+    this.progressAt = null;
     this.media?.pause();
     this.gain(0);
     if (this.media && this.state !== "blocked") this.state = "paused";
   }
   release() {
     this.token++;
+    this.progressAt = null;
     this.pending = false;
     if (this.media) {
       this.media.onended = this.media.onerror = null;
@@ -74,6 +78,9 @@ export class OverworldMusic {
     this.failed.clear();
     this.lastTrack = null;
     this.nextTrackAt = 0;
+    this.retryAt = 0;
+    this.retryPosition = 0;
+    this.recoveredTrack = null;
     this.blocked = false;
     this.state = "idle";
   }
@@ -91,26 +98,39 @@ export class OverworldMusic {
       if (!media) {
         const track = this.nextTrack();
         if (!track) {
+          this.retryAt ||= this.context.currentTime + 30;
           this.state = "unavailable";
           return;
         }
         this.currentTrack = track;
         media = this.media = this.createMedia();
         media.preload = "metadata";
-        media.loop = false;
+        media.loop = this.loop;
         media.src = track.src;
         this.source = this.context.createMediaElementSource(media);
         this.source.connect(this.output);
         media.onended = () => {
           if (this.media !== media) return;
-          this.release();
-          this.nextTrackAt = this.context.currentTime + 8 + this.random() * 10;
-          this.state = "waiting";
+          if (this.loop) {
+            media.currentTime = 0;
+            return;
+          }
+          this.advance();
         };
         media.onerror = () => this.fail(media);
+        if (this.retryPosition > 0) {
+          const position = this.retryPosition;
+          // Setting currentTime before metadata requests an initial seek.
+          try {
+            media.currentTime = position;
+          } catch {}
+          this.retryPosition = 0;
+        }
       }
       this.pending = true;
       this.state = "loading";
+      this.progressAt = this.context.currentTime;
+      this.progressPosition = media.currentTime;
       const token = ++this.token;
       Promise.resolve(media.play())
         .then(() => {
@@ -133,11 +153,33 @@ export class OverworldMusic {
           if (error?.name === "NotAllowedError") {
             this.blocked = true;
             this.state = "blocked";
+          } else if (error?.name === "AbortError") {
+            this.state = "waiting";
+            this.nextTrackAt = this.context.currentTime + 0.5;
           } else this.fail(media);
         });
     } catch {
       this.fail(media);
     }
+  }
+  advance() {
+    this.release();
+    this.recoveredTrack = null;
+    this.nextTrackAt = this.context.currentTime;
+    this.state = "waiting";
+  }
+  recoverStall() {
+    const track = this.currentTrack;
+    if (!track || this.recoveredTrack === track.id) {
+      this.fail(this.media);
+      return;
+    }
+    this.retryPosition = this.media.currentTime || 0;
+    this.recoveredTrack = track.id;
+    this.release();
+    this.queue.unshift(track);
+    this.nextTrackAt = this.context.currentTime;
+    this.state = "waiting";
   }
   fail(media) {
     if (media && this.media !== media) return;
@@ -147,7 +189,7 @@ export class OverworldMusic {
     this.nextTrackAt = this.context.currentTime + 1;
     this.state = "waiting";
   }
-  update(game, settings) {
+  update(game, settings, { exclusive = false, inside = false } = {}) {
     if (!game.active) {
       if (this.worldKey != null || this.media) this.reset();
       this.worldKey = null;
@@ -158,25 +200,50 @@ export class OverworldMusic {
       this.reset();
       this.worldKey = worldKey;
     }
+    if (this.loop && !inside) {
+      if (this.media || this.wanted || this.state !== "idle") this.reset();
+      return;
+    }
     const enabled =
-      game.mode === this.mode &&
+      !exclusive &&
+      (this.loop || game.mode === this.mode) &&
       game.dimension === "overworld" &&
-      game.running &&
-      !game.verity?.active &&
+      canPlayWorldMusic(game) &&
       settings.musicEnabled &&
       settings.volume > 0 &&
       (settings.musicVolume ?? 0.45) > 0 &&
       this.context.state === "running" &&
-      !["playing", "menu-paused"].includes(game.jukebox?.state);
+      (this.loop || !["playing", "menu-paused"].includes(game.jukebox?.state));
     if (!enabled) {
       if (this.wanted || this.lastGain) this.pause();
       return;
     }
     this.wanted = true;
+    const now = this.context.currentTime;
+    if (this.retryAt && now >= this.retryAt) {
+      this.failed.clear();
+      this.recoveredTrack = null;
+      this.retryAt = 0;
+    }
+    if (this.media?.ended && !this.loop) this.advance();
+    if (this.media && (this.pending || !this.media.paused)) {
+      const position = this.media.currentTime;
+      if (
+        position !== this.progressPosition ||
+        (this.media.seeking && !this.wasSeeking)
+      ) {
+        this.progressAt = now;
+        this.progressPosition = position;
+      } else if (this.progressAt != null && now - this.progressAt > 7) {
+        this.recoverStall();
+      }
+      this.wasSeeking = !!this.media?.seeking;
+    }
     this.gain((settings.musicVolume ?? 0.45) * 0.65);
     if (
       (!this.media || this.media.paused) &&
-      this.context.currentTime >= this.nextTrackAt
+      !this.retryAt &&
+      now >= this.nextTrackAt
     )
       this.startOrResume();
   }

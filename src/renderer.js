@@ -37,7 +37,7 @@ import { AquaticVisuals } from "./aquatic-visuals.js";
 import { playerEye } from "./player-body.js";
 import { WorldAnimations } from "./world-animations.js";
 import { StandVisuals } from "./stand-visuals.js";
-import { inheritPlayerMotion } from "./player-motion.js";
+import { inheritPlayerMotion, playerSneaking } from "./player-motion.js";
 import { boundedLook } from "./mob-look.js";
 import { FARM_FOODS, farmScale } from "./livestock-data.js";
 import { animateInfernalModel } from "./infernal-models.js";
@@ -1639,14 +1639,27 @@ export class Renderer {
     this.sun.target.position.set(player.x, player.y, player.z);
     this.sun.target.updateMatrixWorld();
     if (playing) {
-      const crouch = player.crouching ? 0.27 : 0,
-        bob =
-          this.settings.viewBobbing !== false && moving && player.onGround
-            ? Math.sin(elapsed * 10) * 0.035
-            : 0;
+      const eyeTarget = playerEye(player);
+      if (this.eyePlayer !== player || this.eyeWorld !== this.world) {
+        this.eyePlayer = player;
+        this.eyeWorld = this.world;
+        this.visualEye = eyeTarget;
+      }
+      const sneaking = playerSneaking(player);
+      const smoothSneak = !player.swimming && !player.gliding && !player.standData?.transformed &&
+        !player.boatId && !player.horseId;
+      this.visualEye = smoothSneak
+        ? this.visualEye + (eyeTarget - this.visualEye) * (1 - Math.exp(-17 * frameDt))
+        : eyeTarget;
+      const bob = this.settings.viewBobbing !== false && moving && player.onGround
+        ? Math.sin(elapsed * (sneaking ? 7 : 10)) * (sneaking ? .012 : .035)
+        : 0;
+      const eyeHeight = this.visualEye + bob;
+      const reachesCeiling = sneaking && eyeHeight > eyeTarget &&
+        this.world.solid(position.x, position.y + eyeHeight, position.z);
       this.camera.position.set(
         position.x,
-        position.y + playerEye(player) + bob,
+        position.y + (reachesCeiling ? eyeTarget : eyeHeight),
         position.z,
       );
       this.camera.rotation.set(

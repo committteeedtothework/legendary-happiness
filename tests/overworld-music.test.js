@@ -126,9 +126,9 @@ test("shuffle bags play every full song once per round, avoid boundary repeats a
     media.onended();
     assert.equal(media.src, "");
     assert.equal(media.loads, 1);
-    p.update(g, s);
     assert.equal(p.media, null);
-    c.currentTime = p.nextTrackAt + 0.01;
+    assert.equal(p.nextTrackAt, c.currentTime);
+    c.currentTime += 0.01;
   }
   for (let i = 0; i < 36; i += 12)
     assert.equal(new Set(order.slice(i, i + 12)).size, 12);
@@ -239,7 +239,7 @@ test("failed tracks are skipped without a per-frame retry storm; all-failed play
     p.media.onerror();
     c.currentTime = p.nextTrackAt + 0.01;
   }
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 30; i++) {
     p.update(g, s);
     c.currentTime++;
   }
@@ -247,6 +247,10 @@ test("failed tracks are skipped without a per-frame retry storm; all-failed play
   assert.equal(p.failed.size, OVERWORLD_TRACKS.length);
   assert.equal(p.state, "unavailable");
   assert.equal(p.media, null);
+  p.update(g, s);
+  await flush();
+  assert.equal(p.state, "playing");
+  assert.equal(created.length, OVERWORLD_TRACKS.length + 1);
 });
 test("autoplay rejection waits for a gesture and stale play completions never resume a muted track", async () => {
   const { player: p, game: g, settings: s, created } = setup();
@@ -394,4 +398,111 @@ test("the music router switches exclusive mode pools, resumes each position and 
   m.update(f.game, f.settings);
   assert(creative.paused && survival.paused);
   assert(m.enabled);
+});
+
+test("a paused simulation only pauses the soundtrack on real pause and settings screens", async () => {
+  const { player: p, game: g, settings: s, created } = setup();
+  g.ui = { screen: "play" };
+  p.update(g, s);
+  await flush();
+  const media = p.media;
+  media.currentTime = 21;
+  g.running = false;
+  for (const screen of [
+    "inventory",
+    "trading",
+    "enchanting",
+    "psychic",
+    "journal",
+    "encounters",
+    "jukebox",
+    "chat",
+  ]) {
+    g.ui.screen = screen;
+    p.update(g, s);
+    assert(!media.paused, screen);
+  }
+  for (const screen of ["pause", "settings", "sound", "loading", "death"]) {
+    g.ui.screen = screen;
+    p.update(g, s);
+    assert(media.paused, screen);
+  }
+  g.ui.screen = "inventory";
+  p.update(g, s);
+  await flush();
+  assert.equal(p.media, media);
+  assert.equal(media.currentTime, 21);
+  assert.equal(created.length, 1);
+});
+
+test("a stalled element reloads once at its old position, then advances if it stalls again", async () => {
+  const { player: p, context: c, game: g, settings: s } = setup();
+  p.update(g, s);
+  await flush();
+  const previous = p.media;
+  const id = p.currentTrack.id;
+  previous.currentTime = 52;
+  c.currentTime = 52;
+  p.update(g, s);
+  c.currentTime += 8;
+  p.update(g, s);
+  await flush();
+  assert.notEqual(p.media, previous);
+  assert.equal(p.currentTrack.id, id);
+  assert.equal(p.media.currentTime, 52);
+  assert.equal(previous.src, "");
+  c.currentTime += 8;
+  p.update(g, s);
+  c.currentTime += 1.1;
+  p.update(g, s);
+  await flush();
+  assert.notEqual(p.currentTrack.id, id);
+});
+
+test("office music loops from zero per visit and preserves the outside playlist", async () => {
+  const f = setup();
+  const m = new MusicEngine(f.context, {});
+  m.office.createMedia = m.overworld.createMedia = f.createMedia;
+  const { game: g, settings: s } = f;
+  g.rules = { psychicContent: true };
+  g.world.settlements = {
+    "psychic:office": { kind: "office", x: 8, y: 71, z: 8 },
+  };
+  g.world.chunks = new Map([["0,0", {}]]);
+  g.world.solid = (x, y, z) => x === 8.5 && y === 77 && z === 6.5;
+  Object.assign(g.player, { x: 8.5, y: 71, z: 5.5 });
+  m.update(g, s);
+  await flush();
+  const outside = m.overworld.media;
+  outside.currentTime = 44;
+  g.player.z = 6.5;
+  m.update(g, s);
+  await flush();
+  const first = m.office.media;
+  assert(first.loop && outside.paused);
+  first.currentTime = 61;
+  g.ui = { screen: "pause" };
+  g.running = false;
+  m.update(g, s);
+  assert(first.paused);
+  assert.equal(first.currentTime, 61);
+  g.ui.screen = "psychic";
+  m.update(g, s);
+  await flush();
+  assert.equal(m.office.media, first);
+  assert(!first.paused);
+  g.player.z = 5.5;
+  m.update(g, s, false, true);
+  assert(first.paused && !first.src);
+  assert.equal(m.office.media, null);
+  m.update(g, s);
+  await flush();
+  assert.equal(m.overworld.media, outside);
+  assert.equal(outside.currentTime, 44);
+  g.player.z = 6.5;
+  m.update(g, s);
+  await flush();
+  assert.notEqual(m.office.media, first);
+  assert.equal(m.office.media.currentTime, 0);
+  assert(m.office.media.loop);
 });

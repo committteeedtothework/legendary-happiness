@@ -1,3 +1,5 @@
+import { canPlayWorldMusic } from "./music-playback.js";
+import { insidePsychicOffice } from "./psychic-sites.js";
 import { placementBuffers } from "./block-placement-audio.js";
 import {surfaceSoundLevels} from "./surface-sound.js";
 import {playAchievementCue} from "./achievement-feedback.js";
@@ -83,6 +85,7 @@ export class AudioEngine {
       this.context.resume()?.catch(() => {});
       this.music?.overworld?.allowPlayback();
       this.music?.creative?.allowPlayback();
+      this.music?.office?.allowPlayback();
     } catch {
       /* Audio availability must never prevent a menu or world from opening. */
     }
@@ -448,15 +451,15 @@ export class AudioEngine {
   ambient(game) {
     if (!this.context) return;
     this.updatePositioned(game);
-    const scoreAllowed = game.running && this.settings.musicEnabled && this.settings.volume > 0 &&
-      !game.verity?.active && !["playing", "menu-paused"].includes(game.jukebox?.state);
+    const inside = insidePsychicOffice(game);
+    const scoreAllowed = !inside && canPlayWorldMusic(game) &&
+      this.settings.musicEnabled && this.settings.volume > 0 &&
+      !["playing", "menu-paused"].includes(game.jukebox?.state);
     const score = this.psychicScore?.update(
       scoreAllowed ? nearbyPsychicBoss(game) : null,
       this.settings.psychicMusicVolume ?? .55,
     );
-    if (score && !this.psychicScorePlaying) this.music?.silence();
-    if (!score) this.music?.update(game, this.settings);
-    this.psychicScorePlaying = score;
+    this.music?.update(game, this.settings, inside, score);
     this.soundscape?.pump();
     if (
       !game.active ||

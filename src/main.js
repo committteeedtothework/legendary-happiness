@@ -931,7 +931,6 @@ class Game {
     this.sprintInput.reset();
     this.player.sprinting = false;
     this.lockRequested = false;
-    this.audio.music?.silence();
     this.renderer.animator.reset();
   }
   resume() {

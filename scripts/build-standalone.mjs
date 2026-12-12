@@ -1,10 +1,12 @@
 import { build, transform } from "esbuild";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { OFFICE_MUSIC_PATH } from "../src/music-playback.js";
+const officeAudio = await readFile("public" + OFFICE_MUSIC_PATH);
 const target = resolve(process.argv[2] || "dist/DCSMCRAFT-Standalone.html");
 const bundle = await build({
   entryPoints: ["src/main.js"],
-  define: { __DCSMCRAFT_DEV__: "false", __DCSMCRAFT_SOCIAL_URL__:JSON.stringify(process.env.DCSMCRAFT_SOCIAL_URL||'') },
+  define: { __DCSMCRAFT_OFFICE_MUSIC__: JSON.stringify("data:audio/mpeg;base64," + officeAudio.toString("base64")), __DCSMCRAFT_DEV__: "false", __DCSMCRAFT_SOCIAL_URL__:JSON.stringify(process.env.DCSMCRAFT_SOCIAL_URL||'') },
   bundle: true,
   format: "iife",
   minify: true,
@@ -47,6 +49,8 @@ const license =
   (await readFile("public/audio/overworld/NOTICE.txt", "utf8")) +
   "\nUser-supplied Creative soundtrack:\n" +
   (await readFile("public/audio/creative/NOTICE.txt", "utf8")) +
+  "\nUser-supplied Spirits and Such music:\n" +
+  (await readFile("public/audio/psychic/NOTICE.txt", "utf8")) +
   "\nSupplied texture pack:\n" +
   (await readFile("public/SUPPLIED-ASSETS-NOTICE.txt", "utf8")) +
   "\nSupplied Sketchfab Titan models and modifications:\n" +

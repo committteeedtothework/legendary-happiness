@@ -1,3 +1,5 @@
+import { canPlayWorldMusic, OFFICE_MUSIC_PATH } from "./music-playback.js";
+import { insidePsychicOffice } from "./psychic-sites.js";
 import { OverworldMusic } from "./overworld-music.js";
 // Original generative chamber music remains in Cinderworld. The Overworld uses
 // the separately attributed, user-supplied recordings in OverworldMusic.
@@ -84,6 +86,18 @@ export class MusicEngine {
     this.context = context;
     this.overworld = new OverworldMusic(context, output);
     this.creative = new OverworldMusic(context, output, { mode: "creative" });
+    this.office = new OverworldMusic(context, output, {
+      loop: true,
+      tracks: [
+        {
+          id: "reigen-theme",
+          src:
+            typeof __DCSMCRAFT_OFFICE_MUSIC__ === "string"
+              ? __DCSMCRAFT_OFFICE_MUSIC__
+              : OFFICE_MUSIC_PATH,
+        },
+      ],
+    });
     this.output = context.createGain();
     this.output.gain.value = 0;
     this.output.connect(output);
@@ -102,21 +116,29 @@ export class MusicEngine {
     delay.connect(echo);
     echo.connect(output);
   }
-  update(game, settings) {
-    // Pause the old mode first, so switching never starts two songs together.
+  update(
+    game,
+    settings,
+    inside = insidePsychicOffice(game),
+    foregroundScore = false,
+  ) {
+    if (!inside) this.office.update(game, settings);
+    // Pause the other player's media before starting the foreground track.
+    const playlist = { exclusive: inside || foregroundScore };
     if (game.mode === "creative") {
-      this.overworld.update(game, settings);
-      this.creative.update(game, settings);
+      this.overworld.update(game, settings, playlist);
+      this.creative.update(game, settings, playlist);
     } else {
-      this.creative.update(game, settings);
-      this.overworld.update(game, settings);
+      this.creative.update(game, settings, playlist);
+      this.overworld.update(game, settings, playlist);
     }
+    if (inside) this.office.update(game, settings, { inside });
     const c = this.context,
       enabled =
+        !foregroundScore &&
         !!settings.musicEnabled &&
         game.dimension !== "overworld" &&
-        game.active &&
-        game.running &&
+        canPlayWorldMusic(game) &&
         !["playing", "menu-paused"].includes(game.jukebox?.state) &&
         settings.volume > 0 &&
         (settings.musicVolume ?? 0.45) > 0;
@@ -205,6 +227,7 @@ export class MusicEngine {
     }
   }
   silence() {
+    this.office.pause();
     this.overworld.pause();
     this.creative.pause();
     this.fade(0, 0.12);
