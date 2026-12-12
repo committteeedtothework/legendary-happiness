@@ -1,4 +1,5 @@
 import { psychicMenuContent, updatePsychicHUD } from "./psychic-ui.js";
+import { targetsPsychicOffice } from "./psychic-sites.js";
 import { psychicBindings } from "./psychic-state.js";
 import { decodeWorldBackup, encodeWorldBackup } from "./world-backup.js";
 import { ENCOUNTERS, encounterUnavailable, summonEncounter, encounterEndUnavailable, endEncounter } from "./encounter-catalog.js";
@@ -1943,6 +1944,7 @@ export class UI {
     if (enemy && MOB_INFO[enemy.type])
       label.textContent = `${MOB_INFO[enemy.type].name} · ${Math.ceil(enemy.hp)} HP${enemy.windup ? " · STRIKE INCOMING" : ""}`;
     if (enemy?.type === "watcher") label.textContent = "The Watcher";
+    if (!enemy && targetsPsychicOffice(g)) label.textContent = "Reigen · Consult";
     if (g.extraction)
       label.textContent = `The Devin Sword · ${Math.floor(g.extraction.progress * 30)} / 30 seconds · keep holding`;
     let statuses = this.hud.querySelector("#ocean-effects");

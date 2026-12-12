@@ -3,6 +3,7 @@ import { psychicBindings, psychicDamage, psychicEnabled, normalizePsychic } from
 import { psychicSound } from "./psychic-audio.js";
 import { startPsychicCase, endPsychicCase } from "./psychic-world.js";
 import { PSYCHIC_DISCIPLINES } from "./psychic-data.js";
+import { officeConsultant, targetsPsychicOffice, tickPsychicOffice } from "./psychic-sites.js";
 import {Heaven} from "./heaven.js";
 import {filterEraEntities} from "./era-mobs.js";
 import {safeTimeArrival} from "./time-travel.js";
@@ -590,7 +591,7 @@ class Game {
     this.lastAutoSave = this.elapsed;
     seedCreatures(this);
     this.renderer.setWorld(this.world);
-    await this.prepareWorldView(progress);
+    await this.prepareWorldView(progress, { newWorld: true });
     this.lastDeath = null;
     await this.save();
     this.ui.play();
@@ -605,7 +606,7 @@ class Game {
   loadWorld(id) {
     return loadWorldOnce(this, id, (worldId) => this.restoreSavedWorld(worldId));
   }
-  async prepareWorldView(progress) {
+  async prepareWorldView(progress, { newWorld = false } = {}) {
     const { renderer, player } = this;
     renderer.preparingView = true;
     try {
@@ -613,8 +614,13 @@ class Game {
       do {
         renderer.loadAround(player.x, player.z, this.settings.renderDistance);
         state = terrainPreparation(renderer);
+        const ready = state.ready === state.entries.length && !renderer.jobs.size;
+        if (ready && newWorld) {
+          newWorld = false;
+          if (tickPsychicOffice(this, true)) continue;
+        }
         progress(state);
-        if (state.ready === state.entries.length && !renderer.jobs.size) break;
+        if (ready) break;
         await new Promise((resolve) => setTimeout(resolve, 12));
       } while (true);
 
@@ -1444,6 +1450,10 @@ class Game {
     if (!this.multiplayer?.isGuest && claimPistols(this, this.target)) return;
     if (useTimeMachine(this)) return;
     if (this.jukebox.interact()) return;
+    if (targetsPsychicOffice(this)) {
+      this.ui.psychicMenu();
+      return;
+    }
     if (
       this.inventory.held?.id === "oak_boat" ||
       this.player.boatId ||
@@ -1870,8 +1880,9 @@ class Game {
     this.renderer.setArmor(this.inventory.equipment);
     this.renderer.updateTarget(this.running ? this.target : null, this.mining);
     this.visualTime = (this.visualTime || 0) + (visualActive ? dt : 0);
+    const consultant = this.active ? officeConsultant(this) : null;
     this.renderer.syncEntities(
-      this.entities,
+      consultant ? [...this.entities, consultant] : this.entities,
       this.drops,
       this.visualTime,
       visualActive ? dt : 0,

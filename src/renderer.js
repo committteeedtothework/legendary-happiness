@@ -957,7 +957,9 @@ export class Renderer {
       });
       u.arms?.forEach((arm, i) => {
         arm.rotation.x =
-          e.type === "iron_golem"
+          e.type === "psychic_reigen"
+            ? .08 + (animateCreature ? Math.sin(time * 1.4 + i) * .02 : 0)
+            : e.type === "iron_golem"
             ? attack * 2.2 + Math.sin(u.stride + i * Math.PI) * u.gait * 0.5
             : (e.type === "devin_guardian" || e.type === "cinder_wraith"
                 ? 0.15

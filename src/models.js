@@ -1,5 +1,6 @@
 import { createSpiritModel } from "./psychic-visuals.js";
 import { PSYCHIC_MOBS } from "./psychic-data.js";
+import { createPlayerModel } from "./player-model.js";
 import {buildEraModel} from "./era-models.js";
 import {VILLAGER_JOBS} from "./village-jobs.js";
 import {buildEndModel} from "./end-models.js";
@@ -68,6 +69,7 @@ function mergeStatic(parent, exclude) {
     }
 }
 export function createMobModel(entity) {
+  if (entity.type === "psychic_reigen") return createPlayerModel("reigen");
   if (Object.hasOwn(PSYCHIC_MOBS, entity.type)) return createSpiritModel(entity);
   if (entity.type === "boat") return createBoatModel();
   const palette = new Map();

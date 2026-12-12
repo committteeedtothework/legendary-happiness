@@ -14,6 +14,12 @@ import { protectedPoint, standVisible } from "./stand-abilities.js";
 import { damagePlayer, survivalPlayers } from "./coop-players.js";
 import { fireHostileProjectile } from "./hostile-combat.js";
 import { ruleEnabled } from "./world-rules.js";
+import {
+  discoverPsychicSite,
+  psychicOffice,
+  psychicSiteForSignal,
+  tickPsychicOffice,
+} from "./psychic-sites.js";
 
 const spacing = 144;
 const distance = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
@@ -155,6 +161,34 @@ function removePsychicActor(realm, id) {
       realm.hostileProjectiles.splice(i, 1);
 }
 
+function spawnOutsideOffice(g, p, type, owner) {
+  const office = psychicOffice(g);
+  if (
+    !office ||
+    Math.abs(p.x - office.x) > 5 ||
+    Math.abs(p.z - office.z) > 5 ||
+    Math.abs(p.y - office.y) > 3
+  )
+    return null;
+  for (const [dx, dz] of [
+    [0, -9],
+    [-3, -8],
+    [3, -8],
+    [-8, -4],
+    [8, -4],
+  ]) {
+    const at = safeSite(
+      g,
+      office.x + dx + 0.5,
+      office.z + dz + 0.5,
+      office.y,
+      type,
+    );
+    if (at) return spawn(g, type, at, owner);
+  }
+  return null;
+}
+
 export function startPsychicCase(g) {
   const s = g.player.psychic;
   if (
@@ -176,7 +210,10 @@ export function startPsychicCase(g) {
     return false;
   }
   const p = g.player;
-  s.mission = spawnNearPlayer(g, PSYCHIC_CASES[s.stage].foe, ownerId(p));
+  const type = PSYCHIC_CASES[s.stage].foe;
+  const owner = ownerId(p);
+  s.mission =
+    spawnOutsideOffice(g, p, type, owner) || spawnNearPlayer(g, type, owner);
   if (s.mission) {
     const actor = root(g).entities.find((e) => e.id === s.mission);
     g.ui.toast(
@@ -263,12 +300,25 @@ export function psychicAnomaly(g) {
 export function tickPsychicEncounters(g) {
   if (!psychicEnabled(g) || g.multiplayer?.isGuest || g.tickCount % 40 !== 0)
     return;
+  if (g.player.health <= 0 || g.player.multiplayerAway) return;
+  tickPsychicOffice(g);
   const s = g.player.psychic;
-  if (!s || g.player.health <= 0 || g.player.multiplayerAway) return;
-  const site = psychicAnomaly(g);
-  if (!site || site.distance > 22 || s.discoveries.includes(site.id)) return;
+  const signal = psychicAnomaly(g);
+  if (!signal || signal.distance > 64) return;
+  const site =
+    g.tickCount % 80 === 0
+      ? discoverPsychicSite(g, signal) || psychicSiteForSignal(g, signal)
+      : psychicSiteForSignal(g, signal);
+  const approach = site ? { x: site.x + 0.5, z: site.z - 1.5 } : signal;
+  if (
+    !s ||
+    distance(g.player, approach) > 22 ||
+    s.discoveries.includes(signal.id)
+  )
+    return;
   if (!ruleEnabled(g, "doMobSpawning") || g.difficulty === "peaceful") return;
-  const terrain = g.world.terrain(site.x, site.z);
+  if (!weatherColumnLoaded(g.world, approach.x, approach.z)) return;
+  const terrain = g.world.terrain(approach.x, approach.z);
   if (terrain.village || terrain.structure) return;
   const types = [
     "wandering_spirit",
@@ -283,9 +333,15 @@ export function tickPsychicEncounters(g) {
           types.length,
       )
     ];
-  const at = safeSite(g, site.x, site.z, terrain.h + 1, type);
+  const at = safeSite(
+    g,
+    approach.x,
+    approach.z,
+    site?.y ?? terrain.h + 1,
+    type,
+  );
   if (at && spawn(g, type, at, null, true)) {
-    s.discoveries = [...s.discoveries.slice(-31), site.id];
+    s.discoveries = [...s.discoveries.slice(-31), signal.id];
     s.xp = Math.min(192, s.xp + 4);
     g.ui?.toast?.("A spiritual anomaly is nearby.");
     psychicEmotion(g, g.player, "ecstasy", 9);

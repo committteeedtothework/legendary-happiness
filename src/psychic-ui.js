@@ -13,6 +13,8 @@ import {
   psychicRank,
 } from "./psychic-state.js";
 import { psychicAnomaly } from "./psychic-world.js";
+import { psychicOffice, psychicSiteForSignal } from "./psychic-sites.js";
+import { psychicSiteNames } from "./psychic-site-layouts.js";
 
 const label = (key) =>
   ({ Backquote: "`", Backslash: "\\", BracketLeft: "[", BracketRight: "]" })[
@@ -31,6 +33,7 @@ export function psychicMenuContent(g) {
       : spec?.abilities;
   const current = s && PSYCHIC_CASES[s.stage];
   const allowed = psychicEnabled(g);
+  const office = psychicOffice(g);
   const keys = g.settings.psychicKeys;
   const controls = Object.entries({
     cast: "Cast",
@@ -51,6 +54,13 @@ export function psychicMenuContent(g) {
     <label>Awakening flashes <input type="checkbox" data-psychic-flashes ${g.settings.psychicFlashes !== false ? "checked" : ""}></label></div></details>`;
   return `<main class="dialog psi-office"><div class="dialog-top"><button class="close" data-action="back" aria-label="Back">×</button></div>
     <h2>Spirits and Such</h2>
+    ${
+      office
+        ? `<p>Office entrance · X ${office.x}, Z ${office.z - 4}</p>`
+        : allowed && g.rules?.psychicSites !== false
+          ? "<p>Explore open ground to find the office.</p>"
+          : ""
+    }
     ${
       !allowed
         ? "<p>Enable Psychic Encounters in World Options and visit the present Overworld.</p>"
@@ -136,6 +146,7 @@ export function updatePsychicHUD(ui) {
   const boss = nearbyPsychicBoss(g);
   const bossHp = boss ? Math.ceil((100 * boss.hp) / boss.maxHp) : 0;
   const survey = s.detect ? psychicAnomaly(g) : null;
+  const landmark = survey && psychicSiteForSignal(g, survey);
   const signature = [
     s.discipline,
     s.selected,
@@ -147,6 +158,7 @@ export function updatePsychicHUD(ui) {
     boss?.type,
     bossHp,
     survey?.id,
+    landmark?.kind,
     g.settings.psychicKeys.cast,
   ].join("|");
   if (panel.dataset.state === signature) return;
@@ -160,6 +172,12 @@ export function updatePsychicHUD(ui) {
     <progress aria-label="Psychic energy" value="${energy}" max="${psychicMaxEnergy(s)}"></progress>
     <div class="psi-meter"><span>${ability.name} · <kbd>${label(g.settings.psychicKeys.cast)}</kbd></span><span>${status}</span></div>
     ${s.charge ? `<progress aria-label="Ability charge" value="${s.charge}" max="28"></progress>` : ""}
-    ${survey ? `<small>Signal · ${Math.floor(survey.x)}, ${Math.floor(survey.z)}</small>` : ""}
+    ${
+      landmark
+        ? `<small>${psychicSiteNames[landmark.kind]} · ${landmark.x}, ${landmark.z - 4}</small>`
+        : survey
+          ? `<small>Signal · ${Math.floor(survey.x)}, ${Math.floor(survey.z)}</small>`
+          : ""
+    }
     ${boss ? `<div class="psi-boss"><strong>${PSYCHIC_MOBS[boss.type].name}</strong><progress aria-label="Psychic boss health" value="${bossHp}" max="100"></progress></div>` : ""}`;
 }

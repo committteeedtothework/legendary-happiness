@@ -207,3 +207,76 @@ test("the host resolves a connected guest’s cast and receives their outfit", a
     await relay.close();
   }
 });
+
+test("the generated office opens through Reigen and sends the first case outside", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await boot(page);
+  await page.locator("[data-action=create]").click();
+  await page.locator("[name=seed]").fill("DCSMCRAFT");
+  await page.locator("[name=difficulty]").selectOption("normal");
+  await page.locator("[data-action=start-world]").click();
+  await page.waitForFunction(
+    () => dcsmcraft.running && !!dcsmcraft.world.settlements["psychic:office"],
+  );
+  await page.mouse.click(640, 400);
+  await page.waitForFunction(
+    () => document.pointerLockElement || dcsmcraft.pointerLockFallback,
+  );
+  const office = await page.evaluate(() => {
+    const g = dcsmcraft,
+      office = g.world.settlements["psychic:office"];
+    Object.assign(g.player, {
+      x: office.x + 0.5,
+      y: office.y,
+      z: office.z - 1.75,
+      yaw: Math.PI,
+      pitch: -0.08,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      fallStart: office.y,
+    });
+    return office;
+  });
+  await page.waitForFunction(
+    () => dcsmcraft.renderer.mobMeshes.get("psychic:reigen")?.visible,
+  );
+  await expect(page.locator("#target-label")).toContainText("Reigen · Consult");
+  await page.mouse.click(640, 400, { button: "right" });
+  await expect(
+    page.getByRole("heading", { name: "Spirits and Such" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(`Office entrance · X ${office.x}, Z ${office.z - 4}`),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Begin consultation", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Begin case", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Locate current case", exact: true }),
+  ).toBeVisible();
+  const encounter = await page.evaluate(() => {
+    const g = dcsmcraft;
+    const enemy = g.entities.find((e) => e.id === g.player.psychic.mission);
+    return { type: enemy.type, z: enemy.z };
+  });
+  expect(encounter.type).toBe("wandering_spirit");
+  expect(encounter.z).toBeLessThan(office.z - 5);
+  const saved = await page.evaluate(async () => {
+    const g = dcsmcraft;
+    await g.save();
+    const { data } = await g.store.load(g.id);
+    return {
+      office: data.settlements["psychic:office"],
+      mission: data.player.psychic.mission,
+    };
+  });
+  expect(saved.office).toEqual(office);
+  expect(saved.mission).toBeTruthy();
+  expect(errors).toEqual([]);
+});

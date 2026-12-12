@@ -1,4 +1,10 @@
-# DCSMCRAFT 2.39.0-preview.1
+# DCSMCRAFT 2.39.0-preview.2
+
+## Supernatural sites
+
+Visit Reigen at the **Spirits and Such** office to open your case journal. The journal lists the entrance coordinates once the office is found. The office appears once per world on suitable open terrain. On suitable starts it is placed during world preparation. Cases accepted at the office can send you outside to fight.
+
+Psychic Detection can lead you to a **Haunted House**, **Claw Listening Post**, or **Divine Tree Shrine**. **Supernatural Sites** enables new construction and **More Supernatural Sites** increases the share of signals with a landmark. Both settings are under World Options. Generation uses loaded chunks and checks building footprints for existing edits, structures, protected areas, and nearby occupants. Site blocks use ordinary world edits and persist through saves and multiplayer snapshots.
 
 ## Play
 
@@ -28,12 +34,16 @@ The office has control bindings, effects density, awakening flash, and separate 
 
 | Area | Source |
 | --- | --- |
-| Expansion modules | `src/psychic-{data,state,combat,world,visuals,audio,ui,skins}.js`, `src/wardrobe-png.js` |
+| Expansion modules | `src/psychic-{data,state,combat,world,visuals,audio,ui,skins,sites,site-layouts}.js`, `src/wardrobe-png.js` |
 | Wardrobe and rendering | `src/{ui,skins,skin-art,skin-preview,player-model,renderer,models}.js`, `src/style.css` |
 | Simulation, saves, and multiplayer | `src/{data,main,physics,simulation,hostile-combat,coop-survival,multiplayer,world-rules,encounter-catalog,encounter-end,audio}.js` |
 | Verification | `tests/psychic-expansion.test.js`, `tests/browser/psychic-expansion.spec.js`, historical preservation and wardrobe assertions |
 
-## Verification
+## Preview 2 verification
+
+All 1,213 Node regression tests passed, including protection for edited tiles, persistence, world settings, and deterministic landmark selection. Chromium verified the physical office, Reigen's interaction, an outdoor case start, and the case and site records in the saved world. The packaged Linux desktop generated and saved the office. The Windows executable carries the same application payload. Its launch on Windows remains unverified.
+
+## Preview 1 verification
 
 - The full Node regression suite passed all 1,210 tests. The expansion tests cover save normalization, ability costs, ally protection, collision, awakening, all case transitions, Creative summoning and ending, and host authority.
 - Two Chromium playthroughs verified PNG import, wardrobe filtering, a charged cast and successful first case, reload persistence, and a guest cast resolved by a host through the real relay.
@@ -41,4 +51,4 @@ The office has control bindings, effects density, awakening flash, and separate 
 
 ## Preview limits
 
-Office services are available from the menu. The physical office, procedural supernatural buildings, separate boss arenas, and cinematic story sequences remain incomplete. Personal PNG skins stay on the importing device. Psychic offenses target hostile NPCs. Direct psychic PvP, full controller and touch charging, cinematic animation clips, and independent bloom, distortion, and camera-shake controls remain outside this build. Large-party latency and sustained high-intensity performance need profiling on real hardware.
+The pause-menu shortcut also opens the office services. Dedicated boss arenas, additional supernatural buildings and portals, and cinematic story sequences remain incomplete. Personal PNG skins stay on the importing device. Psychic offenses target hostile NPCs. Direct psychic PvP, full controller and touch charging, cinematic animation clips, and independent bloom, distortion, and camera-shake controls remain outside this build. Large-party latency and sustained high-intensity performance need profiling on real hardware.
