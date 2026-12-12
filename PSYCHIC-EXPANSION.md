@@ -1,6 +1,6 @@
-# DCSMCRAFT 2.39.0-preview.4
+# DCSMCRAFT 2.39.0-preview.5
 
-## Preview 4 character moves
+## Preview 5 character moves
 
 | Discipline | What makes it play differently |
 | --- | --- |

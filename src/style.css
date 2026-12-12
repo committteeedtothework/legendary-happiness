@@ -5604,7 +5604,7 @@ input[type="range"]::-moz-range-thumb {
 #psychic-abilities .psi-slot.charging { border-color: #fff; }
 #psychic-abilities .psi-slot.charging::before { height: 5px; background: #fff; }
 .touch-layout #psychic-overlay {
-  inset-block-start: max(66px, calc(env(safe-area-inset-top) + 48px));
+  inset-block-start: max(102px, calc(env(safe-area-inset-top) + 92px));
 }
 .touch-layout #psychic-abilities[data-device="touch"] .psi-slot {
   pointer-events: auto;
@@ -5631,4 +5631,26 @@ input[type="range"]::-moz-range-thumb {
 @media (max-height: 530px) and (min-width: 580px) {
   #psychic-overlay { inset-block-start: 68px; width: min(47vw, 400px); }
   .psi-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .touch-layout #psychic-overlay { width: min(54vw, 440px); }
+  .touch-layout #psychic-overlay:has(#psychic-abilities[data-device="touch"]) .psi-slots {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-height: 440px) and (min-width: 580px) {
+  .touch-layout #psychic-overlay {
+    inset-block-start: max(57px, calc(env(safe-area-inset-top) + 45px));
+  }
+  .touch-layout #hud:has(#psychic-overlay[data-dock="right"] #psychic-abilities[data-device="touch"]:not([hidden])) .world-clock {
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+  }
+}
+@media (max-height: 360px) and (min-width: 580px) {
+  .touch-layout #psychic-overlay:has(#psychic-abilities[data-device="touch"]) .psi-slots {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .touch-layout #psychic-abilities[data-device="touch"] .psi-slot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .touch-layout #psychic-abilities[data-device="touch"] .psi-glyph { display: none; }
 }

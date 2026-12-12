@@ -382,6 +382,10 @@ test("the moveset dossier previews locked characters and maps every equipped mov
     dcsmcraft.touch.activate();
   });
   await expect(bar).toHaveAttribute("data-device", "touch");
+  const clock = page.locator(".world-clock");
+  const clockBox = await clock.boundingBox();
+  const dockBox = await hud.boundingBox();
+  expect(dockBox.y).toBeGreaterThanOrEqual(clockBox.y + clockBox.height);
   const detection = bar.locator('[data-psychic-slot="detect"]');
   const box = await detection.boundingBox();
   const session = await page.context().newCDPSession(page);
