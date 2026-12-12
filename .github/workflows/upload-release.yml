@@ -1,0 +1,45 @@
+name: Verify and attach DCSMCRAFT 2.39.0
+on:
+  push:
+    branches: [downloads-v2.39.0]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify and run the exact Windows executable
+        shell: pwsh
+        run: |
+          $portable = 'DCSMCRAFT-2.39.0-Portable.exe'
+          $expected = (Get-Content checksums.sha256 | Where-Object { $_ -like "*$portable" }).Split(' ')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $portable).Hash
+          if ($actual -ne $expected) { throw 'The Windows download checksum did not match.' }
+          node smoke.mjs $portable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  attach:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Attach both validated assets to the stable draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c checksums.sha256
+          test "$(gh release view v2.39.0 --json isDraft,isPrerelease --jq '.isDraft and (.isPrerelease | not)')" = true
+          test "$(gh api repos/committteeedtothework/legendary-happiness/git/ref/tags/v2.39.0 --jq '.object.sha')" = "$(cat source.sha)"
+          gh release upload v2.39.0 DCSMCRAFT-2.39.0-Portable.exe DCSMCRAFT-2.39.0-Browser.zip
