@@ -1,4 +1,4 @@
-import { B, MOB_INFO, makeStack } from "./data.js";
+import { B, ITEMS, MOB_INFO, makeStack } from "./data.js";
 import {
   FARM_FOODS,
   FARM_GROW_TICKS,
@@ -22,11 +22,24 @@ export function useLivestock(g) {
   if (held?.id === "milk_bucket") {
     if (g.mode !== "creative") inv.slots[inv.selected] = makeStack("bucket");
     g.player.effects = {};
+    g.player.absorption = 0;
     feedback(g, "Milk cleared your status effects.");
     g.ui?.updateHUD?.();
     return true;
   }
   if (!e || e.hp <= 0) return false;
+  if (e.type === "woolling" && held?.id.endsWith("_dye")) {
+    const color = held.id.slice(0,-4);
+    if (ITEMS[color+"_wool"] || color === "white") {
+      if (!e.sheared && (e.woolColor || "white") !== color) {
+        e.woolColor = color;
+        e.persistent = true;
+        if (g.mode !== "creative") inv.consume();
+        feedback(g);
+      }
+      return true;
+    }
+  }
   if (held?.id === "bucket" && e.type === "cow" && !e.baby) {
     {
       if (held.count === 1) inv.slots[inv.selected] = makeStack("milk_bucket");
@@ -185,6 +198,7 @@ export function tickLivestock(g, e) {
     baby: true,
     growTicks: FARM_GROW_TICKS,
     persistent: true,
+    ...(e.type === "woolling" ? {woolColor:(Math.random()<0.5 ? e.woolColor : mate.woolColor) || "white"} : {}),
   });
   e.love = mate.love = 0;
   e.breedCooldown = mate.breedCooldown = FARM_BREED_COOLDOWN;
@@ -241,3 +255,5 @@ export function livestockMotion(g, e) {
     speed: distance < (e.baby ? 2 : 1.3) ? 0 : 1.25 * (e.baby ? 1.2 : 1),
   };
 }
+
+export const woolDrop = e => ITEMS[e.woolColor+"_wool"] ? e.woolColor+"_wool" : "wool";

@@ -1,3 +1,8 @@
+import { canOpenEnderChest, enderStorage } from "./world-interactions.js";
+import { useAutomation } from "./automation.js";
+import { beginFood, absorbDamage } from "./food-use.js";
+import { potionBlocksDamage } from "./brewing.js";
+import { isFarmland, hydratedSoil, supportedFarmCell, useFarm } from "./farm.js";
 import { usePsychicAction } from "./psychic-combat.js";
 import { clearPsychicCharge, psychicBindings, psychicDamage, psychicEnabled, normalizePsychic, psychicMoveset } from "./psychic-state.js";
 import { psychicNumberSlot } from "./psychic-controls.js";
@@ -1056,7 +1061,7 @@ class Game {
     if (this.multiplayer?.isGuest && this.mode === "survival") return;
     const p = this.player;
     if(p.multiplayerAway)return;
-    if (blocksFallDamage(this, cause, force)) return;
+    if (blocksFallDamage(this, cause, force) || potionBlocksDamage(p,cause,force)) return;
     if ((this.mode === "creative" && !force) || p.health <= 0 || p.hurt > 0)
       return;
     amount=shieldMelee(this,amount,cause,source);
@@ -1066,7 +1071,7 @@ class Game {
     amount = reduceDamage(this.inventory, amount, cause);
     if (this.player.effects?.resistance && !/void|starvation/.test(cause))
       amount *= 1 - Math.min(0.8, this.player.effects.resistance.level * 0.2);
-    p.health = Math.max(0, p.health - amount);
+    p.health = Math.max(0, p.health - absorbDamage(p,amount,force));
     p.hurt = 0.5;
     resetExtraction(this);
     this.renderer.action("hurt");
@@ -1137,6 +1142,7 @@ class Game {
     this.player = createPlayer(clear ? point : this.world.findSpawn(), {
       achievements,
       aquaticId,
+      enderChest: this.player.enderChest,
       xp:respawnXP,
       ...(psychic ? { psychic, psychicId: this.player.psychicId } : {}),
     });
@@ -1416,6 +1422,8 @@ class Game {
     playWorldSound(this, "break", t, b.key);
     if (this.mode !== "creative" && canHarvest(b, this.inventory.held)) {
       const harvest = blockHarvest(t.id, this.inventory.held, crop);
+      if (t.id === B.melon || t.id === B.pumpkin || b.cocoaAge === 2 || b.crop?.food === "sweet_berries" && b.crop.age >= 2)
+        recordAchievement(this,"farm-harvest",{item:t.id === B.melon ? "melon" : t.id === B.pumpkin ? "pumpkin" : b.cocoaAge === 2 ? "cocoa_beans" : "sweet_berries"});
       for (const stack of harvest.drops)
         dropItem(this, stack, t.x + 0.5, t.y + 0.5, t.z + 0.5, 0);
       if (harvest.xp) awardXP(this, harvest.xp);
@@ -1434,6 +1442,7 @@ class Game {
     if (
       t &&
       (BLOCKS[t.id]?.timeMachine || BLOCKS[t.id]?.station ||
+        BLOCKS[t.id]?.farmArt || BLOCKS[t.id]?.crop || BLOCKS[t.id]?.automation ||
         ["gate", "trapdoor"].includes(BLOCKS[t.id]?.shape) ||
         BLOCKS[t.id]?.door ||
         BLOCKS[t.id]?.relic ||
@@ -1507,6 +1516,7 @@ class Game {
       const door = doorAt(this.world, t.x, t.y, t.z);
       if (
         door &&
+        !this.world.poweredDoors?.has(coordKey(door.x,door.y,door.z)) &&
         setDoorOpen(this.world, t.x, t.y, t.z, !door.open, [
           p,
           ...this.entities,
@@ -1532,6 +1542,11 @@ class Game {
       if (t.id === B.crafting_table) {
         playWorldSound(this, "open", t);
         this.openInventory("table", null, t);
+        return;
+      }
+      if (t.id === B.ender_chest) {
+        if (!canOpenEnderChest(this.world,t)) this.ui.toast("The chest lid is blocked.");
+        else this.openInventory("chest",enderStorage(p),t);
         return;
       }
       if (t.id === B.chest || t.id === B.furnace) {
@@ -1580,8 +1595,10 @@ class Game {
     }
     if (
       useLivestock(this) ||
+      useFarm(this,dropItem) ||
       useEdition(this) ||
       useAquatic(this) ||
+      useAutomation(this) ||
       useSpawnEgg(this) ||
       useBucket(this) ||
       useFlintAndSteel(this, t)
@@ -1598,16 +1615,7 @@ class Game {
       this.ui.updateHUD();
       return;
     }
-    if (item?.food && (p.food < 20 || this.mode === "creative")) {
-      p.food = Math.min(20, p.food + item.food);
-      p.saturation = Math.min(p.food, p.saturation + item.saturation);
-      if (this.mode !== "creative") this.inventory.consume();
-      this.renderer.action("eat");
-      this.audio.tone("eat");
-      this.ui.updateHotbar();
-      this.ui.updateHUD();
-      return;
-    }
+    if (beginFood(this)) return;
     if (!t || !held) return;
     if (held.id === "bone_meal" && t.id === B.crop) {
       const state = (this.world.cropTicks[coordKey(t.x, t.y, t.z)] ||= {
@@ -1626,7 +1634,8 @@ class Game {
       (t.id === B.grass || t.id === B.dirt) &&
       this.world.get(t.x, t.y + 1, t.z) === B.air
     ) {
-      this.world.set(t.x, t.y, t.z, B.farmland);
+      const id = hydratedSoil(this.world,t.x,t.y,t.z) ? B.farmland_moist : B.farmland;
+      if (!this.world.set(t.x, t.y, t.z, id)) return;
       if (this.mode !== "creative") this.inventory.damageTool();
       this.renderer.action("use");
       playWorldSound(this, "place", t);
@@ -1635,7 +1644,8 @@ class Game {
     }
     if (
       held.id === "seeds" &&
-      t.id === B.farmland &&
+      t.normal.y === 1 &&
+      isFarmland(t.id) &&
       this.world.get(t.x, t.y + 1, t.z) === B.air
     ) {
       this.world.set(t.x, t.y + 1, t.z, B.crop);
@@ -1703,6 +1713,7 @@ class Game {
       )
         return;
     }
+    if (item.block === B.bamboo && !supportedFarmCell(this.world,x,y,z,item.block)) return;
     if (item.block === B.torch && t.normal.y === -1) return;
     if (this.world.set(x, y, z, item.block)) {
       recordAchievement(this,"place");

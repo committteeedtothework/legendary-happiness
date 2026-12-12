@@ -1,3 +1,4 @@
+import { farmTrades } from "./farm.js";
 import { recordAchievement } from "./achievements.js";
 import { playWorldSound } from "./spatial-audio.js";
 import { awardXP } from "./equipment.js";
@@ -225,7 +226,7 @@ export function tradeWithVillager(game, e, index) {
       5
   )
     return { ok: false, message: "The villager is too far away." };
-  const recipe = VILLAGER_TRADES[e.profession]?.[index];
+  const recipe = farmTrades(e.profession,VILLAGER_TRADES[e.profession] || [])[index];
   if (!recipe) return { ok: false, message: "That trade is unavailable." };
   e.tradeUses ||= [0, 0];
   if (e.tradeUses[index] >= 12)
@@ -251,7 +252,7 @@ export function tradeWithVillager(game, e, index) {
   if (working.add(makeStack(recipe.output, recipe.count)))
     return { ok: false, message: "Make room in your inventory first." };
   game.inventory.slots = working.slots;
-  e.tradeUses[index]++;
+  e.tradeUses[index] = (e.tradeUses[index] || 0) + 1;
   recordAchievement(game,"trade");
   e.gesture = 0.65;
   awardXP(game, 2);

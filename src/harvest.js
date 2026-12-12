@@ -1,3 +1,4 @@
+import { cropHarvest } from "./farm.js";
 import { B, ITEMS, BLOCKS, makeStack } from "./data.js";
 import { enchantLevel } from "./equipment.js";
 
@@ -35,7 +36,24 @@ export function blockHarvest(id, held, crop, random = Math.random) {
   }
   if (id === B.leaves || b.foliage)
     key = random() < 0.12 ? "apple" : random() < 0.25 ? "stick" : null;
-  if (b.crop?.age === 3) add(b.crop.food, 2);
+  if (b.crop) {
+    for (const [item,count] of cropHarvest(b,random,fortune)) add(item,count);
+    return { drops, xp };
+  }
+  if (b.cocoaAge !== undefined) count = b.cocoaAge === 2 ? 3 : 1;
+  if (id === B.melon && !silk) {
+    key = "melon_slice";
+    count = Math.min(9, 3 + Math.floor(random()*5) + (fortune ? Math.floor(random()*(fortune+1)) : 0));
+  }
+  if (b.shape === "campfire") {
+    key = silk ? "campfire" : "charcoal";
+    count = silk ? 1 : 2;
+  }
+  if (id === B.ender_chest) {
+    key = silk ? "ender_chest" : "obsidian";
+    count = silk ? 1 : 8;
+  }
+  if (b.cakeBites !== undefined) key = null;
   if (b.edition && b.foliage) {
     const sapling = b.key.replace("_leaves", "") + "_sapling";
     key =

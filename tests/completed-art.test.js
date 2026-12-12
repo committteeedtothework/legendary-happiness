@@ -40,7 +40,7 @@ test("remaining block coverage includes all unique edition owners and legacy dir
     const b = BLOCKS[id];
     if (
       b.edition &&
-      b.artOwner &&
+      b.artOwner && !b.farmArt && !b.automation &&
       (b.editionBase === undefined || b.editionBase === id) &&
       !/(?:^|_)wool$/.test(b.materialKey || b.key)
     )

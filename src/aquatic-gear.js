@@ -1,3 +1,6 @@
+import { drinkPotion, tickBrewingStand } from "./brewing.js";
+export { brewingSlotAccepts } from "./brewing.js";
+import { castFishing, fishingCatch, fishingWaterCell, isOpenFishingWater, tickFishing } from "./fishing.js";
 import {combatTargets,projectileOwner} from "./pvp.js";
 import { playWorldSound } from "./spatial-audio.js";
 import { useSkeletonHorse } from "./aquatic-mount.js";
@@ -35,6 +38,17 @@ export function useAquatic(g) {
     id = h?.id,
     t = g.target,
     e = g.targetEntity?.();
+  if (t?.id === B.brewing_stand && !p.crouching) {
+    const key = `${t.x},${t.y},${t.z}`,
+      c = (w.containers[key] ||= {
+        type: "brewing_stand",
+        slots: Array(5).fill(null),
+        progress: 0,
+        fuel: 0,
+      });
+    g.openInventory("brewing_stand", c, t);
+    return true;
+  }
   if (useSkeletonHorse(g, e)) return true;
   if (e?.type === "dolphin" && ["cod", "salmon"].includes(id)) {
     const site = nearbyOceanSites(w, e.x, e.z, 1600)[0];
@@ -112,20 +126,7 @@ export function useAquatic(g) {
     }
     return true;
   }
-  if (id === "turtle_master_potion") {
-    effect(p, "resistance", 400, 3);
-    effect(p, "slowness", 400, 4);
-    if (g.mode !== "creative")
-      inv.slots[inv.selected] = makeStack("glass_bottle");
-    finish(g);
-    awardAquatic(g, "turtle_master", "Turtle Master · slow and steadfast");
-    return true;
-  }
-  if (id === "pufferfish" && (p.food < 20 || g.mode === "creative")) {
-    effect(p, "poison", 1200);
-    effect(p, "nausea", 300);
-    return false;
-  }
+  if (drinkPotion(g,id)) return true;
   if (id === "treasure_map") {
     if (!h.mapTarget) {
       g.ui?.toast?.(
@@ -140,17 +141,6 @@ export function useAquatic(g) {
       12000,
     );
     awardAquatic(g, "map", "Treasure hunter · an ocean chart");
-    return true;
-  }
-  if (t?.id === B.brewing_stand && !p.crouching) {
-    const key = `${t.x},${t.y},${t.z}`,
-      c = (w.containers[key] ||= {
-        type: "brewing_stand",
-        slots: Array(5).fill(null),
-        progress: 0,
-        fuel: 0,
-      });
-    g.openInventory("brewing_stand", c, t);
     return true;
   }
   if (id === "fishing_rod") {
@@ -228,69 +218,31 @@ export function useAquatic(g) {
   return false;
 }
 export function useFishingRod(g) {
-  const p = g.player,
-    inv = g.inventory;
-  if (p.fishing) {
-    const f = p.fishing;
-    delete p.fishing;
-    if (
-      g.tickCount >= f.bite &&
-      g.tickCount < f.bite + 40 &&
-      isWater(g.world.get(f.x, f.y, f.z))
-    ) {
-      const luck = enchantLevel(inv.held, "luck_of_the_sea"),
-        roll = Math.random(),
-        fish =
-          roll < 0.6
-            ? "cod"
-            : roll < 0.85
-              ? "salmon"
-              : roll < 0.87
-                ? "tropical_fish"
-                : "pufferfish";
-      const open = [
-        [-1, 0],
-        [1, 0],
-        [0, -1],
-        [0, 1],
-      ].every(
-        ([x, z]) =>
-          isWater(g.world.get(f.x + x, f.y, f.z + z)) &&
-          !g.world.solid(f.x + x, f.y + 1, f.z + z),
-      );
-      const item =
-        open && Math.random() < 0.05 + luck * 0.02 ? "nautilus_shell" : fish;
-      dropItem(g, makeStack(item), p.x, p.y + 0.6, p.z, 0);
-      awardXP(g, 1 + Math.floor(Math.random() * 6));
-      awardAquatic(g, "fishing", "Fishy business · a successful catch");
+  const p = g.player, inv = g.inventory;
+  const f = p.fishing;
+  if (!f) {
+    if (castFishing(g)) {
+      g.renderer?.action?.("use");
+      g.audio?.tone?.("swim");
+    } else g.ui?.toast?.("Aim at the water to cast.");
+    return;
+  }
+  if (f.offhand !== !!g.usingOffhand || (!f.offhand && inv.selected !== f.slot)) return;
+  delete p.fishing;
+  if (g.tickCount >= f.landed && g.tickCount >= f.bite &&
+    g.tickCount < f.bite+40 && fishingWaterCell(g.world,f)) {
+    const open = f.open && isOpenFishingWater(g.world,Math.floor(f.x),f.waterY,Math.floor(f.z));
+    const [kind,item] = fishingCatch(open,enchantLevel(inv.held,"luck_of_the_sea"));
+    const stack = makeStack(item);
+    if (kind === "treasure" && stack.durability) {
+      stack.durability = Math.max(1,Math.floor(stack.durability*(0.15+Math.random()*0.2)));
+      stack.enchantments = item === "bow" ? { power:2, unbreaking:1 } : { luck_of_the_sea:1, lure:1 };
     }
+    dropItem(g,stack,p.x,p.y+0.6,p.z,0);
+    awardXP(g,1+Math.floor(Math.random()*6));
+    awardAquatic(g,"fishing","Fishy business · a successful catch");
     if (g.mode !== "creative") inv.damageTool();
-    finish(g);
-    return;
   }
-  const d = aim(p),
-    o = { x: p.x, y: p.y + 1.5, z: p.z },
-    ray = g.world.raycast(o, d, 24, false, true);
-  if (!ray || !isWater(ray.id)) {
-    g.ui?.toast?.(
-      "Aim at open water to cast. Right-click again when the bobber dips.",
-    );
-    return;
-  }
-  p.fishing = {
-    x: ray.x + 0.5,
-    y: ray.y + 0.8,
-    z: ray.z + 0.5,
-    bite:
-      g.tickCount +
-      Math.max(
-        40,
-        100 +
-          Math.floor(Math.random() * 500) -
-          enchantLevel(inv.held, "lure") * 100,
-      ),
-    slot: inv.selected,
-  };
   finish(g);
 }
 export function releaseTrident(g) {
@@ -370,19 +322,7 @@ export function tickAquaticGear(g) {
       }
   }
 
-  if (p.fishing) {
-    if (
-      g.inventory.held?.id !== "fishing_rod" ||
-      g.inventory.selected !== p.fishing.slot ||
-      Math.hypot(p.x - p.fishing.x, p.z - p.fishing.z) > 32
-    )
-      delete p.fishing;
-    else if (g.tickCount === p.fishing.bite) {
-      g.audio?.tone?.("swim");
-      g.ui?.toast?.("A bite! Reel in now.", 2000);
-    } else if (g.tickCount > p.fishing.bite + 40)
-      p.fishing.bite = g.tickCount + 100 + Math.floor(Math.random() * 300);
-  }
+  tickFishing(g);
   const players = [
     { player: p, inventory: g.inventory, id: playerOwner(p) },
     ...[...(g.multiplayer?.peers?.values?.() || [])].map((v) => ({
@@ -513,51 +453,6 @@ export function tickAquaticGear(g) {
     if (c.type === "brewing_stand") {
       const [x, y, z] = key.split(",").map(Number);
       if (Math.hypot(x - p.x, z - p.z) > 96) continue;
-      if (!(c.fuel > 0) && c.slots[4]?.id === "blaze_powder") {
-        c.slots[4].count--;
-        if (!c.slots[4].count) c.slots[4] = null;
-        c.fuel = 20;
-      }
-      const ingredient = c.slots[3]?.id,
-        recipe =
-          ingredient === "nether_wart"
-            ? ["water_bottle", "awkward_potion"]
-            : ingredient === "turtle_shell"
-              ? ["awkward_potion", "turtle_master_potion"]
-              : null;
-      if (
-        !recipe ||
-        !c.slots.slice(0, 3).some((s) => s?.id === recipe[0]) ||
-        !c.fuel
-      ) {
-        c.progress = 0;
-        c.brewIngredient = null;
-        continue;
-      }
-      if (c.brewIngredient !== ingredient) {
-        c.progress = 0;
-        c.brewIngredient = ingredient;
-      }
-      if (++c.progress >= 400) {
-        for (let i = 0; i < 3; i++)
-          if (c.slots[i]?.id === recipe[0]) c.slots[i] = makeStack(recipe[1]);
-        c.slots[3].count--;
-        if (!c.slots[3].count) c.slots[3] = null;
-        c.fuel--;
-        c.progress = 0;
-        playWorldSound(g, "smelt", { x, y, z });
-      }
+      tickBrewingStand(g,c,x,y,z);
     }
-}
-export function brewingSlotAccepts(index, stack) {
-  return (
-    !stack ||
-    (index < 3
-      ? ["water_bottle", "awkward_potion", "turtle_master_potion"].includes(
-          stack.id,
-        )
-      : index === 3
-        ? ["nether_wart", "turtle_shell"].includes(stack.id)
-        : index === 4 && stack.id === "blaze_powder")
-  );
 }

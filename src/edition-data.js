@@ -386,6 +386,8 @@ export function appendEditionItems({
   for (const [key, b] of Object.entries(B))
     if (
       BLOCKS[b].edition &&
+      !BLOCKS[b].farmArt &&
+      !BLOCKS[b].automation &&
       !BLOCKS[b].internal &&
       !BLOCKS[b].door?.upper &&
       (!BLOCKS[b].door || key === BLOCKS[b].door.item)

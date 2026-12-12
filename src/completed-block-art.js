@@ -53,7 +53,7 @@ const LEGACY_KEYS = new Set([
   "cobweb",
 ]);
 export const COMPLETED_BLOCK_IDS = BLOCKS.flatMap((b, id) =>
-  !preserveEstablishedArt(b) &&
+  !preserveEstablishedArt(b) && !b.farmArt && !b.automation &&
   ((id < 199 &&
     (LEGACY_KEYS.has(b.key) || b.door || b.fluid || id >= B.prismarine)) ||
     (b.edition &&

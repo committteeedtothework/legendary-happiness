@@ -1,3 +1,4 @@
+import { stewFlower } from "./food-use.js";
 import {
   ingredientMatches,
   allocateIngredients,
@@ -13,6 +14,7 @@ export const compatible = (a, b) =>
   a.id === b.id &&
   a.durability === b.durability &&
   a.origin === b.origin &&
+  a.stewFlower === b.stewFlower &&
   JSON.stringify(a.mapTarget || null) === JSON.stringify(b.mapTarget || null) &&
   JSON.stringify(a.fishData || null) === JSON.stringify(b.fishData || null) &&
   JSON.stringify(Object.entries(a.enchantments || {}).sort()) ===
@@ -123,6 +125,8 @@ export class Inventory {
     const r = this.recipe(size, station);
     if (!r) return false;
     let output = makeStack(r.result, r.count);
+    const flower = stewFlower(r);
+    if (flower) output.stewFlower = flower;
     if (r.station === "smithing_table") {
       const base = this.craft.find((s) => s?.id.startsWith("diamond_"));
       if (!base) return false;

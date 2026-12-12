@@ -1,8 +1,16 @@
 import { test, expect } from "@playwright/test";
-import { readFileSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
+import { createRelay } from "../../server/relay.mjs";
 import { B } from "../../src/data.js";
-const html = readFileSync("dist/DCSMCRAFT-Standalone.html", "utf8"),
-  out = "/workspace/artifacts/aquatic-playtest";
+const out = "/workspace/artifacts/aquatic-playtest";
+let relay,origin;
+test.use({trace:"off"});
+test.beforeAll(async()=>{
+  relay=createRelay();
+  const {port}=await relay.listen(0,"127.0.0.1");
+  origin=`http://127.0.0.1:${port}`;
+});
+test.afterAll(()=>relay.close());
 mkdirSync(out, { recursive: true });
 async function boot(page) {
   const errors = [],
@@ -25,11 +33,11 @@ async function boot(page) {
     ),
   );
   await page.route("**/*", (r) =>
-    r.request().url().endsWith("/aquatic.html")
-      ? r.fulfill({ contentType: "text/html", body: html })
+    r.request().url().startsWith(origin)
+      ? r.continue()
       : (external.push(r.request().url()), r.abort()),
   );
-  await page.goto("/aquatic.html");
+  await page.goto(origin);
   await page.waitForFunction(() => window.dcsmcraft?.initialized);
   await page.locator("[data-action=create]").click();
   await page.locator("[name=seed]").fill("Aquatic");
@@ -283,7 +291,7 @@ test("offline real inputs: charged trident returns, fishing casts/reels and brew
   });
   await aim(page, 0.5, 205, -2);
   await page.mouse.click(640, 400, { button: "right" });
-  await page.waitForFunction(() => !!dcsmcraft.player.fishing);
+  await page.waitForFunction(() => dcsmcraft.player.fishing && dcsmcraft.tickCount >= dcsmcraft.player.fishing.landed);
   await page.evaluate(() => {
     dcsmcraft.player.fishing.bite = dcsmcraft.tickCount;
   });

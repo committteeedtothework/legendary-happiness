@@ -1,3 +1,6 @@
+import { appendAutomationBlocks, appendAutomationItems } from "./automation-data.js";
+import { appendBrewingContent } from "./brewing-data.js";
+import { appendFarmBlocks, appendFarmRecipes } from "./farm-data.js";
 import { PSYCHIC_MOBS } from "./psychic-data.js";
 import {appendEraBlocks,appendEraContent} from "./era-data.js";
 import {appendTimeBlocks,appendTimeItems} from "./time-machine-data.js";
@@ -13,7 +16,7 @@ import {
   appendAquaticItems,
   appendAquaticMobs,
 } from "./aquatic-data.js";
-export const VERSION = "2.39.1";
+export const VERSION = "2.40.0";
 export const GENERATION_VERSION = 16;
 export const REFERENCE =
   "Java Edition 26.3 (content); custom survival mechanics";
@@ -462,6 +465,8 @@ appendEditionBlocks(BLOCKS);
 appendEndBlocks(BLOCKS);
 appendTimeBlocks(BLOCKS);
 appendEraBlocks(BLOCKS);
+appendFarmBlocks(BLOCKS);
+appendAutomationBlocks(BLOCKS);
 for(const b of BLOCKS)if(b.fluid?.type==="lava")b.transparent=false;
 export const ATLAS_COLS = 32,
   ATLAS_ROWS = 128;
@@ -472,6 +477,8 @@ export const ITEMS = Object.fromEntries(
       (b) =>
         !b.relic &&
         !b.internal &&
+        !b.farmArt &&
+        !b.automation &&
         b.key !== "water" &&
         b.key !== "bedrock" &&
         b.key !== "crop" &&
@@ -1283,3 +1290,14 @@ appendTimeItems({ITEMS,CREATIVE_ITEMS,shaped});
 appendEraContent({ITEMS,CREATIVE_ITEMS,RECIPES,SMELTS,FUELS,MOB_INFO,HOSTILE_TYPES});
 Object.assign(MOB_INFO, PSYCHIC_MOBS);
 for (const type of Object.keys(PSYCHIC_MOBS)) HOSTILE_TYPES.add(type);
+
+for (const id of ["composter", "cake", "campfire"]) {
+  const block = BLOCKS[B[id]];
+  ITEMS[id] = { id, name: block.name, color: block.color, block: B[id], stack: id === "cake" ? 1 : 64, edition: true };
+  CREATIVE_ITEMS.push(id);
+}
+appendFarmRecipes({ shaped, shapeless });
+
+appendBrewingContent({ITEMS,CREATIVE_ITEMS,shaped,shapeless});
+
+appendAutomationItems({ITEMS,B,CREATIVE_ITEMS,shaped});

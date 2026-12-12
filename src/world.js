@@ -1,3 +1,5 @@
+import { registerCircuitChunk, scheduleCircuitNeighbors, tickCircuits } from "./automation.js";
+import { dropUnsupportedFarmCell, isFarmGrowthCell, supportedFarmCell } from "./farm.js";
 import {heavenColumn,generateHeaven,HEAVEN_SPAWN} from "./heaven-terrain.js";
 import {eraTerrain,generateEraChunk,activeEra} from "./era-world.js";
 import {generateRuinedPortals} from "./ruined-portals.js";
@@ -24,11 +26,14 @@ import {
   restoreDynamics,
   simulateDynamics,
   isWater,
+  concreteFromPowder,
+  hardenConcreteAt,
+  peek,
   fluid,
 } from "./block-dynamics.js";
 import { carveCaveSystems } from "./caves.js";
 import { cinderTerrain, generateCinderworld } from "./cinderworld.js";
-import { createWeather, precipitation } from "./weather.js";
+import { createWeather } from "./weather.js";
 import { variedTerrain, surfaceBlock, decorateTrees, overworldTreeAt } from "./biomes.js";
 import {
   B,
@@ -612,14 +617,18 @@ export class World {
     if (id === B.sugar_cane) this.caneRoots.add(coordKey(x, y, z));
     else this.caneRoots.delete(coordKey(x, y, z));
     c.data[index(lx, y, lz)] = id;
+    scheduleCircuitNeighbors(this,x,y,z,old,id);
     if (emittedLight(old) || emittedLight(id)) c.lightSources = null;
     // A wall edit can uncover or occlude a nearby lamp across chunk boundaries.
     let lightingChanged = !!(emittedLight(old) || emittedLight(id));
     if (!lightingChanged) lightingChanged = nearbyBlockLight(this, x, y, z);
     if (lightingChanged) dirtyLightRegion(this, x, z);
     setAquaticCell(this, x, y, z, id);
-    if (BLOCKS[id]?.crop || BLOCKS[id]?.sapling)
-      (this.editionPlants ||= new Set()).add(coordKey(x, y, z));
+    const pos = coordKey(x,y,z);
+    if (isFarmGrowthCell(id)) {
+      (this.editionPlants ||= new Set()).add(pos);
+      (c.growthCells ||= new Set()).add(pos);
+    } else if (c.growthCells?.delete(pos)) this.editionPlants?.delete(pos);
     notifyDynamics(this, x, y, z, old, id);
     const oldDoor = BLOCKS[old]?.door;
     if (oldDoor && !BLOCKS[id]?.door) {
@@ -650,7 +659,11 @@ export class World {
         this.revisions.set(k, (this.revisions.get(k) || 0) + 1);
         this.dirty.add(k);
       }
-    if (!fluid(old) && !fluid(id)) this.pending.push([x, y, z], [x, y + 1, z]);
+    if (!fluid(old) && !fluid(id)) {
+      this.pending.push([x, y, z], [x, y + 1, z]);
+      if (BLOCKS[old]?.key.startsWith("jungle_") || BLOCKS[old]?.key.startsWith("stripped_jungle_"))
+        this.pending.push([x-1,y,z], [x+1,y,z], [x,y,z-1], [x,y,z+1]);
+    }
     else {
       const above = this.chunks.get(key)?.data[index(lx, y + 1, lz)];
       if (
@@ -672,6 +685,8 @@ export class World {
     for (const [key, c] of this.chunks)
       if (Math.abs(c.cx - cx) > radius || Math.abs(c.cz - cz) > radius) {
         this.chunks.delete(key);
+        for (const pos of c.poweredDoors || []) this.poweredDoors?.delete(pos);
+        for (const pos of c.growthCells || []) this.editionPlants?.delete(pos);
         this.dirty.delete(key);
         removed = true;
       }
@@ -726,7 +741,10 @@ export class World {
     for (const p of payload.meta.registeredLights) this.generatedLights.add(p);
     for (const p of payload.meta.canes) this.caneRoots.add(p);
     this.editionPlants ||= new Set();
-    for (const p of payload.meta.plants) this.editionPlants.add(p);
+    c.growthCells = new Set(payload.meta.plants);
+    for (const p of c.growthCells) this.editionPlants.add(p);
+    c.automationCells = payload.meta.automation || [];
+    registerCircuitChunk(this,c);
     this.aquaticCells ||= new Map();
     for (const [p, id] of payload.meta.aquatic) this.aquaticCells.set(p, id);
     Object.assign(this.ruinedPortals,payload.meta.ruinedPortals||{});
@@ -809,6 +827,7 @@ export class World {
           !BLOCKS[id]?.door &&
           !BLOCKS[id]?.relic &&
           id !== B.cactus &&
+          id !== B.farmland &&
           id !== B.chest
         )
           return { x, y, z, id, normal: { ...normal }, distance };
@@ -828,15 +847,20 @@ export class World {
     }
     return null;
   }
-  simulate(center, radius = 96) {
+  simulate(center, radius = 96, people = []) {
     this.tick++;
     simulateDynamics(this, center, radius);
     tickEditionWorld(this, center, radius);
+    tickCircuits(this,center,radius,people);
     const batch = this.pending.splice(0, 120);
     for (const [x, y, z] of batch) {
+      if (y <= MIN_Y || y > MAX_Y) continue;
       if (!this.chunks.has(chunkKey(Math.floor(x / 16), Math.floor(z / 16))))
         continue;
       const id = this.get(x, y, z);
+      if (!supportedFarmCell(this,x,y,z,id) && dropUnsupportedFarmCell(this,x,y,z,id)) continue;
+      if (BLOCKS[id]?.automation) scheduleCircuitNeighbors(this,x,y,z,id,id);
+      if (concreteFromPowder(id) !== undefined && hardenConcreteAt(this,x,y,z)) continue;
       if (
         id === B.sugar_cane &&
         ![B.sugar_cane, B.grass, B.dirt, B.sand, B.red_sand, B.moss].includes(
@@ -865,8 +889,9 @@ export class World {
           BLOCKS[id]?.key.endsWith("_concrete_powder")) &&
         !this.solid(x, y - 1, z)
       ) {
+        const below = peek(this,x,y-1,z);
         this.set(x, y, z, B.air);
-        this.set(x, y - 1, z, id);
+        this.set(x, y - 1, z, (isWater(below) ? concreteFromPowder(id) : undefined) ?? id);
       }
     }
     if (this.tick % 400 === 0)
@@ -892,28 +917,6 @@ export class World {
         while (top < y + 3 && this.get(x, top, z) === B.sugar_cane) top++;
         if (top < y + 3 && this.get(x, top, z) === B.air)
           this.set(x, top, z, B.sugar_cane);
-      }
-    // Crop growth is deliberately simplified: hydrated farmland and a clear sky.
-    if (this.tick % 100 === 0)
-      for (const [key, state] of Object.entries(this.cropTicks)) {
-        const [x, y, z] = key.split(",").map(Number);
-        if (this.get(x, y, z) !== B.crop) {
-          delete this.cropTicks[key];
-          continue;
-        }
-        let hydrated =
-          this.weather.kind !== "clear" &&
-          this.weather.intensity > 0.5 &&
-          precipitation(this.terrain(x, z).biome, y) === "rain" &&
-          this.skyHeight(x, z) <= y;
-        for (let dz = -4; dz <= 4 && !hydrated; dz++)
-          for (let dx = -4; dx <= 4; dx++)
-            if (isWater(this.get(x + dx, y - 1, z + dz))) {
-              hydrated = true;
-              break;
-            }
-        if (hydrated && this.terrain(x, z).h <= y)
-          state.age = Math.min(7, state.age + 1);
       }
   }
 }

@@ -1,3 +1,4 @@
+import { isFarmGrowthCell } from "./farm.js";
 import { B, BLOCKS, MIN_Y } from "./data.js";
 import { aquaticCell } from "./aquatic.js";
 import { prepareWorkerChunks } from "./terrain-worker-cache.js";
@@ -77,24 +78,23 @@ self.onmessage = ({ data: job }) => {
               lights: c.lightSources || [],
               registeredLights: [],
               plants: [],
+              automation: c.automationCells || [],
               canes: [],
               aquatic: [],
               containers: [],
               ruinedPortals: {},
             };
           for (let i = 0; i < c.data.length; i++) {
-            const id = c.data[i],
-              b = BLOCKS[id];
+            const id = c.data[i];
             if (
               id !== B.sugar_cane &&
-              !b?.crop &&
-              !b?.sapling &&
+              !isFarmGrowthCell(id) &&
               !aquaticCell(id)
             )
               continue;
             const pos = `${cx * 16 + (i % 16)},${MIN_Y + Math.floor(i / 256)},${cz * 16 + Math.floor((i % 256) / 16)}`;
             if (id === B.sugar_cane) meta.canes.push(pos);
-            if (b?.crop || b?.sapling) meta.plants.push(pos);
+            if (isFarmGrowthCell(id)) meta.plants.push(pos);
             if (aquaticCell(id)) meta.aquatic.push([pos, id]);
           }
           for (const [pos, value] of Object.entries(saved.world.containers)) {

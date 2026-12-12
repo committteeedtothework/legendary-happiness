@@ -1,3 +1,6 @@
+import { tickHopper, tickPressurePlates, tickCircuitTimer } from "./automation.js";
+import { tickFood } from "./food-use.js";
+import { berryContact, tickFarmStation } from "./farm.js";
 import { tickPsychic } from "./psychic-combat.js";
 import { tickPsychicEncounters, tickPsychicEnemy, recordPsychicDefeat } from "./psychic-world.js";
 import { psychicEnabled } from "./psychic-state.js";
@@ -10,7 +13,7 @@ import {tickEndWorld,tickEnderman,endEntityDamage,endEntityLoot} from "./end-run
 import { recordAchievement } from "./achievements.js";
 import { playWorldSound } from "./spatial-audio.js";
 import { weatherColumnLoaded } from "./weather-spatial.js";
-import { tickLivestock, livestockMotion } from "./livestock.js";
+import { tickLivestock, livestockMotion, woolDrop } from "./livestock.js";
 import { farmScale } from "./livestock-data.js";
 import { nearestPlayerDistance } from "./render-budget.js";
 import { playerEye } from "./player-body.js";
@@ -270,7 +273,10 @@ export function tickSurvival(game) {
             : "dusk",
         );
       }
-  game.world.simulate(p, Math.min(96, (game.settings.renderDistance + 1) * 16));
+  const bodies = game.world.hasPressurePlates || game.world.circuitQueue?.size
+    ? [p,...game.entities,...(game.multiplayer?.occupants?.() || [])] : [];
+  if (game.world.hasPressurePlates) tickPressurePlates(game.world,bodies);
+  game.world.simulate(p,Math.min(96,(game.settings.renderDistance+1)*16),bodies);
   if (game.tickCount % 8 === 0) {
     const listener = game.multiplayer?.game?.player || p;
     let nearest = null,
@@ -290,7 +296,7 @@ export function tickSurvival(game) {
   for (const blast of game.world.dynamicBursts?.splice(0) || [])
     creeperExplosion(game, blast, damageEntity, dropItem);
   for (const d of game.world.dynamicDrops?.splice(0) || [])
-    dropItem(game, makeStack(d.id), d.x, d.y, d.z);
+    dropItem(game, makeStack(d.id,d.count || 1), d.x, d.y, d.z);
   tickWeather(game);
   tickBoats(game);
   if(ruleEnabled(game,"doMobSpawning"))spawnFliers(game, createEntity);
@@ -306,16 +312,18 @@ export function tickSurvival(game) {
   tickHostileProjectiles(game, damageEntity);
   tickAquaticWorld(game, { createEntity, dropItem, damageEntity });
   tickAquaticGear(game);
+  tickFood(game,dropItem);
   tickPlayerSurvival(game);
   const activeDistance = Math.min(96, (game.settings.renderDistance + 1) * 16);
   for (const [key, c] of Object.entries(game.world.containers)) {
     const [x, y, z] = key.split(",").map(Number);
     if (
       Math.abs(p.x - x) > activeDistance ||
-      Math.abs(p.z - z) > activeDistance ||
-      c.type !== "furnace"
+      Math.abs(p.z - z) > activeDistance
     )
       continue;
+    if (tickCircuitTimer(game,c,x,y,z,key) || tickHopper(game,c,x,y,z) || tickFarmStation(game,c,key,x,y,z,dropItem) ||
+        c.type !== "furnace") continue;
     const [input, fuel, output] = c.slots,
       result = SMELTS[input?.id],
       can =
@@ -537,6 +545,9 @@ export function tickSurvival(game) {
       )
     )
       damageEntity(game, e, 1, { reward: false, knockback: 0 });
+    if (e.age % 10 === 0 && berryContact(game.world,e) && e.type !== "rabbit" &&
+      Math.hypot(e.vx || 0,e.vz || 0) > 0.05)
+      damageEntity(game,e,1,{reward:false,knockback:0});
     if (
       e.age % 20 === 0 &&
       !MOB_INFO[e.type]?.cinder &&
@@ -816,6 +827,8 @@ export function hitEntity(game, e) {
     crit = !p.onGround && p.vy < 0 && !p.inWater;
   const damage = Math.max(1,(p.standData?.transformed ? Math.round : Math.floor)(
     ((item?.attack || 1) +
+      (p.effects?.strength?.level || 0)*3 -
+      (p.effects?.weakness?.level || 0)*4 +
       (item?.tool === "mace" && p.vy < 0
         ? Math.min(40, Math.max(0, (p.fallStart || p.y) - p.y) * 3)
         : 0) +
@@ -986,6 +999,8 @@ export function damageEntity(
         e.y + 0.5,
         e.z,
       );
+      if (e.type === "rabbit" && Math.random() < (0.1+0.03*lootBonus))
+        dropItem(game,makeStack("rabbit_foot"),e.x,e.y+0.5,e.z);
       if (e.type === "cow")
         dropItem(
           game,
@@ -1003,9 +1018,11 @@ export function damageEntity(
           e.z,
         );
       if (e.type === "woolling" && !e.sheared)
-        dropItem(game, makeStack("wool", 2), e.x, e.y + 0.5, e.z);
+        dropItem(game,makeStack(woolDrop(e),2),e.x,e.y+0.5,e.z);
     }
     if (["zombie", "skeleton", "creeper", "spider"].includes(e.type)) {
+      if (e.type === "spider" && Math.random() < 1/3+lootBonus*0.09)
+        dropItem(game,makeStack("spider_eye"),e.x,e.y+0.5,e.z);
       const loot = {
         zombie: "rotten_flesh",
         skeleton: "bone",
@@ -1178,6 +1195,10 @@ export function tickPlayerSurvival(game) {
       )
     )
       game.damage(1, "a cactus");
+    if (game.tickCount % 10 === 0 && berryContact(game.world,p) && Math.hypot(p.vx,p.vz) > 0.05)
+      game.damage(1,"a sweet berry bush");
+    if (game.tickCount % 10 === 0 && game.world.get(p.x,p.y-0.15,p.z) === B.campfire)
+      game.damage(1,"a campfire");
     if (game.tickCount % 20 === 0 && isLava(feet)) game.damage(4, "lava");
     else if (game.tickCount % 20 === 0 && p.burning > 0) game.damage(1, "fire");
     p.burning = Math.max(0, (p.burning || 0) - 1);

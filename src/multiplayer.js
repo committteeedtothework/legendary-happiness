@@ -1,3 +1,4 @@
+import { cleanFishingVisual } from "./fishing.js";
 import { usePsychicAction } from "./psychic-combat.js";
 import { psychicVisual, psychicEnabled } from "./psychic-state.js";
 import { psychicSkin, posePsychicRig } from "./psychic-visuals.js";
@@ -151,6 +152,7 @@ export function cleanPose(p) {
     dimension:["overworld","cinderwild","end"].includes(p.dimension)?p.dimension:"overworld",
     visualAction:cleanRemoteAction(p.visualAction),
     verityDance:cleanDanceVisual(p.verityDance),
+    ...(p.fishing ? { fishing: cleanFishingVisual(p.fishing) } : {}),
     health:Math.max(0,Math.min(20,Number(p.health) || 0)),
     multiplayerAway:!!p.multiplayerAway,
     x: p.x,
@@ -440,6 +442,7 @@ export class Multiplayer {
     if (!survival && saved.player?.standData)
       player.standData = saved.player.standData;
     delete player.multiplayerAway;
+    delete player.fishing;
     player.flying = !survival;
     const peer = {
       id,
@@ -523,6 +526,7 @@ export class Multiplayer {
     if (now - (peer.lastStandTeleport || -1000) < 500)
       for (const key of ["x", "y", "z"]) p[key] = peer.player[key];
     delete p.verityDance;
+    delete p.fishing;
     delete p.dimension;
     delete p.health;delete p.multiplayerAway;
     delete p.visualAction;
@@ -835,6 +839,7 @@ export class Multiplayer {
       "health",
       "food",
       "saturation",
+      "absorption",
       "oxygen",
       "exhaustion",
       "xp",
@@ -855,6 +860,7 @@ export class Multiplayer {
     g.player.horseId = s.player.horseId || null;
     g.player.aquaticId = s.player.aquaticId || null;
     g.player.effects = s.player.effects || {};
+    g.player.enderChest = s.player.enderChest;
     g.player.fishing = s.player.fishing || null;
     g.player.riptide = s.player.riptide || null;
     g.player.swimming = !!s.player.swimming;

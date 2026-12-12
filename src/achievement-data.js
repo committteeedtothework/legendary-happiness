@@ -9,6 +9,9 @@ export const ACHIEVEMENT_CATEGORIES = [
   ["custom", "DCSMCRAFT"],
   ["titans", "Titans"],
   ["end", "The End"],
+  ["husbandry","Husbandry"],
+  ["engineering","Engineering"],
+  ["brewing","Brewing"],
 ];
 const rows = [];
 const add = (category, id, title, description, icon, rules, options = {}) =>
@@ -535,5 +538,15 @@ add("end","pearl_throw","Special Delivery","Throw an Ender Pearl.","ender_pearl"
 add("end","crystal_clear","Crystal Clear","Destroy all ten healing crystals.","end_crystal",[action("end-crystal",{unique:"key"})],{target:10});
 add("end","outer_end","Remote Getaway","Reach the outer islands through an End Gateway.","chorus_fruit",[action("end-event",{keys:["outer"]})]);
 add("end","dragon_egg","The Next Generation","Collect the DRAGOON Egg.","dragon_egg",[own("dragon_egg")]);
+add("husbandry","first_compost","Back to the Soil","Collect bone meal from a full composter.","composter",[action("compost")]);
+add("husbandry","farm_produce","Market Garden","Harvest pumpkins, melons, cocoa and sweet berries.","pumpkin",
+  [action("farm-harvest",{items:["pumpkin","melon","cocoa_beans","sweet_berries"],unique:"item"})],
+  {target:4,requires:"first_compost"});
+add("engineering","item_routing","Item Routing","Craft a hopper.","hopper",[crafted("hopper")]);
+add("engineering","local_circuit","Let There Be Light","Turn on a redstone lamp using a lever and dust.","redstone_lamp",
+  [action("light-circuit")],{requires:"item_routing"});
+add("brewing","first_brew","A Working Still","Craft a brewing stand.","brewing_stand",[crafted("brewing_stand")]);
+add("brewing","potent_brew","Potent Brew","Drink a strong potion.","strong_strength_potion",
+  [action("drink-potion",{keys:["strong"]})],{requires:"first_brew",hidden:true});
 export const ACHIEVEMENTS = Object.freeze(rows.map((x) => Object.freeze(x)));
 export const ACHIEVEMENT_BY_ID = new Map(ACHIEVEMENTS.map((x) => [x.id, x]));

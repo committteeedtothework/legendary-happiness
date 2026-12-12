@@ -1,3 +1,4 @@
+import { cropHarvest, queueFarmDrop } from "./farm.js";
 import { B, BLOCKS, ITEMS, MIN_Y, MAX_Y } from "./data.js";
 import { hash } from "./random.js";
 export const fluid = (id) => BLOCKS[id]?.fluid;
@@ -20,6 +21,17 @@ const sides = [
   [0, 0, -1],
 ];
 const neighbors = [...sides, [0, 1, 0], [0, -1, 0]];
+export function concreteFromPowder(id) {
+  const key = BLOCKS[id]?.key;
+  return key?.endsWith("_concrete_powder") ? B[key.slice(0, -7)] : undefined;
+}
+export function hardenConcreteAt(w,x,y,z) {
+  const concrete = concreteFromPowder(peek(w,x,y,z));
+  if (concrete === undefined) return false;
+  // Concrete powder hardens when water reaches its top or sides, or while falling into water.
+  if (![...sides, [0,1,0]].some(([dx,dy,dz]) => isWater(peek(w,x+dx,y+dy,z+dz)))) return false;
+  return w.set(x,y,z,concrete);
+}
 const keyOf = (x, y, z) => `${x},${y},${z}`;
 export const flammable = (id) =>
   /^(.*_log|log|.*leaves|planks|wool|hay_bale|bookshelf|bamboo|wild_grass|fern|crop|sugar_cane|oak_door.*)$/.test(
@@ -64,8 +76,10 @@ export function notifyDynamics(w, x, y, z, old, id) {
     !BLOCKS[old]?.solid &&
     (old === B.crop || ITEMS[BLOCKS[old]?.drop])
   ) {
-    const drop = old === B.crop ? "seeds" : BLOCKS[old].drop;
-    w.dynamicDrops.push({ id: drop, x: x + 0.5, y: y + 0.3, z: z + 0.5 });
+    const block = BLOCKS[old];
+    if (block.crop) {
+      for (const [drop,count] of cropHarvest(block, Math.random)) queueFarmDrop(w,drop,count,x,y,z);
+    } else queueFarmDrop(w,old === B.crop ? "seeds" : block.drop,1,x,y,z);
     if (old === B.crop && w.cropTicks[key]?.age >= 7)
       w.dynamicDrops.push({ id: "wheat", x: x + 0.5, y: y + 0.3, z: z + 0.5 });
     delete w.cropTicks[key];
@@ -133,6 +147,8 @@ function replaceable(id) {
   return (
     id === B.air ||
     id === B.fire ||
+    BLOCKS[id]?.crop ||
+    (BLOCKS[id]?.cocoaAge !== undefined) ||
     [
       B.wild_grass,
       B.fern,
@@ -176,8 +192,10 @@ function updateFluid(w, x, y, z) {
   }
   if (cool(w, x, y, z, id)) return;
   if (f.type === "water")
-    for (const [dx, dy, dz] of neighbors)
+    for (const [dx, dy, dz] of neighbors) {
       cool(w, x + dx, y + dy, z + dz, peek(w, x + dx, y + dy, z + dz));
+      hardenConcreteAt(w, x + dx, y + dy, z + dz);
+    }
   const cost = f.type === "lava" && w.dimension !== "cinderwild" ? 2 : 1;
   if (!f.source) {
     let next = B.air;

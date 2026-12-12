@@ -1,3 +1,5 @@
+import { brewResult } from "./brewing-data.js";
+import { farmTrades } from "./farm.js";
 import { psychicMenuContent, updatePsychicHUD } from "./psychic-ui.js";
 import { targetsPsychicOffice } from "./psychic-sites.js";
 import { psychicBindings } from "./psychic-state.js";
@@ -1282,7 +1284,7 @@ export class UI {
   }
   trading(entity) {
     this.tradingEntity = entity;
-    const trades = VILLAGER_TRADES[entity.profession] || [];
+    const trades = farmTrades(entity.profession,VILLAGER_TRADES[entity.profession] || []);
     this.setScreen(
       "trading",
       `<main class="dialog compact trade-dialog"><div class="dialog-top"><span class="eyebrow">VILLAGER</span><button class="close" data-action="close-inv" aria-label="Close trading">×</button></div><h2>${esc(entity.profession || "villager")}</h2><p class="muted">Trades restock at sunrise.</p><div class="trade-list">${trades.map((t, i) => `<button class="secondary trade-row" data-action="trade" data-trade="${i}" ${entity.tradeUses?.[i] >= 12 ? "disabled" : ""}><span>${itemHTML(makeStack(t.input, t.cost))}<small>${esc(ITEMS[t.input].name)} × ${t.cost}</small></span><b>→</b><span>${itemHTML(makeStack(t.output, t.count))}<small>${esc(ITEMS[t.output].name)} × ${t.count}</small></span><em>${Math.max(0, 12 - (entity.tradeUses?.[i] || 0))} left</em></button>`).join("")}</div><button class="primary wide" data-action="close-inv">Done</button></main>`,
@@ -1346,9 +1348,10 @@ export class UI {
     if (this.invType === "furnace") {
       top = `<div class="furnace-layout"><div><span class="grid-caption">INPUT</span>${this.slots("container", 1, 0)}<div class="flame" id="furnace-flame">♨</div>${this.slots("container", 1, 1)}<span class="grid-caption">FUEL</span></div><div class="smelt-arrow"><span>→</span><div id="smelt-progress"><i></i></div><small>${this.container?.station ? "5" : "10"} SECOND SMELT</small></div><div><span class="grid-caption">OUTPUT</span>${this.slots("container", 1, 2)}</div></div>`;
     } else if (this.invType === "brewing_stand") {
-      top = `<div class="brewing-layout"><p>Brewing Stand · 20 seconds per batch</p><div class="slot-grid" style="--cols:5">${this.slots("container", 5)}</div><p class="fine">Bottles ×3 · Ingredient · Blaze powder</p><p id="brew-progress">Water + Nether wart → Awkward. Awkward + Turtle Shell → Turtle Master.</p></div>`;
+      top = `<div class="brewing-layout"><p>Brewing Stand · 20 seconds per batch</p><div class="slot-grid" style="--cols:5">${this.slots("container", 5)}</div><p class="fine">Bottles ×3 · Ingredient · Blaze powder</p><p id="brew-progress">Make Awkward Potions with Nether wart. Add a potion ingredient, or use redstone to extend and glowstone to strengthen supported brews.</p></div>`;
     } else if (this.invType === "chest") {
-      top = `<div class="container-grid slot-grid nine">${this.slots("container", 27)}</div>`;
+      const count = this.container?.slots.length ?? 27;
+      top = `<div class="container-grid slot-grid" style="--cols:${Math.min(9,count)}">${this.slots("container",count)}</div>`;
     } else {
       top = `<div class="crafting-layout"><div><span class="grid-caption">${this.craftSize} × ${this.craftSize} CRAFTING</span><div class="slot-grid craft-grid" style="--cols:${this.craftSize}">${this.slots("craft", this.craftSize ** 2)}</div></div><span class="craft-arrow">→</span><div><span class="grid-caption">RESULT</span><button class="slot output-slot" data-action="craft" aria-label="Craft result"></button></div><div class="craft-tip">Choose a recipe<small>Choose a recipe to fill the grid.</small></div></div>`;
     }
@@ -1783,8 +1786,12 @@ export class UI {
       );
     });
     const brew = this.overlay.querySelector("#brew-progress");
-    if (brew)
-      brew.textContent = `Brew: ${Math.floor((this.container.progress || 0) / 4)}% · Fuel: ${this.container.fuel || 0} batches. Water + wart → Awkward; Awkward + shell → Turtle Master.`;
+    if (brew) {
+      const c = this.container;
+      const results = [...new Set(c.slots.slice(0,3)
+        .map(s => brewResult(s?.id,c.slots[3]?.id)).filter(Boolean))];
+      brew.textContent = `Brew ${Math.floor((c.progress || 0)/4)}% · Fuel ${c.fuel || 0}/20${results.length ? " · "+results.map(id=>ITEMS[id].name).join(", ") : ""}`;
+    }
     const points = this.overlay.querySelector("#equipment-points");
     if (points) points.textContent = `${armorStats(inv).armor} armor points`;
     const r = inv.recipe(this.craftSize, this.invType),
@@ -1863,6 +1870,7 @@ export class UI {
     }
     const state = JSON.stringify([
       p.health,
+      p.absorption,
       p.food,
       p.oxygen,
       p.underwater,
@@ -1881,6 +1889,10 @@ export class UI {
       (_, i) =>
         `<span class="heart ${p.health >= i * 2 + 2 ? "full" : p.health > i * 2 ? "half" : ""}">♥</span>`,
     ).join("");
+    if (p.effects?.absorption && p.absorption > 0) {
+      const hearts = this.hud.querySelector("#hearts");
+      hearts.insertAdjacentHTML("beforeend",`<span class="absorption-hearts" aria-label="${Math.ceil(p.absorption)} absorption">${"◆".repeat(Math.ceil(p.absorption/2))}</span>`);
+    }
     this.hud.querySelector("#hunger").innerHTML = Array.from(
       { length: 10 },
       (_, i) =>
@@ -1953,6 +1965,14 @@ export class UI {
       const t = g.target,
         age = g.world.cropTicks[`${t.x},${t.y},${t.z}`]?.age || 0;
       label.textContent += age === 7 ? " · Mature" : ` · Growing ${age}/7`;
+    }
+    if (g.target) {
+      const block = BLOCKS[g.target.id];
+      if (block.signal !== undefined) label.textContent += ` · Power ${block.signal}/15`;
+      if (block.compostLevel !== undefined)
+        label.textContent += block.compostLevel === 8 ? " · Bone meal ready" : ` · ${block.compostLevel}/7`;
+      if (block.cakeBites !== undefined) label.textContent += ` · ${7-block.cakeBites} servings`;
+      if (block.crop) label.textContent += block.crop.age >= 3 ? " · Mature" : ` · Growing ${block.crop.age}/3`;
     }
     const enemy = g.targetEntity?.();
     if (enemy && MOB_INFO[enemy.type])

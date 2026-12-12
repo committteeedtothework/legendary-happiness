@@ -1,3 +1,5 @@
+import { paintBrewingItem } from "./brewing-art.js";
+import { paintFarmAtlas } from "./farm-art.js";
 import {paintPixelUtilityItem} from "./pixel-utility-items.js";
 import {pixelIconCanvas} from "./pixel-style.js";
 import {paintEraPixelItem} from "./pixel-era-items.js";
@@ -84,6 +86,7 @@ export function makeAtlas(pack = "renewed") {
   paintEndAtlas(canvas);
   paintTimeAtlas(canvas);
   paintEraAtlas(canvas);
+  paintFarmAtlas(canvas);
   refineMaterialFaces(canvas,pack);
   atlasCanvas = canvas;
   activePack = pack;
@@ -142,7 +145,8 @@ export function iconURL(id) {
     c.fillRect(x, y, w, h);
   };
   const supplied = activePack === "supplied" ? suppliedItemImage(id) : null;
-  if (paintPixelUtilityItem(c,id)) {
+  if (paintBrewingItem(c,id)) {
+  } else if (paintPixelUtilityItem(c,id)) {
   } else if (paintEraPixelItem(c,id)) {
   } else if (paintEraItem(c,id)) {
   } else if (paintTimeItem(c,id)) {

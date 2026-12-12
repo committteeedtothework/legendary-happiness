@@ -5761,3 +5761,5 @@ input[type="range"]::-moz-range-thumb {
   .touch-layout #psychic-boss-hud { top: 7px; left: 7px; transform: none; width: min(330px, 48vw); }
   .touch-layout #psychic-boss-hud .psi-warning { font-size: 10px; }
 }
+
+.absorption-hearts { color: #f9ca58; font-size: .76em; white-space: nowrap; margin-inline-start: 3px; }

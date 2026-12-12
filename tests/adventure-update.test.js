@@ -435,8 +435,9 @@ test("night enemy loot drops once on defeat and connects bones and string to rea
       e = enemy(g, type);
     damageEntity(g, e, 100, { knockback: 0 });
     damageEntity(g, e, 100, { knockback: 0 });
-    assert.equal(g.drops.length, 1);
-    assert.equal(g.drops[0].id, id);
+    assert.equal(g.drops.filter(s => s.id === id).length,1);
+    assert.ok(g.drops.every(s => s.id === id || (type === "spider" && s.id === "spider_eye")));
+    assert.ok(g.drops.filter(s => s.id === "spider_eye").length <= 1);
   }
   const g = fixture();
   g.inventory.craft[0] = makeStack("bone");

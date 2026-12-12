@@ -1,5 +1,7 @@
 # DCSMCRAFT 2.38.1 — Clearer rendering in motion
 
+**Beyond the Blocks · 2.40.0** adds farming, cooking, fishing, brewing, item automation and private Ender storage. [Playing, compatibility and scope](BEYOND-THE-BLOCKS.md)
+
 The game uses multisample antialiasing for world geometry and smoother canvas scaling at reduced resolution. The Fast and Low resolution levels now render at 65% and 80%. Camera movement interpolates between physics steps while look controls respond immediately.
 
 Arena contact shadows use scene depth to keep their blur inside silhouettes. Biolizard uses edge-based antialiasing, and Giganto's optional speed vignette keeps the speed cue without drawing shifted copies of the scene. The existing texture packs, pixel-art sampling, models, animations, and world saves carry forward.

@@ -1,5 +1,5 @@
 import { playWorldSound } from "./spatial-audio.js";
-import { BLOCKS } from "./data.js";
+import { B, BLOCKS, ITEMS } from "./data.js";
 import { interactionKey, openChestKeys } from "./world-interactions.js";
 import {
   createWorldAnimation,
@@ -40,7 +40,8 @@ export class WorldAnimations {
     for (const t of descriptors) {
       const key = interactionKey(t),
         old = this.models.get(key);
-      if (old && old.userData.kind === worldVisualKind(t.id)) {
+      if (old && old.userData.kind === worldVisualKind(t.id) &&
+        (old.userData.kind !== "chest" || old.userData.descriptor.id === t.id)) {
         old.userData.descriptor = t;
         continue;
       }
@@ -139,9 +140,33 @@ export class WorldAnimations {
         u.leaf.rotation.z = animated
           ? (0.5 + 0.5 * Math.sin(time * 1.8)) * Math.PI * u.openness
           : 0;
+      } else if (u.kind === "campfire") {
+        const lit = t.id === B.campfire;
+        const contents = game.multiplayer?.isGuest ? shared?.contents : record?.slots?.map(s => s?.id);
+        u.fire.visible = lit;
+        u.sparks.visible = lit && nearby && game.settings.particles !== "minimal";
+        const tall = game.world.get(t.x,t.y-1,t.z) === B.hay_bale ? 2.65 : 1;
+        u.fire.children.forEach((fire,i) => {
+          fire.scale.y = animated ? 0.7 + (1 + Math.sin(time*9+i*2.3))*0.24 : 1;
+        });
+        u.sparks.children.forEach((smoke,i) => {
+          const phase = ((animated ? time*0.42 : 0.2) + i/5)%1;
+          smoke.position.set(0.5+Math.sin(i+phase*4)*phase*0.55,0.55+phase*1.8*tall,0.5+Math.cos(i*4+phase)*phase*0.5);
+          smoke.scale.setScalar(0.55+phase*1.2);
+        });
+        u.contents.forEach((food,i) => {
+          food.visible = !!contents?.[i];
+          if (food.visible) food.material.color.set(ITEMS[contents[i]]?.color || "#bc6d4d");
+        });
       } else if(u.kind==='brewing_stand'){
-        const brewing=!!(record?.progress>0);u.bubbles.visible=brewing&&game.settings.particles!=="minimal";
-        u.liquids.forEach((m,i)=>{m.visible=!!record?.slots?.[i];m.material.color.set(record?.slots?.[i]?.id==='turtle_master_potion'?'#727f48':record?.slots?.[i]?.id==='awkward_potion'?'#6a579e':'#4b9bce');});
+        const brewing=(game.multiplayer?.isGuest ? shared?.progress : record?.progress) > 0;
+        const contents = game.multiplayer?.isGuest ? shared?.contents : record?.slots?.map(s => s?.id);
+        u.bubbles.visible=brewing&&game.settings.particles!=="minimal";
+        u.liquids.forEach((m,i)=>{
+          const id = contents?.[i];
+          m.visible=!!id;
+          m.material.color.set(ITEMS[id]?.color || "#4b9bce");
+        });
         if(animated)u.bubbles.children.forEach((b,i)=>{const phase=(time*.6+i/6)%1;b.position.set(.5+Math.sin(time*2+i)*.1,.5+phase*.55,.5+Math.cos(time*2+i)*.1);b.scale.setScalar(.6+phase*.6);});
       } else if (u.kind === "jukebox") {
         u.disc.visible = !!(game.multiplayer?.isGuest

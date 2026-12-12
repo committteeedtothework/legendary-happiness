@@ -1,5 +1,5 @@
 import {playAchievementCue, achievementEnvelope, ACHIEVEMENT_NOTICE} from "./achievement-feedback.js";
-import { ACHIEVEMENTS, ACHIEVEMENT_CATEGORIES } from "./achievement-data.js";
+import { ACHIEVEMENTS, ACHIEVEMENT_BY_ID, ACHIEVEMENT_CATEGORIES } from "./achievement-data.js";
 import { achievementState, achievementSummary } from "./achievements.js";
 import { iconURL } from "./textures.js";
 const esc = (value) =>
@@ -84,6 +84,7 @@ export class AchievementView {
       q = this.query.trim().toLowerCase();
     const entries = ACHIEVEMENTS.filter(
       (e) =>
+        (!e.hidden || state.unlocked[e.id]) &&
         (this.category === "all" || e.category === this.category) &&
         (this.filter === "all" ||
           !!state.unlocked[e.id] === (this.filter === "unlocked")) &&
@@ -94,7 +95,7 @@ export class AchievementView {
           .map((e) => {
             const done = !!state.unlocked[e.id],
               value = state.progress[e.id] || 0;
-            return `<article class="achievement-card ${done ? "unlocked" : "locked"} ${e.challenge ? "challenge" : ""}" data-achievement="${e.id}"><img src="${iconURL(e.icon)}" alt="" draggable="false"><div><h3>${esc(e.title)}</h3><p>${esc(e.description)}</p><small>${done ? "Unlocked" : e.survival ? "Survival" : "Not unlocked"}</small>${e.target > 1 ? `<div class="achievement-progress"><progress max="${e.target}" value="${value}" aria-label="${esc(e.title)} progress"></progress><span>${Math.floor(value)} / ${e.target}</span></div>` : ""}</div><span class="achievement-check" aria-hidden="true">${done ? "✓" : "◇"}</span></article>`;
+            return `<article class="achievement-card ${done ? "unlocked" : "locked"} ${e.challenge ? "challenge" : ""}" data-achievement="${e.id}"><img src="${iconURL(e.icon)}" alt="" draggable="false"><div><h3>${esc(e.title)}</h3><p>${esc(e.description)}</p><small>${done ? "Unlocked" : e.requires && !state.unlocked[e.requires] ? `Requires ${esc(ACHIEVEMENT_BY_ID.get(e.requires)?.title)}` : e.survival ? "Survival" : "Not unlocked"}</small>${e.target > 1 ? `<div class="achievement-progress"><progress max="${e.target}" value="${value}" aria-label="${esc(e.title)} progress"></progress><span>${Math.floor(value)} / ${e.target}</span></div>` : ""}</div><span class="achievement-check" aria-hidden="true">${done ? "✓" : "◇"}</span></article>`;
           })
           .join("")
       : '<p class="achievement-empty" role="status">No matching achievements.</p>';

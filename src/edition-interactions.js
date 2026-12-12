@@ -1,3 +1,7 @@
+import { woolDrop } from "./livestock.js";
+import { registerCircuitChunk } from "./automation.js";
+import { advanceFarmCell, isFarmGrowthCell, isFarmland } from "./farm.js";
+import { concreteFromPowder, isWater } from "./block-dynamics.js";
 import { playWorldSound } from "./spatial-audio.js";
 import { recordAchievement } from "./achievements.js";
 import { emittedLight, dirtyLightRegion } from "./block-light.js";
@@ -6,6 +10,10 @@ import { B, BLOCKS, ITEMS, makeStack, MIN_Y, MAX_Y } from "./data.js";
 import { blockParts, editionStateId } from "./block-shapes.js";
 import { overlapsPanel, placeDoor } from "./doors.js";
 import { playerHeight, playerEye } from "./player-body.js";
+const cropStarts = new Map();
+function initializeCropStarts() {
+  for (const [id, block] of BLOCKS.entries()) if (block.crop?.age === 0) cropStarts.set(block.crop.item, id);
+}
 const keyOf = (t) => `${t.x},${t.y},${t.z}`;
 function feedback(g, kind = "use", sound = "place", position = g.target, surface = "grass") {
   if (kind === "place") recordAchievement(g,"place");
@@ -100,8 +108,9 @@ export function useEdition(game) {
     const e = g.targetEntity?.();
     if (e?.type === "woolling" && !e.baby && !e.sheared) {
       e.sheared = true;
+      e.persistent = true;
       if (g.mode !== "creative") {
-        const s = makeStack("wool", 2 + Math.floor(Math.random() * 2));
+        const s = makeStack(woolDrop(e), 1 + Math.floor(Math.random() * 3));
         g.drops.push({
           ...s,
           x: e.x,
@@ -143,18 +152,18 @@ export function useEdition(game) {
     return true;
   }
   if (useEditionWeapon(g)) return true;
-  const crop = BLOCKS.findIndex(
-    (b) => b.crop && b.crop.item === held?.id && b.crop.age === 0,
-  );
+  if (!cropStarts.size) initializeCropStarts();
+  const crop = cropStarts.get(held?.id);
   if (
-    crop >= 0 &&
-    t &&
-    (t.id === B.farmland ||
+    crop !== undefined &&
+    t?.normal?.y === 1 &&
+    (isFarmland(t.id) ||
       (held.id === "sweet_berries" &&
         [B.grass, B.dirt, B.moss].includes(t.id))) &&
     world.get(t.x, t.y + 1, t.z) === B.air
   ) {
-    world.set(t.x, t.y + 1, t.z, crop);
+    if (!world.set(t.x, t.y + 1, t.z, crop)) return true;
+    recordAchievement(g,"plant");
     consume(g);
     feedback(g, "place", "place", {x:t.x,y:t.y+1,z:t.z}, BLOCKS[crop].key);
     return true;
@@ -250,6 +259,7 @@ export function placeEdition(game) {
       axis: t.normal.x ? "x" : t.normal.z ? "z" : "y",
     });
   if (b.plant && !w.solid(x, y - 1, z)) return true;
+  if (isWater(existing)) id = concreteFromPowder(id) ?? id;
   const parts = blockParts(id, w, x, y, z, true);
   if (
     BLOCKS[id].solid &&
@@ -301,8 +311,13 @@ export function growSapling(w, x, y, z) {
 }
 export function registerEditionChunk(w, c) {
   c.lightSources = [];
+  c.automationCells = [];
+  c.growthCells = new Set();
   for (let i = 0; i < c.data.length; i++) {
     const b = BLOCKS[c.data[i]];
+    if (b?.automation) c.automationCells.push([
+      c.cx*16+i%16, MIN_Y+Math.floor(i/256), c.cz*16+Math.floor((i%256)/16),
+    ]);
     if (emittedLight(c.data[i]))
       c.lightSources.push([
         c.cx * 16 + (i % 16),
@@ -310,52 +325,34 @@ export function registerEditionChunk(w, c) {
         c.cz * 16 + Math.floor((i % 256) / 16),
         emittedLight(c.data[i]),
       ]);
-    if (b?.crop || b?.sapling) {
+    if (isFarmGrowthCell(c.data[i])) {
       const y = Math.floor(i / 256) + MIN_Y,
         z = Math.floor((i % 256) / 16) + c.cz * 16,
         x = (i % 16) + c.cx * 16;
-      (w.editionPlants ||= new Set()).add(`${x},${y},${z}`);
+      const key = `${x},${y},${z}`;
+      c.growthCells.add(key);
+      (w.editionPlants ||= new Set()).add(key);
     }
   }
+  registerCircuitChunk(w,c);
   if (c.lightSources.length) dirtyLightRegion(w, c.cx * 16, c.cz * 16);
 }
 export function tickEditionWorld(w, center, radius) {
-  if (!center || w.tick % 200 !== 0 || !w.editionPlants?.size) return;
-  // Bound growth to loaded cells near the host. Never load terrain for plants.
-  let budget = 64;
-  for (const key of [...w.editionPlants]) {
-    if (budget-- <= 0) break;
+  if (w.tick % 100 !== 0 || !w.editionPlants?.size) return;
+  // Rotate the loaded index in place. Bound work independently of view distance.
+  let budget = Math.min(256, w.editionPlants.size);
+  while (budget-- > 0) {
+    const key = w.editionPlants.values().next().value;
+    if (key === undefined) break;
     w.editionPlants.delete(key);
-    w.editionPlants.add(key);
     const [x, y, z] = key.split(",").map(Number);
-    if (!loaded(w, x, z)) {
-      w.editionPlants.delete(key);
-      continue;
-    }
-    if (Math.hypot(x - center.x, z - center.z) > radius) continue;
-    const id = w.get(x, y, z),
-      b = BLOCKS[id];
-    if (!b?.crop && !b?.sapling) {
-      w.editionPlants.delete(key);
-      continue;
-    }
-    if (b.sapling) {
-      growSapling(w, x, y, z);
-      continue;
-    }
-    if (b.crop.age >= 3) continue;
-    let watered = b.crop.item === "sweet_berries";
-    for (let dz = -4; dz <= 4 && !watered; dz++)
-      for (let dx = -4; dx <= 4; dx++)
-        if (
-          (loaded(w, x + dx, z + dz) &&
-            BLOCKS[w.get(x + dx, y - 1, z + dz)]?.fluid?.type === "water") ||
-          (loaded(w, x + dx, z + dz) &&
-            w.get(x + dx, y - 1, z + dz) === B.water)
-        ) {
-          watered = true;
-          break;
-        }
-    if (watered && w.skyHeight(x, z) <= y) w.set(x, y, z, id + 1);
+    if (!loaded(w, x, z)) continue;
+    const id = w.get(x, y, z);
+    if (!isFarmGrowthCell(id)) continue;
+    w.editionPlants.add(key);
+    if (center && Math.hypot(x - center.x, z - center.z) > radius) continue;
+    if (id !== B.crop && w.tick % 200 !== 0) continue;
+    if (BLOCKS[id].sapling) growSapling(w, x, y, z);
+    else advanceFarmCell(w, x, y, z, id);
   }
 }

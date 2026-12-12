@@ -315,7 +315,7 @@ export function meshChunk(
             for (const f of FACES) face(out, id, f, x, y, z, part);
           continue;
         }
-        if (b.edition && !b.plant && b.shape !== "cube") {
+        if (id === B.farmland || (b.edition && !b.plant && b.shape !== "cube")) {
           const proxy = {
             get: (wx, wy, wz) => get(wx - c.cx * 16, wy, wz - c.cz * 16),
           };

@@ -81,10 +81,19 @@ export function recordAchievement(game, event, data = {}) {
       value = (state.progress[entry.id] || 0) + count;
     }
     state.progress[entry.id] = Math.min(entry.target, value);
-    if (value < entry.target) continue;
+    if (value < entry.target || (entry.requires && !state.unlocked[entry.requires])) continue;
     state.unlocked[entry.id] = Math.max(1, Date.now());
     unlocked.push(entry);
     game.ui?.achievementUnlocked?.(entry);
+  }
+  for (const prior of unlocked) {
+    for (const entry of ACHIEVEMENTS) {
+      if (entry.requires !== prior.id || state.unlocked[entry.id] || state.progress[entry.id] < entry.target ||
+          state.progress[entry.id] === undefined) continue;
+      state.unlocked[entry.id] = Math.max(1,Date.now());
+      unlocked.push(entry);
+      game.ui?.achievementUnlocked?.(entry);
+    }
   }
   return unlocked;
 }

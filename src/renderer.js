@@ -884,15 +884,15 @@ export class Renderer {
         continue;
       }
       const oldModel = this.mobMeshes.get(e.id);
-      if (
-        oldModel?.userData.entityType &&
-        oldModel.userData.entityType !== e.type
-      ) {
+      const wool = e.type === "woolling" ? `${e.sheared ? "shorn" : (e.woolColor || "white")}` : null;
+      if (oldModel?.userData.entityType &&
+        (oldModel.userData.entityType !== e.type || oldModel.userData.wool !== wool)) {
         this.disposeObject(oldModel);
         this.mobMeshes.delete(e.id);
       }
       const m = this.mobMeshes.get(e.id) || this.makeMob(e);
       m.userData.entityType = e.type;
+      m.userData.wool = wool;
       const u = m.userData;
       const px = m.position.x,
         py = m.position.y,
@@ -1573,6 +1573,10 @@ export class Renderer {
     this.standVisuals?.atmosphere(sky, player, elapsed);
     if(end){sky.set('#17101f');this.hemi.intensity=.88;this.hemi.color.set('#b5a5d2');this.hemi.groundColor.set('#51425e');this.sun.intensity=.6;this.sun.color.set('#dbccf1');}
     if(this.world?.dimension==="heaven"){sky.set("#b9d9ef");this.caveShade=0;this.hemi.intensity=2.05;this.hemi.color.set("#fff4df");this.hemi.groundColor.set("#b8c6d6");this.sun.intensity=2.2;this.sun.color.set("#fff0cb");this.moonOrb.visible=this.starField.visible=false;}
+    if (player.effects?.night_vision?.ticks > 0) {
+      this.hemi.intensity = Math.max(this.hemi.intensity,1.35);
+      sky.lerp(new THREE.Color("#5c7796"),this.caveShade*0.22);
+    }
     this.scene.background.copy(sky);
     this.fog.color.copy(sky);
     this.scene.fog =
@@ -1602,6 +1606,12 @@ export class Renderer {
       this.fog.far +=
         (Math.max(18, Math.min(56, distance * 0.92)) - this.fog.far) *
         this.caveShade;
+    }
+    if (player.effects?.blindness) {
+      this.scene.fog = this.fog;
+      this.fog.near = 1.5;
+      this.fog.far = 7;
+      this.fog.color.set("#222730");
     }
     this.camera.far = Math.max(500, distance * 2 + 350);
     if (this.settings.fancyGraphics !== false) {

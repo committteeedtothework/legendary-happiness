@@ -1,9 +1,11 @@
+import { beyondBlocksAuthorized } from "./beyond-blocks-authorized.js";
 import { psychicAuthorized } from "./psychic-authorized.js";
 import { soundEncounterAuthorized } from "./sound-encounters-authorized.js";
 // 2.23.0 multiplayer and 2.25.0 Lord Verity encounter hooks are authorized.
 // verity-preserved.test.js byte-checks ordinary rendering/input/audio outside the new hooks.
 // Other files are still checked by their original guards and the new release baseline.
 export const multiplayerAuthorized = new Set([
+  ...beyondBlocksAuthorized,
   ...psychicAuthorized,
  ...soundEncounterAuthorized,
  "desktop/electron/main.cjs","scripts/build-electron.mjs",

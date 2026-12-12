@@ -324,7 +324,11 @@ test("existing assets, save code, generation, collision, item/creature stats and
   const data = readFileSync(
     new URL("../src/data.js", import.meta.url),
     "utf8",
-  ).replace('import { PSYCHIC_MOBS } from "./psychic-data.js";\n', "")
+  ).replace(/^import .* from "\.\/(?:automation-data|brewing-data|farm-data)\.js";\n/gm,"")
+    .replace(/^(?:appendFarmBlocks|appendAutomationBlocks)\(BLOCKS\);\n/gm,"")
+    .replace(/^        !(?:b\.farmArt|b\.automation) &&\n/gm,"")
+    .replace(/\nfor \(const id of \["composter", "cake", "campfire"\]\)[\s\S]*$/,"")
+    .replace('import { PSYCHIC_MOBS } from "./psychic-data.js";\n', "")
     .replace('Object.assign(MOB_INFO, PSYCHIC_MOBS);\nfor (const type of Object.keys(PSYCHIC_MOBS)) HOSTILE_TYPES.add(type);\n', "")
     .replace('import {appendEraBlocks,appendEraContent} from "./era-data.js";\n','').replace('appendEraBlocks(BLOCKS);\n','').replace('\nappendEraContent({ITEMS,CREATIVE_ITEMS,RECIPES,SMELTS,FUELS,MOB_INFO,HOSTILE_TYPES});\n','').replace('&&!ITEMS[id].eraContent','').replace('import {appendTimeBlocks,appendTimeItems} from "./time-machine-data.js";\n','').replace('appendTimeBlocks(BLOCKS);\n','').replace('Object.keys(ITEMS).filter(id=>!ITEMS[id].timeMachine)','Object.keys(ITEMS)').replace('\nappendTimeItems({ITEMS,CREATIVE_ITEMS,shaped});\n','').replace(/VERSION = "[^"]+"/, 'VERSION = "2.21.1"');
   assert.equal(

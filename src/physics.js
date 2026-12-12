@@ -1,3 +1,4 @@
+import { berryContact, trampleSoil } from "./farm.js";
 import { normalizePsychic, psychicEnabled } from "./psychic-state.js";
 import { touchMovement } from "./touch-data.js";
 import { blockParts } from "./block-shapes.js";
@@ -55,6 +56,7 @@ export function collides(world, p, height = 1.8, width = 0.6) {
               !BLOCKS[id]?.door &&
               !BLOCKS[id]?.relic &&
               id !== B.cactus &&
+              id !== B.farmland &&
               id !== B.chest &&
               intersectsBlock(p, x, y, z, height, width)) ||
             blockParts(id, world, x, y, z, true).some((bounds) =>
@@ -180,10 +182,12 @@ export function createPlayer(spawn, saved = {}) {
     saturation: 5,
     exhaustion: 0,
     oxygen: 300,
+    absorption:0,
     xp: 0,
     fallStart: spawn.y,
     hurt: 0,
     ...saved,
+    ...(saved.fishing && !Number.isFinite(saved.fishing.waterY) ? { fishing:null } : {}),
     ...(saved.psychic ? { psychic: normalizePsychic(saved.psychic) } : {}),
   };
 }
@@ -301,6 +305,8 @@ export function updatePlayer(game, keys, dt) {
             : 4.317;
   if (psychicFlight && !p.flying) speed *= .8;
   if (p.psychic?.reinforce && psychicEnabled(game)) speed *= 1.2;
+  if (berryContact(w,p)) speed *= 0.55;
+  if (p.effects?.speed) speed *= 1 + p.effects.speed.level*0.2;
   if (p.effects?.slowness)
     speed *= Math.max(0.1, 1 - p.effects.slowness.level * 0.15);
   if (w.get(p.x, p.y - 0.1, p.z) === B.soul_sand) speed *= 0.4;
@@ -346,7 +352,7 @@ export function updatePlayer(game, keys, dt) {
     if (keys.has("Space")) p.vy = 3;
   } else {
     if (keys.has("Space") && p.onGround) {
-      p.vy = 8.8;
+      p.vy = 8.8 + (p.effects?.jump_boost?.level || 0)*1.7;
       p.onGround = false;
       p.fallStart = p.y;
       p.exhaustion += p.sprinting ? 0.2 : 0.05;
@@ -406,6 +412,7 @@ export function updatePlayer(game, keys, dt) {
     // Collision bisection can leave the feet a few microunits below a face.
     // Ignore that numerical error before rounding to whole damage points.
     const fallDistance = p.fallStart - p.y;
+    if (!p.inWater && !flying) trampleSoil(game,p,fallDistance);
     if (fallDistance > 0.4 && !p.inWater)
       game.audio?.tone("land", BLOCKS[w.get(p.x, p.y - 0.1, p.z)]?.key);
     if (!creative && fallDistance > 3.001)

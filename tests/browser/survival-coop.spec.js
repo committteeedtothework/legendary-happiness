@@ -511,3 +511,48 @@ test("two Survival guests race a shared chest without duplication; owner command
     for (const c of [h.context, a.context, b.context]) await c.close();
   }
 });
+
+test("protocol-10 Survival co-op keeps Ender storage private and synchronizes a real redstone edit", async ({browser}) => {
+  test.setTimeout(150000);
+  const h=await prep(browser), f=await prep(browser);
+  try {
+    const invite=await hostWorld(h.page);
+    await join(f.page,invite);
+    await h.page.evaluate(B=>{
+      const g=dcsmcraft, peer=[...g.multiplayer.peers.values()][0];
+      Object.assign(peer.player,{x:8.5,y:200,z:10.5,onGround:true});
+      peer.teleport=true;
+      peer.inventory.slots[9]={id:"iron_ingot",count:3};
+      g.player.enderChest=Array(27).fill(null);
+      g.player.enderChest[0]={id:"diamond",count:2};
+      g.world.set(8,200,7,B.ender_chest);
+      g.world.set(12,200,6,B.lever);
+      g.world.set(13,200,6,B.redstone_wire);
+      g.world.set(14,200,6,B.redstone_lamp);
+    },B);
+    await f.page.waitForFunction(B=>dcsmcraft.world.get(8,200,7)===B.ender_chest,B);
+    await play(f.page,-Math.atan2(1.17,3));
+    await f.page.waitForFunction(B=>dcsmcraft.target?.id===B.ender_chest,B);
+    await f.page.evaluate(()=>dcsmcraft.multiplayer.command("use"));
+    await expect(f.page.locator(".inventory-title")).toHaveText("Ender Chest");
+    await expect(f.page.locator('.slot[data-ref="container"][data-index="0"]')).toHaveAttribute("aria-label","Empty slot");
+    await f.page.locator('.slot[data-ref="inventory"][data-index="9"]').click();
+    await expect(f.page.locator("#cursor-item img")).toHaveAttribute("data-item-icon","iron_ingot");
+    await f.page.locator('.slot[data-ref="container"][data-index="0"]').click();
+    await expect(f.page.locator('.slot[data-ref="container"][data-index="0"]')).toHaveAttribute("aria-label",/Iron ingot/i);
+    expect(await h.page.evaluate(()=>{
+      const g=dcsmcraft, peer=[...g.multiplayer.peers.values()][0];
+      return [g.player.enderChest[0]?.id,peer.player.enderChest[0]?.id];
+    })).toEqual(["diamond","iron_ingot"]);
+    await h.page.evaluate(B=>{
+      const g=dcsmcraft;
+      g.world.set(12,200,6,B.lever_on);
+      g.world.simulate(g.player);
+    },B);
+    await f.page.waitForFunction(B=>dcsmcraft.world.get(14,200,6)===B.redstone_lamp_on,B);
+    expect(h.errors.concat(f.errors)).toEqual([]);
+  } finally {
+    await h.context.close();
+    await f.context.close();
+  }
+});

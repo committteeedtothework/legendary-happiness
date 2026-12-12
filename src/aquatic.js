@@ -57,7 +57,9 @@ export function awardAquatic(g, id, text) {
 }
 export function effect(p, id, ticks, level = 1) {
   p.effects ||= {};
-  p.effects[id] = { ticks: Math.max(ticks, p.effects[id]?.ticks || 0), level };
+  const previous = p.effects[id];
+  if (previous?.ticks > 0 && previous.level > level) return;
+  p.effects[id] = { ticks: previous?.level === level ? Math.max(ticks,previous.ticks) : ticks, level };
 }
 export const hasEffect = (p, id) => (p.effects?.[id]?.ticks || 0) > 0;
 export function bubbleColumn(w, x, y, z) {
@@ -110,8 +112,16 @@ export function conduitStatus(w, x, y, z) {
 export function tickOceanPlayer(g) {
   const p = g.player;
   for (const [id, s] of Object.entries(p.effects || {})) {
+    const active = p.health > 0 && g.mode !== "creative";
+    if (active && id === "poison" && p.health > 1 && g.tickCount % Math.max(1,25 >> (s.level-1)) === 0)
+      g.damage(Math.min(1,p.health-1),"poison");
+    if (active && id === "regeneration" && g.tickCount % Math.max(1,50 >> (s.level-1)) === 0)
+      p.health = Math.min(20,p.health+1);
+    if (active && id === "wither" && g.tickCount % 40 === 0) g.damage(1,"wither");
+    if (active && id === "hunger") p.exhaustion += 0.005*s.level;
     s.ticks--;
     if (s.ticks <= 0) delete p.effects[id];
+    if (id === "absorption" && s.ticks <= 0) p.absorption = 0;
   }
   if (!p.underwater && g.inventory.equipment?.[0]?.id === "turtle_shell")
     effect(p, "water_breathing", 200);
@@ -135,8 +145,7 @@ export function tickOceanPlayer(g) {
   if (g.mode !== "creative" && p.health > 0 && g.tickCount % 20 === 0) {
     if (g.world.get(p.x, p.y - 0.05, p.z) === B.magma_block && !p.crouching)
       g.damage(1, "hot magma");
-    if (hasEffect(p, "poison") && p.health > 1)
-      g.damage(Math.min(1, p.health - 1), "poison");
+
   }
 }
 export function tickAquaticWorld(g, { createEntity, dropItem, damageEntity }) {

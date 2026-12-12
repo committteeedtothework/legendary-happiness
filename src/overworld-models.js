@@ -1,3 +1,4 @@
+import { ITEMS } from "./data.js";
 import { attachNPCWeapon } from "./npc-weapon.js";
 import { COLD_STYLES } from "./cold-wildlife-models.js";
 import { VILLAGE_STYLES } from "./village-styles.js";
@@ -62,7 +63,7 @@ export function buildOverworldModel(entity, { g, head, box, limb, material }) {
       pig
         ? "#dc9993"
         : sheep
-          ? "#eee7d4"
+          ? entity.sheared ? "#a79a8b" : ITEMS[entity.woolColor+"_wool"]?.color || "#eee7d4"
           : cow
             ? "#e9d9b8"
             : panda
@@ -99,8 +100,9 @@ export function buildOverworldModel(entity, { g, head, box, limb, material }) {
     const width = panda ? 0.84 : cow ? 0.76 : koala ? 0.56 : 0.65,
       length = tiger ? 1.27 : cow ? 1.13 : koala ? 0.7 : 1.0,
       bodyY = legH + 0.28;
-    part(g, [width, 0.49, length], [0, bodyY, 0], fur);
-    part(g, [width * 0.82, 0.15, length * 0.82], [0, bodyY + 0.29, 0.015], fur);
+    const shorn = sheep && entity.sheared;
+    part(g, [width*(shorn ? 0.74 : 1), shorn ? 0.34 : 0.49, length*(shorn ? 0.84 : 1)], [0, bodyY, 0], fur);
+    if (!shorn) part(g, [width * 0.82, 0.15, length * 0.82], [0, bodyY + 0.29, 0.015], fur);
     part(
       g,
       [width * 0.72, 0.12, length * 0.8],

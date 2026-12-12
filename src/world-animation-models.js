@@ -32,7 +32,25 @@ export function createWorldAnimation(t, atlas) {
     p.add(mesh);
     return mesh;
   };
+  if (kind === "campfire") {
+    const ember = new THREE.MeshBasicMaterial({ color:"#f48247" });
+    const flame = new THREE.MeshBasicMaterial({ color:"#ffd075" });
+    const smoke = new THREE.MeshLambertMaterial({color:"#757c7a",transparent:true,opacity:0.32,depthWrite:false});
+    const foods = new THREE.MeshLambertMaterial({color:"#bc6d4d"});
+    const fire = new THREE.Group(), sparks = new THREE.Group();
+    root.add(fire,sparks);
+    for (let i = 0; i < 5; i++) {
+      const x = 0.3+(i%3)*0.18, z = 0.35+Math.floor(i/3)*0.24;
+      const tongue = box(fire,[0.1,0.3,0.1],[x,0.36,z],i%2 ? flame : ember);
+      tongue.rotation.y = i * 1.1;
+      box(sparks,[0.18,0.16,0.18],[x,0.7,z],smoke);
+    }
+    const contents = Array.from({length:4},(_,i) =>
+      box(root,[0.19,0.065,0.14],[0.25+(i%2)*0.5,0.47,0.28+Math.floor(i/2)*0.44],foods.clone()));
+    Object.assign(root.userData,{fire,sparks,contents});
+  }
   if (kind === "chest") {
+    const id = t.id;
     const pivot = new THREE.Group(),
       shell = new THREE.Group();
     pivot.position.set(0.5, 0, 0.5);
@@ -45,7 +63,7 @@ export function createWorldAnimation(t, atlas) {
     const rim = solid("#5a3b25"),
       inside = solid("#352a23");
     const part = (parent, size, at, closedAt = at) => {
-      const mesh = textured(B.chest, size),
+      const mesh = textured(id, size),
         uv = mesh.geometry.attributes.uv;
       // Continuous closed-chest coordinates: body/lid each sample only their
       // own height band. Side wood has no duplicated latch/front painted on it.
@@ -58,7 +76,7 @@ export function createWorldAnimation(t, atlas) {
           const u = face < 2 ? (z - 0.0625) / 0.875 : (x - 0.0625) / 0.875;
           const v = face === 2 || face === 3 ? (z - 0.0625) / 0.875 : y / 0.875;
           const [au, av] = blockArtUV(
-            B.chest,
+            id,
             face === 2 ? 2 : face !== 3 && atlas.pack === "supplied" ? 0 : 3,
             Math.max(0, Math.min(1, u)),
             Math.max(0, Math.min(1, v)),

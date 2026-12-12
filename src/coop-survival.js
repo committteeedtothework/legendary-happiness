@@ -1,3 +1,7 @@
+import { menuContainerValid } from "./world-interactions.js";
+import { tickFood, absorbDamage } from "./food-use.js";
+import { potionBlocksDamage } from "./brewing.js";
+import { tickFishing } from "./fishing.js";
 import { tickPsychicEncounters } from "./psychic-world.js";
 import { psychicDamage, normalizePsychic } from "./psychic-state.js";
 import { tickPsychic } from "./psychic-combat.js";
@@ -101,19 +105,15 @@ export function damagePeer(session, peer, amount, cause, force = false, source =
     p.hurt > 0
   )
     return;
-  if (blocksFallDamage(session.game, cause, force)) return;
+  if (blocksFallDamage(session.game, cause, force) || potionBlocksDamage(p,cause,force)) return;
   amount=shieldMelee(ctx,amount,cause,source);
   if(amount<=0)return;
   amount = psychicDamage(ctx, amount, cause, source, force);
   if (amount <= 0) return;
-  p.health = Math.max(
-    0,
-    p.health -
-      reduceDamage(peer.inventory, amount, cause) *
-        (p.effects?.resistance && !/void|starvation/.test(cause)
-          ? 1 - Math.min(0.8, p.effects.resistance.level * 0.2)
-          : 1),
-  );
+  amount = reduceDamage(peer.inventory,amount,cause);
+  if (p.effects?.resistance && !/void|starvation/.test(cause))
+    amount *= 1 - Math.min(0.8,p.effects.resistance.level*0.2);
+  p.health = Math.max(0,p.health-absorbDamage(p,amount,force));
   p.hurt = 0.5;
   if (!p.health) {
     closePeerCraft(ctx);
@@ -272,6 +272,8 @@ export function tickPeer(session, peer) {
   g=session.gameFor?.(peer)||g;
   tickPsychic(ctx, damageEntity);
   tickPsychicEncounters(ctx);
+  tickFishing(ctx);
+  tickFood(ctx,dropItem);
   if(g.mode==='creative')return;
   tickPlayerSurvival(ctx);
   tickWeatherDamage(ctx);
@@ -320,6 +322,7 @@ export function respawnPeer(session, peer) {
   peer.player = createPlayer(clear ? point : g.world.findSpawn(), {
     achievements,
     aquaticId,
+    enderChest: peer.player.enderChest,
     xp: respawnExperience(g, peer.player),
     ...(psychic ? { psychic, psychicId: peer.player.psychicId } : {}),
   });
@@ -354,8 +357,7 @@ export function inventoryOperation(session, peer, op) {
       t.y !== menu.target.y ||
       t.z !== menu.target.z ||
       t.id !== menu.target.id ||
-      (menu.container &&
-        g.world.containers[`${t.x},${t.y},${t.z}`] !== menu.container)
+      !menuContainerValid(g.world,menu,peer.player)
     )
       return false;
   }
