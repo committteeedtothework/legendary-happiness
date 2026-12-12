@@ -11,6 +11,7 @@ const args = [
   "--remote-debugging-port=9314", "--remote-debugging-address=127.0.0.1",
   "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
   "--disable-background-networking",
+  "--remote-allow-origins=http://127.0.0.1:9314",
 ];
 if (!windows) args.push("--ozone-platform=headless");
 const app = spawn(exe, args, {
@@ -35,20 +36,37 @@ async function waitFor(check, label, limit = 90000) {
 }
 let ws;
 try {
-  const target = await waitFor(async () => {
+  let lastConnectionError;
+  ws = await waitFor(async () => {
     try {
       const result = await fetch("http://127.0.0.1:9314/json/list");
       if (!result.ok) return null;
-      return (await result.json()).find(page => page.url.startsWith("dcsmcraft://"));
-    } catch {
+      const target = (await result.json()).find(page => page.url.startsWith("dcsmcraft://"));
+      if (!target) return null;
+      const address = new URL(target.webSocketDebuggerUrl);
+      address.hostname = "127.0.0.1";
+      return await new Promise((done, reject) => {
+        const candidate = new WebSocket(address);
+        const timeout = setTimeout(() => {
+          candidate.close();
+          reject(Error("WebSocket connection timed out"));
+        }, 5000);
+        candidate.addEventListener("open", () => {
+          clearTimeout(timeout);
+          done(candidate);
+        }, { once: true });
+        candidate.addEventListener("error", event => {
+          clearTimeout(timeout);
+          reject(Error(event.message || "WebSocket connection refused"));
+        }, { once: true });
+      });
+    } catch (error) {
+      const message = error.cause?.message || error.message;
+      if (message !== lastConnectionError) console.log(`Waiting for desktop connection: ${message}`);
+      lastConnectionError = message;
       return null;
     }
   }, "the offline Electron game window");
-  ws = new WebSocket(target.webSocketDebuggerUrl);
-  await new Promise((done, reject) => {
-    ws.addEventListener("open", done, { once: true });
-    ws.addEventListener("error", reject, { once: true });
-  });
   let nextId = 0;
   const callbacks = new Map();
   const exceptions = [];
