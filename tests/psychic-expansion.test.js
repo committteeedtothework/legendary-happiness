@@ -173,6 +173,124 @@ test("charged blast uses swept simulation, spends once, cannot cross walls or hi
   assert.equal(foe.hp, previous);
 });
 
+test("preview moveset migration preserves the selected slot and keeps a record of prior mastery", () => {
+  const old = normalizePsychic({
+    version: 1,
+    creative: true,
+    discipline: "ritsu",
+    selected: "restraint",
+    mastery: { restraint: 13, blast: 17 },
+  });
+  assert.equal(old.selected, "pin");
+  assert.deepEqual(old.mastery, {
+    restraint: 13,
+    blast: 17,
+    pin: 13,
+    crush: 17,
+  });
+  old.discipline = "teru";
+  assert.equal(normalizePsychic(old).mastery.airWhip, undefined);
+});
+
+test("signature moves use different mechanics with host collision and ally restrictions", () => {
+  function ready(discipline) {
+    const g = fixture();
+    g.player.psychic = newPsychic(true);
+    assert.ok(
+      usePsychicAction(
+        g,
+        { action: "discipline", id: discipline },
+        damageEntity,
+      ),
+    );
+    g.player.pitch = -0.18;
+    return g;
+  }
+  const targets = (g) => {
+    const first = enemy({ hp: 100, maxHp: 100, z: -3.5 });
+    const second = enemy({ id: "second", hp: 100, maxHp: 100, z: -6 });
+    const friendly = enemy({ id: "friendly", type: "wolf", z: -3 });
+    g.entities.push(first, second, friendly);
+    return [first, second, friendly];
+  };
+  {
+    const g = ready("teru");
+    const [first, second, friendly] = targets(g);
+    assert.ok(spend(g, "airWhip"));
+    assert.ok(first.hp < 100 && second.hp < 100);
+    assert.equal(friendly.hp, 24);
+    assert.equal(spend(g, "airWhip"), false);
+  }
+  {
+    const g = ready("ritsu");
+    const [first] = targets(g);
+    assert.ok(spend(g, "pin"));
+    assert.ok(first.psychicStun >= 48);
+    assert.equal(first.hp, 100);
+    assert.ok(spend(g, "crush"));
+    assert.ok(first.hp < 88);
+    assert.equal(first.psychicStun, 4);
+  }
+  {
+    const g = ready("sho");
+    const [first] = targets(g);
+    first.psiWindup = 4;
+    assert.ok(spend(g, "bend"));
+    g.mode = "creative";
+    tickPsychicEnemy(g, first, damageEntity);
+    assert.equal(first.psiWindup, 0);
+    assert.ok(spend(g, "burstDash"));
+    assert.equal(g.player.psychic.bend, 0);
+    assert.ok(first.hp < 100);
+    assert.ok(g.player.z < 0.5);
+  }
+  {
+    const g = ready("toichiro");
+    assert.equal(spend(g, "output"), false);
+    g.player.psychic.reserve = 20;
+    assert.ok(spend(g, "output"));
+    assert.equal(g.player.psychic.reserve, 8);
+    assert.equal(g.hostileProjectiles[0].psiMove, "output");
+    assert.ok(g.hostileProjectiles[0].psiRadius > 0);
+  }
+  {
+    const g = ready("serizawa");
+    const [first] = targets(g);
+    assert.ok(spend(g, "umbrella"));
+    const guard = g.player.psychic.guard;
+    assert.ok(guard > 0);
+    assert.ok(spend(g, "umbrellaBash"));
+    assert.ok(first.hp < 93 && g.player.psychic.guard < guard);
+    assert.ok(spend(g, "businessCard"));
+    assert.equal(g.hostileProjectiles[0].psiMove, "businessCard");
+  }
+  {
+    const g = ready("dimple");
+    const [first, second] = targets(g);
+    assert.equal(spend(g, "spiritCommand"), false);
+    assert.ok(spend(g, "possess"));
+    assert.ok(spend(g, "spiritCommand"));
+    assert.equal(first.psiCommand, second.id);
+    assert.ok(spend(g, "spiritBeam"));
+    assert.equal(first.hp, 100);
+    assert.ok(second.hp < 100);
+    assert.ok(usePsychicAction(g, { action: "cancel" }, damageEntity));
+    assert.equal(first.possessed, 0);
+  }
+  {
+    const g = ready("reigen");
+    const [first, second] = targets(g);
+    second.z = -3.8;
+    second.x = 1.1;
+    g.player.psychic.energy = 0;
+    assert.ok(spend(g, "salt"));
+    assert.ok(first.hp < 100 && second.hp < 100);
+    g.player.health = 10;
+    assert.ok(spend(g, "consult"));
+    assert.equal(g.player.health, 13);
+  }
+});
+
 test("directional shields spend energy, high stress awakens, and exhaustion clears flight", () => {
   const g = fixture();
   const p = g.player;

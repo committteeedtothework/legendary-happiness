@@ -13,6 +13,17 @@ const cues = {
   awakening: [72, 286, 1.08, "triangle"],
   unknown: [51, 86, 1.3, "sawtooth"],
   exhaustion: [240, 91, 0.39, "sine"],
+  airWhip: [840, 220, 0.2, "sine"],
+  pin: [210, 375, 0.22, "sine"],
+  crush: [340, 109, 0.31, "triangle"],
+  bend: [620, 350, 0.46, "sine"],
+  burstDash: [95, 270, 0.28, "triangle"],
+  output: [210, 65, 0.32, "triangle"],
+  umbrellaBash: [345, 165, 0.25, "triangle"],
+  businessCard: [890, 570, 0.13, "sine"],
+  spiritBeam: [310, 530, 0.39, "triangle"],
+  spiritCommand: [470, 640, 0.26, "sine"],
+  salt: [680, 245, 0.14, "sine"],
   impact: [142, 60, 0.16, "triangle"],
 };
 export function psychicSound(audio, effect, settings) {

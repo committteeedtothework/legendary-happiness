@@ -310,6 +310,12 @@ test("the moveset dossier previews locked characters and maps every equipped mov
     .click();
   await expect(page.getByText("Umbrella Field", { exact: true })).toBeVisible();
   await expect(
+    page.getByText("Charged Business Card", { exact: true }).first(),
+  ).toBeVisible();
+  const dock = page.getByLabel("Ability bar side");
+  await expect(dock).toHaveValue("right");
+  await dock.selectOption("left");
+  await expect(
     page.getByText("Unlocked by completing", { exact: false }),
   ).toBeVisible();
   await expect(page.locator(".psi-cast")).toHaveCount(0);
@@ -354,6 +360,9 @@ test("the moveset dossier previews locked characters and maps every equipped mov
     };
   });
   const bar = page.locator("#psychic-abilities");
+  const hud = page.locator("#psychic-overlay");
+  await expect(hud).toHaveAttribute("data-dock", "left");
+  expect((await hud.boundingBox()).x).toBeLessThan(20);
   await expect(bar).toHaveAttribute("data-device", "controller");
   await expect(bar.locator('[data-psychic-slot="barrier"] kbd')).toHaveText(
     "X",
@@ -364,6 +373,9 @@ test("the moveset dossier previews locked characters and maps every equipped mov
   );
   await page.evaluate(() => window.setPsychicPad([4]));
   await page.waitForFunction(() => dcsmcraft.player.psychic.guard > 0);
+  await page.waitForFunction(
+    () => dcsmcraft.renderer.psychicVisuals.ribbons.count > 0,
+  );
   await page.evaluate(() => {
     window.psychicPad = null;
     dcsmcraft.settings.touch.mode = "on";

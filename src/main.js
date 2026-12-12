@@ -219,6 +219,7 @@ function readSettings() {
   result.psychicKeys = psychicBindings(saved.psychicKeys);
   result.psychicVfx = ["low","medium","high","ultra"].includes(saved.psychicVfx) ? saved.psychicVfx : "high";
   result.psychicAudio = saved.psychicAudio !== false;
+  result.psychicDock = saved.psychicDock === "left" ? "left" : "right";
   result.psychicVolume = Number.isFinite(saved.psychicVolume) ? Math.max(0, Math.min(1, saved.psychicVolume)) : .72;
   result.psychicFlashes = saved.psychicFlashes !== false;
   result.psychicMusicVolume = Number.isFinite(saved.psychicMusicVolume)

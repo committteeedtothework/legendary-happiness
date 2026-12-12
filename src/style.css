@@ -5198,8 +5198,8 @@ input[type="range"]::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) { #psychic-flash { display: none; } }
 
 #app #overlay[data-screen="psychic"] main.psi-office.dialog {
-  width: min(960px, 94vw);
-  max-width: 960px;
+  width: min(1020px, 96vw);
+  max-width: 1020px;
   padding: clamp(12px, 2.1vw, 26px);
   border: 2px solid #8b72b8;
   background: linear-gradient(143deg, #252039 0 19%, #181524 19% 76%, #252039 76%);
@@ -5296,8 +5296,12 @@ input[type="range"]::-moz-range-thumb {
   gap: 5px;
 }
 #app #overlay[data-screen="psychic"] main.psi-office .psi-character {
-  min-height: 40px;
-  padding: 6px 8px;
+  min-height: 46px;
+  padding: 5px 8px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-content: center;
+  column-gap: 6px;
   text-align: left;
   border: 1px solid #453654;
   border-left: 4px solid var(--character);
@@ -5310,6 +5314,15 @@ input[type="range"]::-moz-range-thumb {
 #app #overlay[data-screen="psychic"] main.psi-office .psi-character[aria-pressed="true"] {
   border-color: var(--character);
   background: color-mix(in srgb, var(--character) 23%, #21192d);
+}
+.psi-character img {
+  grid-row: span 2;
+  width: 28px;
+  height: 29px;
+  object-fit: cover;
+  object-position: center top;
+  image-rendering: pixelated;
+  background: color-mix(in srgb, var(--character) 19%, #19121f);
 }
 .psi-character small {
   display: block;
@@ -5355,30 +5368,73 @@ input[type="range"]::-moz-range-thumb {
   image-rendering: pixelated;
 }
 .psi-rank { color: #e9d9ff; font: 12px/1.35 system-ui, sans-serif; }
-.psi-instruction { margin-block: 12px; }
+.psi-move-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.psi-move-tools .psi-instruction { margin: 0; color: #e7dcef; }
+.psi-move-tools label { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+#app #overlay[data-screen="psychic"] main.psi-office .psi-move-tools select {
+  color: #f5edff;
+  background: #2b1e42;
+  border: 1px solid #9474b3;
+  font: 13px/1.4 system-ui, sans-serif;
+  padding: 4px 8px;
+}
 .psi-moves {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
   list-style: none;
   padding: 0;
   margin: 0;
 }
 .psi-move {
-  min-width: 0;
-  padding: 8px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 7px;
-  background: #151222;
-  border: 1px solid #4c3d65;
-  border-top: 2px solid color-mix(in srgb, var(--character) 66%, #342347);
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  padding: 8px 10px;
+  color: #f6edff;
+  background:
+    radial-gradient(circle, #ecdcff12 1px, transparent 1px) right top / 6px 6px no-repeat,
+    linear-gradient(124deg, color-mix(in srgb, var(--move-ink, var(--character)) 17%, #191124) 0 48%, #171222 49% 100%);
+  border: 1px solid #53416c;
+  border-inline-start: 3px solid var(--move-ink, var(--character, var(--psi)));
 }
-.psi-move[data-no-key="true"] { grid-template-columns: minmax(0, 1fr) auto; }
-.psi-move strong { color: #f6edff; font-size: 12px; line-height: 1.4; }
-.psi-move p { margin: 4px 0 0; color: #d6cce0; font: 12px/1.4 system-ui, sans-serif; }
-.psi-mastery { display: block; margin-top: 3px; color: #bdacd6; font: 10px/1.3 system-ui, sans-serif; }
+.psi-card-title { display: flex; align-items: center; gap: 7px; }
+.psi-card-title strong { flex: 1; font: bold 14px/1.25 system-ui, sans-serif; }
+.psi-glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 23px;
+  height: 23px;
+  color: var(--move-ink, var(--character, var(--psi)));
+  border: 1px solid var(--move-ink, var(--character, var(--psi)));
+  background: #15101f;
+  font: bold 16px/1 system-ui, sans-serif;
+}
+[data-kind="ward"] { --move-ink: #8eeccb; }
+[data-kind="sense"] { --move-ink: #a8d6f7; }
+[data-kind="wave"], [data-kind="beam"] { --move-ink: #d9aaff; }
+[data-kind="motion"], [data-kind="slash"] { --move-ink: #ffc58b; }
+[data-kind="bind"] { --move-ink: #b5acfb; }
+[data-kind="scatter"] { --move-ink: #fff2d6; }
+.psi-move p { margin: 5px 0; color: #e3d8eb; font: 13px/1.4 system-ui, sans-serif; }
+.psi-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  color: #cfbedf;
+  font: 11px/1.25 system-ui, sans-serif;
+}
+.psi-card-footer .psi-cast { margin-inline-start: auto; }
 #app #overlay[data-screen="psychic"] main.psi-office .psi-move kbd {
   display: inline-grid;
   min-width: 22px;
@@ -5424,22 +5480,24 @@ input[type="range"]::-moz-range-thumb {
 
 #psychic-overlay {
   position: absolute;
-  left: 50%;
-  bottom: max(109px, min(15vh, 145px));
-  transform: translateX(-50%);
-  width: min(780px, 94vw);
+  inset-block-start: clamp(72px, 25vh, 220px);
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  width: clamp(172px, 22vw, 276px);
   display: grid;
-  justify-items: center;
   gap: 4px;
   color: #f5edff;
   text-shadow: 1px 1px #160f21;
   pointer-events: none;
 }
-#hud:has(#weapon-moves:not([hidden])) #psychic-overlay { bottom: 164px; }
+#psychic-overlay[data-dock="left"] {
+  inset-inline-start: max(12px, env(safe-area-inset-left));
+  inset-inline-end: auto;
+}
 #psychic-hud, #psychic-abilities { --psi: #d4adff; }
 #psychic-hud[hidden], #psychic-abilities[hidden] { display: none; }
 #psychic-hud {
-  width: min(245px, 80vw);
+  grid-row: 2;
+  min-width: 0;
   padding: 4px 7px;
   border: 1px solid color-mix(in srgb, var(--psi) 65%, #3f2b56);
   background: #151020e8;
@@ -5465,55 +5523,61 @@ input[type="range"]::-moz-range-thumb {
   text-align: center;
 }
 #psychic-abilities {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  width: fit-content;
-  max-width: 100%;
-  padding: 3px;
+  grid-row: 1;
+  min-width: 0;
+  padding: 5px;
   border: 1px solid color-mix(in srgb, var(--psi) 66%, #322340);
-  background: #130e1de8;
+  border-block-start: 3px solid var(--psi);
+  background: #130e1df2;
+}
+#psychic-abilities header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  color: var(--psi);
+  font: bold 12px/1.2 system-ui, sans-serif;
 }
 .psi-slots {
   display: grid;
-  grid-template-columns: repeat(var(--slots), minmax(0, 61px));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 3px;
-  min-width: 0;
 }
 #psychic-abilities .psi-modifier {
-  flex: none;
-  padding: 2px 5px;
+  padding: 2px 4px;
   color: #f3e6ff;
   background: #2a2040;
   border: 1px solid #9474b3;
-  font: 10px/1.45 system-ui, sans-serif;
-  text-align: center;
+  font: 10px/1.35 system-ui, sans-serif;
+  white-space: nowrap;
 }
 #psychic-abilities .psi-slot {
   min-width: 0;
   position: relative;
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 1px;
-  min-height: 34px;
-  padding: 2px 3px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  gap: 3px;
+  min-height: 39px;
+  padding: 4px;
   border: 1px solid #695187;
   border-radius: 0;
-  background: linear-gradient(180deg, #2a2039, #20192f);
+  background: linear-gradient(155deg, #392851 0 30%, #221932 31%);
   color: #f5edff;
-  font: 10px/1.3 system-ui, sans-serif;
+  font: 11px/1.14 system-ui, sans-serif;
   touch-action: none;
   pointer-events: none;
   overflow: hidden;
 }
 #psychic-abilities .psi-slot span { position: relative; overflow-wrap: anywhere; }
+#psychic-abilities .psi-slot .psi-glyph { position: relative; width: 16px; height: 16px; font-size: 12px; }
 #psychic-abilities .psi-slot kbd {
   position: relative;
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
+  padding: 2px 3px;
+  border: 1px solid #645377;
+  background: #21172d;
   box-shadow: none;
   color: var(--psi);
   font: bold 10px/1.1 system-ui, sans-serif;
@@ -5523,35 +5587,48 @@ input[type="range"]::-moz-range-thumb {
   content: "";
   position: absolute;
   inset: auto 0 0;
-  height: calc(100% * var(--progress, 0));
-  background: #0008;
+  width: calc(100% * var(--progress, 0));
+  height: 3px;
+  background: var(--psi);
   pointer-events: none;
 }
 #psychic-abilities .psi-slot small {
   position: absolute;
-  right: 2px;
-  top: 0;
+  right: 5px;
+  bottom: 4px;
   color: #fff0ca;
-  font: 8px/1.2 system-ui, sans-serif;
+  font: 9px/1.2 system-ui, sans-serif;
 }
+#psychic-abilities .psi-slot.cooling { background: #181321; color: #c6b8cf; }
 #psychic-abilities .psi-slot.sustained { border-color: var(--psi); }
 #psychic-abilities .psi-slot.charging { border-color: #fff; }
-#psychic-abilities .psi-slot.charging::before { background: color-mix(in srgb, var(--psi) 38%, transparent); }
-#hud:not([hidden]):has(#psychic-abilities:not([hidden])) ~ #toast { bottom: 246px; }
-.touch-layout #psychic-overlay { bottom: auto; top: max(90px, env(safe-area-inset-top)); }
+#psychic-abilities .psi-slot.charging::before { height: 5px; background: #fff; }
+.touch-layout #psychic-overlay {
+  inset-block-start: max(66px, calc(env(safe-area-inset-top) + 48px));
+}
 .touch-layout #psychic-abilities[data-device="touch"] .psi-slot {
   pointer-events: auto;
   min-height: 44px;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 @media (max-width: 650px) {
   .psi-dossier { grid-template-columns: minmax(0, 1fr); }
   .psi-roster { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  #app #overlay[data-screen="psychic"] main.psi-office .psi-character { min-height: 34px; font-size: 10px; }
-  .psi-slots { grid-template-columns: repeat(min(5, var(--slots)), minmax(0, 65px)); }
-  .psi-move { grid-template-columns: auto minmax(0, 1fr); }
-  #app #overlay[data-screen="psychic"] main.psi-office .psi-cast { grid-column: 2; justify-self: start; }
+  #app #overlay[data-screen="psychic"] main.psi-office .psi-character {
+    min-height: 36px;
+    padding-inline: 5px;
+    grid-template-columns: minmax(0, 1fr);
+    font-size: 10px;
+  }
+  .psi-character img { display: none; }
 }
-@media (max-width: 380px) {
+@media (max-width: 440px) {
   .psi-moves { grid-template-columns: 1fr; }
-  .psi-roster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .psi-profile-header { grid-template-columns: 66px minmax(0, 1fr); }
+  #psychic-overlay { inset-inline-end: 6px; }
+  #psychic-overlay[data-dock="left"] { inset-inline-start: 6px; }
+}
+@media (max-height: 530px) and (min-width: 580px) {
+  #psychic-overlay { inset-block-start: 68px; width: min(47vw, 400px); }
+  .psi-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

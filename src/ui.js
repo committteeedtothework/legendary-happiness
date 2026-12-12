@@ -385,6 +385,8 @@ export class UI {
             settings.psychicKeys = psychicBindings({ ...settings.psychicKeys, [key]: e.target.value });
           }
         }
+        if (Object.hasOwn(e.target.dataset, "psychicDock"))
+          this.game.settings.psychicDock = e.target.value === "left" ? "left" : "right";
         if (Object.hasOwn(e.target.dataset, "psychicVfx")) this.game.settings.psychicVfx = e.target.value;
         if (Object.hasOwn(e.target.dataset, "psychicAudio")) this.game.settings.psychicAudio = e.target.checked;
         if (Object.hasOwn(e.target.dataset, "psychicVolume")) this.game.settings.psychicVolume = Number(e.target.value);

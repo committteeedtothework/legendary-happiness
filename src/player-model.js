@@ -17,6 +17,7 @@ import * as THREE from "three";
 import { isFlatItem } from "./item-shapes.js";
 import { ITEMS } from "./data.js";
 import { skinFor } from "./skins.js";
+import { psychicHairPlates } from "./psychic-skins.js";
 import { skinMaterial, skinBoxGeometry } from "./skin-art.js";
 import { createHeldModel } from "./first-person.js";
 // Every outfit shares the classic 8px head, 8x12 torso and 4x12 limbs.
@@ -115,6 +116,15 @@ export function createPlayerModel(skinId, equipment = [], held, atlas) {
   textured(head, PLAYER_PROPORTIONS.head, [0, 0.225, 0], "head");
   const coat = [],
     accessories = [];
+  if (ITEMS[equipment[0]?.id]?.armorSlot !== 0) {
+    const px = PLAYER_PROPORTIONS.pixel;
+    for (const [x, y, z, width, height, depth] of psychicHairPlates(s)) {
+      const relief = depth * 0.11;
+      const lock = box(head, [width * px, height * px, relief * px],
+        [x * px, (16 - y - height * 0.5) * px, (-4 - relief * 0.5 - z * 0.08) * px], s.hair);
+      lock.name = "psychic-hair";
+    }
+  }
   if (s.style === "dante" || s.style === "vergil") {
     for (const side of [-1, 1]) {
       const tail = new THREE.Group();

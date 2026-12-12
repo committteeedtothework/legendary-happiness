@@ -6,6 +6,7 @@ import {
   PSYCHIC_KEYS,
   PSYCHIC_KEY_CHOICES,
   PSYCHIC_MOBS,
+  PSYCHIC_PREVIOUS_MOVES,
 } from "./psychic-data.js";
 
 const bound = (value, max, fallback = 0) =>
@@ -52,23 +53,31 @@ export function normalizePsychic(raw) {
   if (raw.creative === true) unlocked.push(...Object.keys(PSYCHIC_DISCIPLINES));
   const discipline = unlocked.includes(raw.discipline) ? raw.discipline : "mob";
   const book = PSYCHIC_DISCIPLINES[discipline].abilities;
+  const previous =
+    raw.movesetRevision === 1 ? {} : PSYCHIC_PREVIOUS_MOVES[discipline] || {};
+  const selected = previous[raw.selected] || raw.selected;
+  const mastery = Object.fromEntries(
+    Object.entries(raw.mastery || {})
+      .filter(([id]) => Object.hasOwn(PSYCHIC_ABILITIES, id))
+      .map(([id, n]) => [id, Math.floor(bound(n, 24))]),
+  );
+  for (const [oldId, id] of Object.entries(previous))
+    if (!Object.hasOwn(mastery, id) && Object.hasOwn(mastery, oldId))
+      mastery[id] = mastery[oldId];
   const state = {
     version: 1,
+    movesetRevision: 1,
     stage,
     unlocked: [...new Set(unlocked)],
     discipline,
     creative: raw.creative === true,
-    selected: book.includes(raw.selected) ? raw.selected : book[0],
+    selected: book.includes(selected) ? selected : book[0],
     xp: Math.floor(bound(raw.xp, 192)),
     energy: 0,
     pressure: bound(raw.pressure, 100),
     stability: bound(raw.stability, 100, 80),
     mood: Object.hasOwn(PSYCHIC_EMOTIONS, raw.mood) ? raw.mood : "courage",
-    mastery: Object.fromEntries(
-      Object.entries(raw.mastery || {})
-        .filter(([id]) => Object.hasOwn(PSYCHIC_ABILITIES, id))
-        .map(([id, n]) => [id, Math.floor(bound(n, 24))]),
-    ),
+    mastery,
     mission:
       typeof raw.mission === "string" && /^[\w:-]{1,80}$/.test(raw.mission)
         ? raw.mission
@@ -179,6 +188,16 @@ export function psychicVisual(raw) {
     halo: bound(raw.guardFlash, 7),
     charge: bound(raw.charge, 28),
     gesture: bound(raw.gesture, 16),
+    bend: bound(raw.bend, 88),
+    move: Object.hasOwn(PSYCHIC_ABILITIES, raw.vfx ?? raw.move)
+      ? (raw.vfx ?? raw.move)
+      : null,
+    chargingMove: Object.hasOwn(
+      PSYCHIC_ABILITIES,
+      raw.chargingAbility ?? raw.chargingMove,
+    )
+      ? (raw.chargingAbility ?? raw.chargingMove)
+      : null,
     active:
       ["hundred", "unknown", "borrowed", "overload"].includes(
         raw.active?.kind,

@@ -1,4 +1,23 @@
-# DCSMCRAFT 2.39.0-preview.3
+# DCSMCRAFT 2.39.0-preview.4
+
+## Preview 4 character moves
+
+| Discipline | What makes it play differently |
+| --- | --- |
+| Mob | Multi-target telekinesis, broad charged barriers, exorcism, and emotion-driven awakenings |
+| Teruki | Air Whip cuts through a row of enemies. Charge for a wider arc. |
+| Ritsu | Focused Pin immobilizes a target. Follow up with Crush for extra damage. |
+| Shō | Bend Light to evade spirits outside close range, then charge a dash that bursts on contact. |
+| Tōichirō | Build a reserve and spend part of it on Power Output or drain it on a larger radial release. |
+| Serizawa | Cover allies with Umbrella Field, spend shield duration on a harder Counter, and fire charged business cards. |
+| Dimple | Turn an ordinary enemy and direct it toward a specific hostile, or use Spirit Beam. |
+| Reigen | Fan out salt, rush or feint, and briefly brace allies with Self-Defense Massage. |
+
+The Abilities menu lists each move's inputs, energy, cooldown, and rank. Set **Ability bar side** to **Left** or **Right** above the moves. The setting persists across sessions. Earlier previews keep their saves and old mastery records. A replaced quick-cast slot and its mastery carry into the matching new move for the discipline equipped in that save.
+
+The wardrobe keeps the classic player proportions. Each outfit has original facial pixels, and the hair relief follows the head within the original 32-pixel height. The same combat cues appear over the Overworld in first person and third person. Presets scale the density of arcs and sparks through bounded instanced batches.
+
+The official anime profiles and episode summaries informed the likenesses and the roles of Reigen, Dimple, Serizawa, and the Suzukis. Timings, energy costs, and move combinations were designed for the game. [Official character guide](https://mobpsycho100.com/character/) · [Claw confrontation and stored energy](https://mobpsycho100.com/2nd/story/12.html) · [Final duel](https://mobpsycho100.com/2nd/story/13.html) · [Dimple and the Divine Tree](https://mobpsycho100.com/story/post-6)
 
 ## Preview 3 movesets
 
@@ -29,11 +48,11 @@ Creative players can try all disciplines after consulting and summon boss practi
 
 ## Implementation
 
-- The wardrobe adds pixel art, searchable collections, favorites, recent outfits, PNG import, and live model previews. The shared player rig applies the same textures in first person, third person, and previews. Built-in outfit IDs use the existing multiplayer poses.
+- The wardrobe adds original pixel art, searchable collections, favorites, recent outfits, PNG import, and live model previews. The shared player rig applies the same textures in first person, third person, and previews. Built-in outfit IDs use the existing multiplayer poses.
 - The office has seven optional cases, four supernatural enemy types, and three bosses. Bosses have escalating phases, health bars, telegraphs, and original synthesized scores. Regional anomalies use the world seed and spawn near loaded, eligible sites. Case spawns and practice summons use safe ground.
 - Ten core abilities and eight disciplines share the existing movement, collision, and hit systems. Mastery, energy, emotional pressure, recovery, 100% and ???% states, Tōichirō's stored power, and Reigen's late borrowed-power reward are tracked independently of cosmetics.
 - Physics, projectile sweeps, energy, cooldowns, targets, and rewards resolve on the existing world host. Psychic actions use the established relay and realm lifecycle. Existing saves can open with the feature disabled. Psychic progression is versioned and transient combat state resets when a save loads.
-- World generation, terrain streaming, base assets, and other encounter assets retain their existing paths. Psychic effects use three bounded instanced batches. Enemy and projectile counts are capped and score notes are scheduled only near the current audio time.
+- World generation, terrain streaming, base assets, and other encounter assets retain their existing paths. Psychic effects use five bounded instanced batches. Enemy and projectile counts are capped and score notes are scheduled only near the current audio time.
 
 ## Files
 

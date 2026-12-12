@@ -187,7 +187,7 @@ export function tickHostileProjectiles(game, damageEntity) {
           }
         }
       }
-      game.renderer?.arcane?.burst(impact, 8);
+      game.renderer?.psychicVisuals?.impact(impact, q.psiMove);
       game.psychicSound?.("impact", impact);
       continue;
     }

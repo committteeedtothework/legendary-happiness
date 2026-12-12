@@ -349,6 +349,21 @@ export function tickPsychicEncounters(g) {
   }
 }
 
+function commandedTarget(g, entity) {
+  return (
+    entity.psiCommand &&
+    g.entities.find(
+      (target) =>
+        target.id === entity.psiCommand &&
+        target.hp > 0 &&
+        !target.possessed &&
+        HOSTILE_TYPES.has(target.type) &&
+        distance(entity, target) <= 18 &&
+        !protectedPoint(g, target),
+    )
+  );
+}
+
 export function tickPsychicEnemy(g, e, damage) {
   const spec = PSYCHIC_MOBS[e.type];
   if (!spec) {
@@ -359,15 +374,17 @@ export function tickPsychicEnemy(g, e, damage) {
     }
     e.possessed--;
     if (!weatherColumnLoaded(g.world, e.x, e.z)) return true;
-    const target = g.entities.find(
-      (other) =>
-        other !== e &&
-        other.hp > 0 &&
-        !other.possessed &&
-        HOSTILE_TYPES.has(other.type) &&
-        distance(e, other) < 7 &&
-        !protectedPoint(g, other),
-    );
+    const target =
+      commandedTarget(g, e) ||
+      g.entities.find(
+        (other) =>
+          other !== e &&
+          other.hp > 0 &&
+          !other.possessed &&
+          HOSTILE_TYPES.has(other.type) &&
+          distance(e, other) < 7 &&
+          !protectedPoint(g, other),
+      );
     if (target) {
       const gap = distance(e, target) || 1;
       if (gap > 1.5)
@@ -414,6 +431,7 @@ export function tickPsychicEnemy(g, e, damage) {
     return true;
   }
 
+  const ordered = e.possessed ? commandedTarget(g, e) : null;
   const players = survivalPlayers(g);
   if (g.mode === "creative" && !g.player.multiplayerAway)
     players.push(g.player);
@@ -428,8 +446,9 @@ export function tickPsychicEnemy(g, e, damage) {
     : players;
   let target,
     nearest = 42;
-  for (const actor of candidates) {
+  for (const actor of ordered ? [ordered] : candidates) {
     const d = distance(e, actor);
+    if (!e.possessed && actor.psychic?.bend > 0 && d > 3.2) continue;
     if (
       d < nearest &&
       Math.abs(actor.y - e.y) < 12 &&

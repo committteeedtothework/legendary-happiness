@@ -1,5 +1,5 @@
-import { PsychicVisuals, psychicSkin, posePsychicRig } from "./psychic-visuals.js";
-import { psychicEnabled } from "./psychic-state.js";
+import { createPsychicBolt, PsychicVisuals, psychicCastPose, psychicSkin, posePsychicRig } from "./psychic-visuals.js";
+import { psychicEnabled, psychicVisual } from "./psychic-state.js";
 import { PSYCHIC_MOBS } from "./psychic-data.js";
 import {HeavenVisuals} from "./heaven-visuals.js";
 import {animateEraModel} from "./era-models.js";
@@ -1323,13 +1323,15 @@ export class Renderer {
           );
           model.add(core, halo);
           model.userData.fireball = core;
+        } else if (q.psychic) {
+          model.add(createPsychicBolt(q.psiMove));
         } else if (!q.arcane && !q.orbBullet) {
           model.add(createArrowModel());
         } else {
           const shaft = new THREE.Mesh(
             new THREE.BoxGeometry(0.035, 0.035, 0.55),
             new THREE.MeshLambertMaterial({
-              color: q.psychic ? "#dba3ff" : q.orbBullet ? "#ffe595" : q.arcane ? "#79ebf8" : "#a58a5f",
+              color: q.orbBullet ? "#ffe595" : q.arcane ? "#79ebf8" : "#a58a5f",
               emissive: q.orbBullet
                 ? "#da7b23"
                 : q.arcane
@@ -1451,7 +1453,7 @@ export class Renderer {
     game = null,
   }) {
     if(this.world?.dimension === "heaven")time=6000;
-    const psychic = game && playing && psychicEnabled(game) ? player.psychic : null;
+    const psychic = game && playing && psychicEnabled(game) ? psychicVisual(player.psychic) : null;
     const frameDt = Math.min(
       0.1,
       Math.max(0, this.lastTime ? elapsed - this.lastTime : 0.016),
@@ -1847,10 +1849,14 @@ export class Renderer {
         -0.72 + pose.z + (itemOnly ? ITEM_REST_OFFSET.z : 0),
       );
       this.handGroup.rotation.set(pose.rx, pose.ry, pose.rz);
-      if (psychic?.gesture || psychic?.charge || psychic?.guard) {
-        const weight = Math.max((psychic.gesture || 0) / 16, (psychic.charge || 0) / 28, psychic.guard ? .5 : 0);
-        this.handGroup.position.y += .12 * weight;
-        this.handGroup.rotation.z -= .14 * weight;
+      const cast = psychicCastPose(psychic);
+      if (cast) {
+        const [reach, , spread] = cast.arms[1];
+        const strength = cast.weight * (itemOnly ? 0.42 : 1);
+        this.handGroup.position.y += -reach * 0.09 * strength;
+        this.handGroup.position.z += reach * 0.07 * strength;
+        this.handGroup.rotation.x += reach * 0.15 * strength;
+        this.handGroup.rotation.z += spread * 0.38 * strength;
       }
       const kick = pistolRecoil(this.pistolKick).kick;
       const pistols = this.heldId === "matthew_dual_pistols";
@@ -1914,6 +1920,15 @@ export class Renderer {
           0.1 + Math.cos(phase) * swim * 0.12,
           -0.12 + Math.sin(phase) * swim * 0.1,
         );
+      }
+      if (cast?.twoHanded && !itemOnly && !this.offhandMesh) {
+        const [reach, , spread] = cast.arms[0];
+        const root = this.leftHandRig.root;
+        root.visible = true;
+        root.position.y -= reach * 0.09 * cast.weight;
+        root.position.z += reach * 0.07 * cast.weight;
+        root.rotation.x += reach * 0.15 * cast.weight;
+        root.rotation.z -= spread * 0.38 * cast.weight;
       }
       if (itemOnly && customItemMotion(this.heldId))
         this.handGroup.rotation.z += heldRestRoll(this.heldId);
