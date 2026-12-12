@@ -1,4 +1,4 @@
-import { createPsychicBolt, PsychicVisuals, psychicCastPose, psychicSkin, posePsychicRig } from "./psychic-visuals.js";
+import { animateSpirit, createPsychicBolt, PsychicVisuals, psychicCastPose, psychicSkin, posePsychicRig } from "./psychic-visuals.js";
 import { psychicEnabled, psychicVisual } from "./psychic-state.js";
 import { PSYCHIC_MOBS } from "./psychic-data.js";
 import {HeavenVisuals} from "./heaven-visuals.js";
@@ -969,24 +969,9 @@ export class Renderer {
         arm.rotation.z = (i ? -1 : 1) * attack * 0.18;
         if (e.castTicks > 0) arm.rotation.x = -0.6 - Math.sin(time * 9) * 0.05;
       });
-      if (psychic && animateCreature) {
-        const windup = e.psiWindup > 0;
-        if (u.arms?.length) {
-          const raise = windup ? Math.min(1, (28 - e.psiWindup) / 12) : e.psiGuard ? .8 : 0;
-          u.arms.forEach((arm, index) => {
-            const mirrored = index ? -1 : 1;
-            arm.rotation.x = -.06 - raise * (psychic.behavior === "mogami" ? 1.1 : 1.65);
-            arm.rotation.z = mirrored * (.07 + raise * (e.psiGuard ? .46 : .74));
-            if (u.forearms?.[index]) u.forearms[index].rotation.x = -raise * .52;
-          });
-        } else {
-          const coil = windup ? 1 - e.psiWindup / 28 : Math.sin(time * 3.8) * .06;
-          m.scale.set(1 + coil * .13, 1 - coil * .13, 1 + coil * .13);
-          m.rotation.x = coil * -.12;
-        }
-      }
+      if (psychic) animateSpirit(m, e, time, animateCreature);
       m.visible =
-        e.hp > 0 &&
+        (e.hp > 0 || (psychic && e.psiFade > 0)) &&
         Math.hypot(e.x - this.camera.position.x, e.z - this.camera.position.z) <
           range;
       const head = m.userData.head;
@@ -1323,8 +1308,8 @@ export class Renderer {
           );
           model.add(core, halo);
           model.userData.fireball = core;
-        } else if (q.psychic) {
-          model.add(createPsychicBolt(q.psiMove));
+        } else if (q.psychic || q.sourceType === "toichiro_overload") {
+          model.add(createPsychicBolt(q.psiMove || (q.psychic ? "blast" : "output")));
         } else if (!q.arcane && !q.orbBullet) {
           model.add(createArrowModel());
         } else {
@@ -1855,8 +1840,8 @@ export class Renderer {
         const strength = cast.weight * (itemOnly ? 0.42 : 1);
         this.handGroup.position.y += -reach * 0.09 * strength;
         this.handGroup.position.z += reach * 0.07 * strength;
-        this.handGroup.rotation.x += reach * 0.15 * strength;
-        this.handGroup.rotation.z += spread * 0.38 * strength;
+        this.handGroup.rotation.x += (reach * 0.15 + cast.lean * 0.2) * strength;
+        this.handGroup.rotation.z += (spread * 0.38 + cast.roll * .44) * strength;
       }
       const kick = pistolRecoil(this.pistolKick).kick;
       const pistols = this.heldId === "matthew_dual_pistols";

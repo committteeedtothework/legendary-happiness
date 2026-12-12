@@ -1,3 +1,4 @@
+import { PSYCHIC_BOSSES, PSYCHIC_BOSS_ATTACKS } from "./psychic-bosses.js";
 import {
   PSYCHIC_ABILITIES,
   PSYCHIC_CASES,
@@ -13,6 +14,7 @@ import {
   psychicMaxEnergy,
   psychicMoveset,
   psychicRank,
+  psychicTransformLength,
 } from "./psychic-state.js";
 import { PSYCHIC_PAD_SLOTS, psychicSlotNumber } from "./psychic-controls.js";
 import { buttonName, inputDevice } from "./input-prompts.js";
@@ -142,7 +144,7 @@ function abilityMenu(g, preview) {
         )
         .join("")}
     </aside>
-    <section class="psi-profile" style="--character:${spec.color}">
+    <section class="psi-profile" data-discipline="${id}" style="--character:${spec.color}">
       <header class="psi-profile-header">
         <div class="psi-portrait" aria-hidden="true"><img src="${skinPreview(id === "mob" ? "mob_school" : id)}" alt=""></div>
         <div><h3>${spec.name}${borrowed ? " · Borrowed power" : ""}</h3>
@@ -232,6 +234,7 @@ function updateBar(g, bar, s, color) {
   if (bar.dataset.moves !== signature) {
     bar.dataset.moves = signature;
     bar.dataset.device = device;
+    bar.dataset.discipline = s.discipline;
     bar.innerHTML = `<header><strong>${name}</strong>${modifier ? `<kbd class="psi-modifier">${escapeText(modifier)} +</kbd>` : ""}</header><div class="psi-slots">${book
       .map((id, index) => {
         const [short, icon, type] = PSYCHIC_MOVE_ART[id];
@@ -252,6 +255,8 @@ function updateBar(g, bar, s, color) {
       (id === "reinforce" && s.reinforce) ||
       (id === "grip" && s.held?.length) ||
       (id === "bend" && s.bend > 0) ||
+      (id === "backdraft" && s.breakthrough > 0) ||
+      (id === "redGuard" && s.redGuard && s.guard > 0) ||
       (["barrier", "umbrella"].includes(id) && s.guard > 0);
     button.classList.toggle("charging", charging);
     button.classList.toggle("cooling", cooldown > 0);
@@ -266,17 +271,54 @@ function updateBar(g, bar, s, color) {
   }
 }
 
+function updateBossHUD(panel, boss) {
+  panel.hidden = !boss;
+  if (!boss) {
+    delete panel.dataset.state;
+    return;
+  }
+  const phase = boss.psiPhase || 1;
+  const health = Math.ceil((100 * boss.hp) / boss.maxHp);
+  const profile = PSYCHIC_BOSSES[boss.type];
+  const spec = PSYCHIC_MOBS[boss.type];
+  const warning =
+    boss.psiWindup > 0 ? PSYCHIC_BOSS_ATTACKS[boss.psiPattern] : null;
+  const recovering = !warning && boss.psiCooldown > 6 && boss.psiStrike <= 0;
+  const signature = [boss.id, phase, health, warning?.name, recovering].join(
+    "|",
+  );
+  if (panel.dataset.state === signature) return;
+  panel.dataset.state = signature;
+  panel.dataset.boss = boss.type;
+  panel.dataset.warning = !!warning;
+  panel.style.setProperty("--boss-ink", spec.color);
+  panel.innerHTML = `<header><div><small>${profile.field}</small><strong>${spec.name}</strong></div>
+    <span>${profile.phases[phase - 1]}</span></header>
+    <progress aria-label="Psychic boss health" value="${health}" max="100"></progress>
+    ${
+      warning
+        ? `<div class="psi-warning"><strong>${warning.name}</strong><span>${warning.hint}</span></div>`
+        : recovering
+          ? "<div class='psi-warning'><span>Opening to attack</span></div>"
+          : ""
+    }`;
+}
+
 export function updatePsychicHUD(ui) {
   const g = ui.game;
   const s = psychicEnabled(g) ? g.player.psychic : null;
   const panel = ui.hud.querySelector("#psychic-hud");
   if (!panel) return;
+  updateBossHUD(
+    ui.hud.querySelector("#psychic-boss-hud"),
+    nearbyPsychicBoss(g),
+  );
   panel.hidden = !s;
   panel.parentElement.dataset.dock =
     g.settings.psychicDock === "left" ? "left" : "right";
   const flash = ui.hud.querySelector("#psychic-flash");
-  const duration = { hundred: 340, unknown: 280, borrowed: 320, overload: 125 };
-  const age = s?.active && duration[s.active.kind] - s.active.ticks;
+  const age =
+    s?.active && psychicTransformLength[s.active.kind] - s.active.ticks;
   const intensity =
     g.settings.psychicFlashes && s?.active && age >= 0 && age < 8
       ? 0.16 * (1 - age / 8)
@@ -309,8 +351,6 @@ export function updatePsychicHUD(ui) {
           : s.detect > 0
             ? "Spirit detection"
             : "";
-  const boss = nearbyPsychicBoss(g);
-  const bossHp = boss ? Math.ceil((100 * boss.hp) / boss.maxHp) : 0;
   const survey = s.detect ? psychicAnomaly(g) : null;
   const landmark = survey && psychicSiteForSignal(g, survey);
   const signature = [
@@ -320,8 +360,6 @@ export function updatePsychicHUD(ui) {
     awakening,
     reserve,
     status,
-    boss?.type,
-    bossHp,
     survey?.id,
     landmark?.kind,
   ].join("|");
@@ -339,5 +377,5 @@ export function updatePsychicHUD(ui) {
           ? `<small>Signal · ${Math.floor(survey.x)}, ${Math.floor(survey.z)}</small>`
           : ""
     }
-    ${boss ? `<div class="psi-boss"><strong>${PSYCHIC_MOBS[boss.type].name}</strong><progress aria-label="Psychic boss health" value="${bossHp}" max="100"></progress></div>` : ""}`;
+`;
 }

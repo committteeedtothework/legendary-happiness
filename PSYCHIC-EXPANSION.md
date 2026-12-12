@@ -1,4 +1,27 @@
-# DCSMCRAFT 2.39.0-preview.5
+# DCSMCRAFT 2.39.0
+
+## Psychic combat and boss fights
+
+Each discipline has its own casting choreography, sound and effects. Mob can
+clear spirit bolts with a charged Repulsion. Teruki’s Wind Step strikes on
+landing. Ritsu can pin several enemies before using Crush. Shō can extend
+Backdraft by pairing it with Breakthrough. Tōichirō’s Red Guard converts blocked
+damage into stored power. Serizawa can trade the umbrella shield for an
+outward canopy burst. Dimple can heal and empower a possessed ally. Reigen can
+set up a stronger Rush or Surprise Attack by dodging.
+
+The case bosses each get three stages and a readable attack warning. Mogami
+locks attacks to a spot and paints crossing lines. Tōichirō commits to a charge
+lane and alternates it with energy volleys and a late meltdown. Dimple combines
+root corridors with pollen circles. Step out of the marked area or use solid
+terrain for cover. There is room to counterattack between patterns. The encounter
+effects stay local to the fight and clear on departure or through **End Encounter**.
+
+The three battlefields form at the existing Overworld encounters. They add no
+permanent blocks and use the host’s collision and case ledger. Each boss has an
+original defeat sequence. The Abilities dossier and the boss HUD use the bundled
+Barlow Condensed typeface for headings and normal-width instructions for
+readability. Move slots still use the device prompts and left/right position.
 
 ## Preview 5 character moves
 
@@ -52,7 +75,7 @@ Creative players can try all disciplines after consulting and summon boss practi
 - The office has seven optional cases, four supernatural enemy types, and three bosses. Bosses have escalating phases, health bars, telegraphs, and original synthesized scores. Regional anomalies use the world seed and spawn near loaded, eligible sites. Case spawns and practice summons use safe ground.
 - Ten core abilities and eight disciplines share the existing movement, collision, and hit systems. Mastery, energy, emotional pressure, recovery, 100% and ???% states, Tōichirō's stored power, and Reigen's late borrowed-power reward are tracked independently of cosmetics.
 - Physics, projectile sweeps, energy, cooldowns, targets, and rewards resolve on the existing world host. Psychic actions use the established relay and realm lifecycle. Existing saves can open with the feature disabled. Psychic progression is versioned and transient combat state resets when a save loads.
-- World generation, terrain streaming, base assets, and other encounter assets retain their existing paths. Psychic effects use five bounded instanced batches. Enemy and projectile counts are capped and score notes are scheduled only near the current audio time.
+- World generation, terrain streaming, base assets, and other encounter assets retain their existing paths. Psychic effects use seven bounded instanced batches. Enemy and projectile counts are capped and score notes are scheduled only near the current audio time.
 
 ## Files
 
@@ -77,6 +100,6 @@ All 1,213 Node regression tests passed, including protection for edited tiles, p
 - Two Chromium playthroughs verified PNG import, wardrobe filtering, a charged cast and successful first case, reload persistence, and a guest cast resolved by a host through the real relay.
 - The Windows x64 portable executable was built and its embedded game was verified. The same desktop payload launched on Linux and imported an existing backup as a separate world. The longer desktop smoke run stopped at its imported-world lookup, so its later arena checks are unverified for this preview.
 
-## Preview limits
+## Scope
 
-The pause-menu shortcut also opens the office services. Dedicated boss arenas, additional supernatural buildings and portals, and cinematic story sequences remain incomplete. Personal PNG skins stay on the importing device. Psychic offenses target hostile NPCs. Direct psychic PvP, cinematic animation clips, and independent bloom, distortion, and camera-shake controls remain outside this build. Large-party latency and sustained high-intensity performance need profiling on real hardware.
+The pause-menu shortcut also opens the office services. Psychic boss battlefields take place in the Overworld. The Supernatural Sites option covers the office, haunted houses, Claw posts, and Divine Tree shrines. Personal PNG skins stay on the importing device. Psychic offenses target hostile NPCs. Direct psychic PvP, cinematic animation clips, and independent bloom, distortion, and camera-shake controls remain outside this build. Large-party latency and sustained high-intensity performance need profiling on real hardware.

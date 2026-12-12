@@ -162,6 +162,8 @@ export function psychicDamage(game, amount, cause, source, forced = false) {
       const limit = spec.protection * (s.active ? 1.4 : 1);
       const blocked = Math.min(amount * 0.86, s.energy / (2.8 / limit));
       amount -= blocked;
+      if (s.redGuard && s.discipline === "toichiro")
+        s.reserve = bound(s.reserve + blocked * 2.4, 100);
       s.energy = Math.max(0, s.energy - blocked * (2.8 / limit));
       s.guardFlash = 7;
       if (s.energy < 1) s.guard = 0;
@@ -178,6 +180,13 @@ export function psychicDamage(game, amount, cause, source, forced = false) {
     );
   return amount;
 }
+export const psychicTransformLength = {
+  hundred: 340,
+  unknown: 280,
+  borrowed: 320,
+  overload: 125,
+};
+
 export function psychicVisual(raw) {
   if (!raw || !Object.hasOwn(PSYCHIC_DISCIPLINES, raw.discipline)) return null;
   return {
@@ -185,7 +194,8 @@ export function psychicVisual(raw) {
     guard: bound(raw.guard, 110),
     flight: raw.flight === true,
     reinforce: raw.reinforce === true,
-    halo: bound(raw.guardFlash, 7),
+    halo: bound(raw.guardFlash ?? raw.halo, 7),
+    redGuard: raw.redGuard === true && raw.guard > 0,
     charge: bound(raw.charge, 28),
     gesture: bound(raw.gesture, 16),
     bend: bound(raw.bend, 88),
@@ -202,7 +212,14 @@ export function psychicVisual(raw) {
       ["hundred", "unknown", "borrowed", "overload"].includes(
         raw.active?.kind,
       ) && Object.hasOwn(PSYCHIC_EMOTIONS, raw.active?.mood)
-        ? { kind: raw.active.kind, mood: raw.active.mood }
+        ? {
+            kind: raw.active.kind,
+            mood: raw.active.mood,
+            ticks: bound(
+              raw.active.ticks,
+              psychicTransformLength[raw.active.kind],
+            ),
+          }
         : null,
   };
 }

@@ -27,7 +27,7 @@ export const PSYCHIC_ABILITIES = {
     name: "Repulsion",
     cost: 15,
     delay: 22,
-    hint: "Interrupt enemies and push them back.",
+    hint: "Interrupt enemies and push them back. Mob can charge it to scatter hostile spirit bolts.",
   },
   attract: {
     name: "Attraction",
@@ -119,6 +119,42 @@ export const PSYCHIC_ABILITIES = {
     delay: 32,
     hint: "Point at a hostile to send your possessed ally after it.",
   },
+  airStep: {
+    name: "Wind Step",
+    cost: 9,
+    delay: 28,
+    hint: "Slip forward on a gust, then strike across your landing point.",
+  },
+  pinField: {
+    name: "Telekinetic Lattice",
+    cost: 15,
+    delay: 42,
+    hint: "Pin several ordinary enemies along your aim. Follow up with Crush.",
+  },
+  backdraft: {
+    name: "Backdraft",
+    cost: 11,
+    delay: 37,
+    hint: "Detonate an outward pulse. Casting soon after Breakthrough expands the burst.",
+  },
+  redGuard: {
+    name: "Red Guard",
+    cost: 9,
+    delay: 50,
+    hint: "Briefly convert blocked damage into stored power.",
+  },
+  canopyBurst: {
+    name: "Canopy Break",
+    cost: 12,
+    delay: 34,
+    hint: "Spend your current shield to force nearby enemies back.",
+  },
+  spiritLink: {
+    name: "Spirit Link",
+    cost: 11,
+    delay: 48,
+    hint: "Heal your possessed ally and strengthen its attacks for a short time.",
+  },
   restraint: {
     name: "Psychic Restraint",
     cost: 10,
@@ -177,7 +213,7 @@ export const PSYCHIC_ABILITIES = {
     name: "Defensive Dodge",
     cost: 0,
     delay: 34,
-    hint: "Step backward and brace for a brief hit.",
+    hint: "Step back and brace. Your next Rush or Surprise Attack hits harder.",
   },
   consult: {
     name: "Self-Defense Massage",
@@ -219,7 +255,7 @@ export const PSYCHIC_DISCIPLINES = {
   teru: discipline(
     "Teruki",
     "#eac25d",
-    "airWhip grip flight barrier restraint reinforce detect exorcise",
+    "airWhip grip flight barrier restraint reinforce detect exorcise airStep",
     0.94,
     1.12,
     0.76,
@@ -229,7 +265,7 @@ export const PSYCHIC_DISCIPLINES = {
   ritsu: discipline(
     "Ritsu",
     "#7fa3fa",
-    "grip crush barrier pin attract detect exorcise",
+    "grip crush barrier pin attract detect exorcise pinField",
     0.73,
     0.86,
     0.93,
@@ -239,7 +275,7 @@ export const PSYCHIC_DISCIPLINES = {
   sho: discipline(
     "Shō",
     "#ff795c",
-    "burstDash bend flight repulse reinforce exorcise",
+    "burstDash bend flight repulse reinforce exorcise backdraft",
     1.12,
     1.2,
     0.72,
@@ -249,7 +285,7 @@ export const PSYCHIC_DISCIPLINES = {
   toichiro: discipline(
     "Tōichirō",
     "#ff665c",
-    "absorb release output barrier flight reinforce repulse",
+    "absorb release output barrier flight reinforce repulse redGuard",
     1.15,
     1.3,
     0.9,
@@ -259,7 +295,7 @@ export const PSYCHIC_DISCIPLINES = {
   serizawa: discipline(
     "Serizawa",
     "#4ddece",
-    "umbrella umbrellaBash businessCard reinforce detect attract exorcise",
+    "umbrella umbrellaBash businessCard reinforce detect attract exorcise canopyBurst",
     1.03,
     0.94,
     1.65,
@@ -269,7 +305,7 @@ export const PSYCHIC_DISCIPLINES = {
   dimple: discipline(
     "Dimple",
     "#87eb60",
-    "possess detect flight spiritBeam spiritCommand barrier",
+    "possess detect flight spiritBeam spiritCommand barrier spiritLink",
     0.97,
     0.85,
     0.88,
@@ -318,6 +354,12 @@ export const PSYCHIC_MOVE_ART = {
   businessCard: ["Card", "▱", "bolt"],
   spiritBeam: ["Beam", "≋", "beam"],
   spiritCommand: ["Command", "⌖", "bind"],
+  airStep: ["Wind Step", "≻", "motion"],
+  pinField: ["Lattice", "▧", "bind"],
+  backdraft: ["Backdraft", "✷", "wave"],
+  redGuard: ["Red Guard", "◉", "ward"],
+  canopyBurst: ["Canopy", "⌓", "wave"],
+  spiritLink: ["Link", "∞", "ward"],
   restraint: ["Restrain", "⊠", "bind"],
   surge: ["Dash", "➤", "motion"],
   release: ["Release", "✸", "wave"],

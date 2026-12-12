@@ -448,7 +448,10 @@ export function tickSurvival(game) {
   }
   if(ruleEnabled(game,"doMobSpawning")){spawnCaveHostiles(game, createEntity);spawnWatcher(game, createEntity);}
   for (const e of game.entities) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0) {
+      if (e.psiFade > 0) e.psiFade--;
+      continue;
+    }
     e.turn ??= 0;
     e.dir ??= 0;
     e.age ??= 0;
@@ -792,14 +795,14 @@ export function tickSurvival(game) {
     if (e.hp <= 0) recordInvaderDeath(game.world, e);
   }
   for (const e of game.entities)
-    if (e.hp <= 0) {
+    if (e.hp <= 0 && !e.psiFade) {
       eraEntityLoot(game,e,dropItem);
     aquaticDrops(game, e, dropItem);
     endEntityLoot(game,e,dropItem);
       recordGuardianDeath(game.world, e);
       recordTitanDeath(game, e);
     }
-  game.entities = game.entities.filter((e) => e.hp > 0);
+  game.entities = game.entities.filter((e) => e.hp > 0 || e.psiFade > 0);
   if (game.tickCount % 10 === 0) game.ui?.updateHUD();
   tickPortals(game);
 }
@@ -937,6 +940,11 @@ export function damageEntity(
   playWorldSound(game, "hit", e);
   game.audio?.voice?.(game, e, e.hp <= 0 ? "death" : "hurt");
   if (e.hp <= 0) {
+    if (PSYCHIC_MOBS[e.type]?.boss) {
+      e.psiFade = 34;
+      e.psiZones = [];
+      e.psiWindup = e.psiStrike = e.psiDrive = 0;
+    }
     if (reward) recordPsychicDefeat(game, e);
     if (reward && HOSTILE_TYPES.has(e.type)) recordAchievement(game,"hostile-kill",{key:e.type});
     const lootBonus =

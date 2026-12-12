@@ -91,7 +91,10 @@ export function fireHostileProjectile(
     age: 0,
     arcane,
     damage: arcane
-      ? source.type === "mad_titan"
+      ? source.type === "toichiro_overload"
+        ? (4.4 + (source.psiPhase || 1) * .55) *
+          (game.difficulty === "hard" ? 1.18 : game.difficulty === "easy" ? .72 : 1)
+        : source.type === "mad_titan"
         ? 10
         : source.type === "devin_guardian"
           ? 8
@@ -109,6 +112,8 @@ export function tickHostileProjectiles(game, damageEntity) {
     if (game.difficulty === "peaceful" && !q.playerArrow) continue;
     q.age++;
     if ((q.psychic || PSYCHIC_MOBS[q.sourceType]) && !psychicEnabled(game)) continue;
+    if (PSYCHIC_MOBS[q.sourceType]?.boss &&
+        !game.entities.some(e => e.id === q.source && e.hp > 0)) continue;
     if (q.psychic && q.age * q.psiSpeed > q.psiRange) continue;
     if (
       q.age > (q.playerArrow ? 240 : q.fireball ? 180 : 90) ||
@@ -145,6 +150,7 @@ export function tickHostileProjectiles(game, damageEntity) {
     );
     if (!q.reflected && !q.playerArrow) targets.push(...survivalPlayers(game));
     for (const t of targets) {
+      if (PSYCHIC_MOBS[q.sourceType] && protectedPoint(game, t)) continue;
       // Swept samples prevent fast arrows tunnelling through a body.
       const h = t.standData?.transformed
           ? 1.25

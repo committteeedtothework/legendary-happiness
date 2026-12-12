@@ -8,14 +8,26 @@ import {
   newPsychic,
   normalizePsychic,
   psychicDamage,
+  psychicVisual,
+  psychicMoveset,
 } from "../src/psychic-state.js";
 import { usePsychicAction, tickPsychic } from "../src/psychic-combat.js";
-import { PSYCHIC_CASES, PSYCHIC_DISCIPLINES } from "../src/psychic-data.js";
+import {
+  PSYCHIC_CASES,
+  PSYCHIC_DISCIPLINES,
+  PSYCHIC_MOBS,
+} from "../src/psychic-data.js";
 import {
   startPsychicCase,
   recordPsychicDefeat,
   tickPsychicEnemy,
 } from "../src/psychic-world.js";
+import {
+  bossZoneContains,
+  PSYCHIC_BOSS_ATTACKS,
+  PSYCHIC_BOSSES,
+} from "../src/psychic-bosses.js";
+import { psychicCastPose } from "../src/psychic-performance.js";
 import { damageEntity } from "../src/simulation.js";
 import { tickHostileProjectiles } from "../src/hostile-combat.js";
 import { SKINS, skinPreview } from "../src/skins.js";
@@ -455,4 +467,223 @@ test("direct casts share the moveset, keep separate cooldowns, and release only 
   assert.equal(s.chargingAbility, null);
   assert.equal(cast("release", "flight"), false);
   assert.ok(s.guard > 0);
+});
+
+test("each expanded discipline keeps its slots and has its own timed casting pose", () => {
+  const previous = {};
+  for (const id of Object.keys(PSYCHIC_DISCIPLINES)) {
+    const state = normalizePsychic({
+      version: 1,
+      discipline: id,
+      creative: true,
+    });
+    assert.ok(psychicMoveset(state).length <= 10);
+    const pose = psychicCastPose(
+      psychicVisual({ ...state, gesture: 10, vfx: "detect" }),
+    );
+    assert.ok(pose.weight > 0 && pose.weight <= 1);
+    assert.ok(pose.arms.flat().every(Number.isFinite));
+    previous[id] = JSON.stringify([pose.arms, pose.lean, pose.roll]);
+  }
+  assert.equal(new Set(Object.values(previous)).size, 8);
+  const beginning = psychicVisual({
+    discipline: "mob",
+    active: { kind: "hundred", mood: "courage", ticks: 330 },
+  });
+  const ending = psychicVisual({
+    ...beginning,
+    active: { ...beginning.active, ticks: 170 },
+  });
+  assert.ok(psychicCastPose(beginning)?.weight > 0.6);
+  assert.equal(psychicCastPose(ending), null);
+});
+
+test("the new combos spend their resource on success and leave allies and protected targets alone", () => {
+  function load(id) {
+    const g = fixture();
+    g.player.psychic = newPsychic(true);
+    assert.ok(usePsychicAction(g, { action: "discipline", id }, damageEntity));
+    g.player.pitch = -0.17;
+    return g;
+  }
+  const attack = (g, id) =>
+    usePsychicAction(g, { action: "quick", id }, damageEntity);
+  {
+    const g = load("mob");
+    g.hostileProjectiles = [
+      {
+        id: "spirit",
+        sourceType: "wandering_spirit",
+        arcane: true,
+        x: 0.5,
+        y: 66.2,
+        z: -3,
+      },
+      {
+        id: "ordinary",
+        sourceType: "skeleton",
+        arcane: false,
+        x: 0.5,
+        y: 66.2,
+        z: -3,
+      },
+    ];
+    assert.ok(
+      usePsychicAction(g, { action: "press", id: "repulse" }, damageEntity),
+    );
+    step(g, 23);
+    assert.ok(
+      usePsychicAction(g, { action: "release", id: "repulse" }, damageEntity),
+    );
+    assert.deepEqual(
+      g.hostileProjectiles.map((bolt) => bolt.id),
+      ["ordinary"],
+    );
+  }
+  {
+    const g = load("teru");
+    g.entities.push(enemy({ hp: 70, z: -3.4 }));
+    const start = g.player.z;
+    assert.ok(attack(g, "airStep"));
+    assert.ok(g.player.z < start - 2);
+    assert.ok(g.entities[0].hp < 70);
+  }
+  {
+    const g = load("ritsu");
+    g.entities.push(
+      enemy({ hp: 70 }),
+      enemy({ hp: 70, id: "other", z: -5.5, x: 1.2 }),
+    );
+    assert.ok(attack(g, "pinField"));
+    assert.deepEqual(g.player.psychic.pinTargets, ["target", "other"]);
+    assert.ok(attack(g, "crush"));
+    assert.deepEqual(g.player.psychic.pinTargets, ["other"]);
+  }
+  {
+    const g = load("sho");
+    assert.ok(attack(g, "burstDash"));
+    g.entities.push(enemy({ hp: 70, z: g.player.z - 4.35 }));
+    assert.ok(attack(g, "backdraft"));
+    assert.ok(g.entities[0].hp < 70);
+    assert.equal(g.player.psychic.breakthrough, 0);
+  }
+  {
+    const g = load("toichiro");
+    assert.ok(attack(g, "redGuard"));
+    assert.equal(g.player.psychic.reserve, 0);
+    assert.ok(psychicDamage(g, 8, "magic", { x: 0.5, z: -3 }) < 8);
+    assert.ok(g.player.psychic.reserve >= 12);
+    assert.ok(attack(g, "output"));
+  }
+  {
+    const g = load("serizawa");
+    const e = enemy({ hp: 70, z: -2.5 });
+    g.entities.push(e);
+    assert.equal(attack(g, "canopyBurst"), false);
+    assert.ok(attack(g, "umbrella"));
+    assert.ok(attack(g, "canopyBurst"));
+    assert.equal(g.player.psychic.guard, 0);
+    assert.ok(e.hp < 70 && e.psychicStun > 0);
+  }
+  {
+    const g = load("dimple");
+    const puppet = enemy({ hp: 14, maxHp: 30, type: "zombie" });
+    g.entities.push(puppet);
+    g.player.pitch = -0.13;
+    assert.ok(attack(g, "possess"));
+    assert.ok(attack(g, "spiritLink"));
+    assert.equal(puppet.hp, 19);
+    assert.ok(puppet.psiEmpowered > 0);
+    assert.ok(usePsychicAction(g, { action: "cancel" }, damageEntity));
+    assert.equal(puppet.psiEmpowered, 0);
+    assert.equal(attack(g, "spiritLink"), false);
+  }
+  {
+    const g = load("reigen");
+    assert.ok(attack(g, "dodge"));
+    const target = enemy({ hp: 50, z: g.player.z - 3.8 });
+    g.entities.push(target);
+    assert.ok(attack(g, "surprise"));
+    assert.equal(target.hp, 43);
+    assert.equal(g.player.psychic.reigenOpening, 0);
+  }
+});
+
+test("boss telegraphs lock in place, do little through cover, and escalate to different patterns", () => {
+  const expected = {
+    mogami_spirit: ["haunt", "cross"],
+    toichiro_overload: ["drive", "barrage"],
+    divine_dimple: ["tendrils", "harvest"],
+  };
+  for (const [id, [first, transition]] of Object.entries(expected)) {
+    const g = fixture();
+    const hp = PSYCHIC_MOBS[id].health;
+    const boss = enemy({
+      type: id,
+      hp,
+      maxHp: hp,
+      age: 0,
+      psiPhase: 1,
+      psiCooldown: 0,
+      z: -6,
+    });
+    g.entities.push(boss);
+    tickPsychicEnemy(g, boss, damageEntity);
+    assert.equal(boss.psiPattern, first);
+    const original = JSON.stringify(boss.psiZones);
+    assert.equal(boss.psiWindup, PSYCHIC_BOSS_ATTACKS[first].ticks);
+    assert.ok(boss.psiZones.some((zone) => bossZoneContains(zone, g.player)));
+    g.player.x = 7;
+    for (let i = 0; i < PSYCHIC_BOSS_ATTACKS[first].ticks + 14; i++) {
+      g.tickCount++;
+      tickPsychicEnemy(g, boss, damageEntity);
+    }
+    assert.equal(g.player.health, 20);
+    assert.equal(JSON.stringify(boss.psiZones), original);
+    assert.ok(boss.psiFieldHome);
+    boss.hp = hp * 0.62;
+    tickPsychicEnemy(g, boss, damageEntity);
+    assert.equal(boss.psiPattern, transition);
+    assert.equal(boss.psiPhase, 2);
+    assert.equal(new Set(PSYCHIC_BOSSES[id].cycles.flat()).size >= 3, true);
+    assert.equal(g.edits.size, 0);
+  }
+  const g = fixture();
+  const attacker = enemy({
+    type: "mogami_spirit",
+    age: 0,
+    psiPhase: 1,
+    psiCooldown: 0,
+    z: -6,
+  });
+  g.entities.push(attacker);
+  tickPsychicEnemy(g, attacker, damageEntity);
+  for (let y = 65; y <= 67; y++) g.edits.set(`0,${y},-3`, B.stone);
+  for (let i = 0; i < PSYCHIC_BOSS_ATTACKS.haunt.ticks; i++)
+    tickPsychicEnemy(g, attacker, damageEntity);
+  assert.equal(g.player.health, 20);
+});
+
+test("Suzuki's charge sweeps the lane in steps and applies damage only once before recovery", () => {
+  const g = fixture();
+  const boss = enemy({
+    type: "toichiro_overload",
+    age: 0,
+    psiPhase: 1,
+    psiCooldown: 0,
+    z: -6,
+  });
+  g.entities.push(boss);
+  tickPsychicEnemy(g, boss, damageEntity);
+  const span = boss.psiWindup;
+  for (let i = 0; i < span; i++) tickPsychicEnemy(g, boss, damageEntity);
+  assert.equal(boss.z, -6);
+  tickPsychicEnemy(g, boss, damageEntity);
+  assert.ok(boss.z > -6 && boss.z < -4.8);
+  for (let i = 0; i < 13; i++) tickPsychicEnemy(g, boss, damageEntity);
+  assert.equal(g.player.health, 14);
+  assert.deepEqual(boss.psiDriveHits, ["host"]);
+  damageEntity(g, boss, 100, { kind: "exorcism", knockback: 0 });
+  assert.equal(boss.psiFade, 34);
+  assert.equal(boss.psiWindup + boss.psiStrike + boss.psiDrive, 0);
 });

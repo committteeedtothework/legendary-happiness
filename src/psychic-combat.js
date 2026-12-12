@@ -198,10 +198,10 @@ function finish(g, ability, cost, charge, graphic = ability) {
     s.xp = Math.min(192, s.xp + 4);
   if (
     s.discipline === "toichiro" &&
-    !["release", "absorb", "output"].includes(ability)
+    !["release", "absorb", "output", "redGuard"].includes(ability)
   )
     s.reserve = bounds(s.reserve + (charge > 0.5 ? 11 : 5), 100);
-  cue(g, graphic);
+  cue(g, `${graphic}@${s.active?.kind === "borrowed" ? "mob" : s.discipline}`);
   return true;
 }
 function toggleFlight(g, s) {
@@ -214,6 +214,7 @@ function endPossession(g, state) {
   if (target) {
     target.possessed = 0;
     target.psiCommand = null;
+    target.psiEmpowered = 0;
   }
   state.possession = null;
 }
@@ -247,7 +248,10 @@ export function usePsychicAction(g, request, damage) {
     s.guard = 0;
     s.reinforce = false;
     s.bend = 0;
-    s.pinTarget = null;
+    s.pinTargets = [];
+    s.breakthrough = 0;
+    s.redGuard = false;
+    s.reigenOpening = 0;
     s.flight = false;
     clearPsychicCharge(s);
     return true;
@@ -296,6 +300,8 @@ export function usePsychicAction(g, request, damage) {
     s.flight = false;
     s.reinforce = false;
     s.guard = 0;
+    s.breakthrough = s.reigenOpening = 0;
+    s.redGuard = false;
     return true;
   }
   const releasing = request.action === "release";
@@ -438,30 +444,31 @@ export function usePsychicAction(g, request, damage) {
         id === "salt" ? 5.5 : id === "airWhip" ? 7.5 : 10 - i * 0.75,
         id === "salt" ? "exorcism" : "psychic",
       );
-  } else if (id === "pin" || id === "crush") {
-    const target = direct(
+  } else if (id === "pin" || id === "pinField") {
+    const targets = aim(
+      g,
       range,
-      (e) => validTarget(g, e) && (id !== "pin" || canControl(e)),
+      (e) => validTarget(g, e) && canControl(e),
+      g.entities,
+      id === "pinField" ? 3 + Math.floor(charge * 2) : 1,
+      id === "pinField" ? 0.19 : 0.025,
     );
-    if (!target)
-      return notify(
-        g,
-        id === "pin" ? "Aim at an ordinary hostile." : "Aim at a hostile.",
-      );
-    if (id === "pin") {
-      s.pinTarget = target.id;
+    if (!targets.length) return notify(g, "Aim at an ordinary hostile.");
+    s.pinTargets = targets.map((target) => target.id);
+    for (const target of targets)
       target.psychicStun = Math.max(
         target.psychicStun || 0,
-        48 + Math.floor(charge * 25),
+        (id === "pin" ? 48 : 34) + Math.floor(charge * 25),
       );
-    } else {
-      const pinned = s.pinTarget === target.id && target.psychicStun > 0;
-      if (pinned) {
-        s.pinTarget = null;
-        target.psychicStun = 4;
-      }
-      hit(target, pinned ? 16 : 8);
+  } else if (id === "crush") {
+    const target = direct();
+    if (!target) return notify(g, "Aim at a hostile.");
+    const pinned = s.pinTargets?.includes(target.id) && target.psychicStun > 0;
+    if (pinned) {
+      s.pinTargets = s.pinTargets.filter((key) => key !== target.id);
+      target.psychicStun = 4;
     }
+    hit(target, pinned ? 16 : 8);
   } else if (id === "bend") {
     s.bend = 48 + Math.floor(charge * 40);
   } else if (id === "umbrellaBash") {
@@ -473,11 +480,25 @@ export function usePsychicAction(g, request, damage) {
       hit(target, braced ? 11 : 6);
     }
     if (braced && targets.length) s.guard = Math.max(0, s.guard - 16);
-  } else if (id === "spiritCommand") {
+  } else if (id === "spiritCommand" || id === "spiritLink") {
     const puppet = g.entities.find(
       (e) => e.id === s.possession && e.possessed > 0 && e.hp > 0,
     );
     if (!puppet) return notify(g, "Possess an enemy first.");
+    if (id === "spiritLink") {
+      if (
+        distance(player, puppet) > 13 ||
+        !standVisible(g.world, from, mid(puppet))
+      )
+        return notify(g, "Get within sight of your possessed ally.");
+      puppet.hp = Math.min(
+        puppet.maxHp || puppet.hp,
+        puppet.hp + 5 + 5 * charge,
+      );
+      puppet.psiEmpowered = 64 + Math.floor(charge * 26);
+      puppet.possessed = Math.max(puppet.possessed, puppet.psiEmpowered);
+      return finish(g, id, cost, charge);
+    }
     const target = direct(range);
     if (!target || distance(puppet, target) > 18)
       return notify(g, "Aim at a hostile near your possessed ally.");
@@ -495,9 +516,14 @@ export function usePsychicAction(g, request, damage) {
       return finish(g, id, 0, charge);
     }
     s.reinforce = true;
-  } else if (id === "barrier" || id === "umbrella") {
+  } else if (id === "barrier" || id === "umbrella" || id === "redGuard") {
+    s.redGuard = id === "redGuard";
     s.guard = Math.floor((48 + 42 * charge) * Math.min(1.5, shieldFactor));
-    s.omni = id === "umbrella" || (charge > 0.45 && s.discipline !== "ritsu");
+    if (s.redGuard) s.guard = Math.min(48, s.guard);
+    s.omni =
+      s.redGuard ||
+      id === "umbrella" ||
+      (charge > 0.45 && s.discipline !== "ritsu");
     if (id === "umbrella") {
       for (const peer of g.multiplayer?.peers?.values?.() || []) {
         if (
@@ -540,17 +566,25 @@ export function usePsychicAction(g, request, damage) {
       target.turn = 0;
     } else if (id === "surprise") {
       if (canControl(target)) target.psychicStun = 25;
-      hit(target, 3, "melee");
+      hit(target, s.reigenOpening > 0 ? 7 : 3, "melee");
+      s.reigenOpening = 0;
     } else hit(target, 15, "exorcism");
   } else if (
     id === "surge" ||
+    id === "airStep" ||
     id === "burstDash" ||
     id === "dodge" ||
     id === "rush"
   ) {
     const direction = id === "dodge" ? { x: -dir.x, y: 0, z: -dir.z } : dir;
     const reach =
-      id === "burstDash" ? 3.2 + charge * 2.4 : id === "surge" ? 3.4 : 1.8;
+      id === "burstDash"
+        ? 3.2 + charge * 2.4
+        : id === "airStep"
+          ? 2.8 + charge * 1.1
+          : id === "surge"
+            ? 3.4
+            : 1.8;
     const intended = id === "burstDash" ? direct(reach + 2) : null;
     const travel = intended
       ? Math.min(reach, Math.max(0, distance(player, intended) - 0.9))
@@ -558,7 +592,16 @@ export function usePsychicAction(g, request, damage) {
     nudge(g, player, point(player, direction, reach + 1), travel);
     player.fallStart = player.y;
     if (g.multiplayer?.peer) g.multiplayer.peer.teleport = true;
-    if (id === "dodge") s.dodge = 9;
+    if (id === "dodge") {
+      s.dodge = 9;
+      s.reigenOpening = 34;
+    }
+    if (id === "burstDash") s.breakthrough = 44;
+    if (id === "airStep") {
+      s.dodge = Math.max(4, s.dodge || 0);
+      for (const target of nearby(g, eye(player), 2.35 + charge * 0.8, 4))
+        hit(target, 5.5);
+    }
     if (
       id === "burstDash" &&
       intended &&
@@ -571,7 +614,10 @@ export function usePsychicAction(g, request, damage) {
     }
     if (id === "rush") {
       const target = direct(3.5);
-      if (target) hit(target, 5, "melee");
+      if (target) {
+        hit(target, s.reigenOpening > 0 ? 9 : 5, "melee");
+        s.reigenOpening = 0;
+      }
     }
   } else if (id === "consult") {
     player.health = Math.min(20, player.health + 3);
@@ -589,11 +635,51 @@ export function usePsychicAction(g, request, damage) {
             14,
           );
       }
+  } else if (id === "backdraft" || id === "canopyBurst") {
+    if (id === "canopyBurst" && !s.guard)
+      return notify(g, "Raise Umbrella Field first.");
+    const empowered = id === "backdraft" && s.breakthrough > 0;
+    const radius =
+      (empowered ? 5.2 : id === "canopyBurst" ? 4.8 : 3.4) + charge;
+    for (const target of nearby(g, from, radius)) {
+      const factor = 1 / Math.max(0.25, distance(target, from));
+      if (canControl(target)) {
+        target.psychicStun = Math.max(target.psychicStun || 0, 16);
+        nudge(
+          g,
+          target,
+          {
+            x: target.x + (target.x - from.x) * 4 * factor,
+            y: target.y + 0.4,
+            z: target.z + (target.z - from.z) * 4 * factor,
+          },
+          empowered || id === "canopyBurst" ? 3 : 1.4,
+        );
+      }
+      hit(target, empowered ? 10 : id === "canopyBurst" ? 8 : 6);
+    }
+    if (id === "canopyBurst") s.guard = 0;
+    if (empowered) s.breakthrough = 0;
   } else {
     const focus = id === "attract" ? point(from, dir, 3.5) : from;
     const radius =
       (id === "release" ? 7 : 4.6) + charge * 2 + (unknown ? 2 : 0);
     const targets = nearby(g, focus, radius);
+    if (id === "repulse" && s.discipline === "mob" && charge >= 0.55) {
+      const threats = affected.hostileProjectiles || [];
+      for (let i = threats.length - 1; i >= 0; i--) {
+        const bolt = threats[i];
+        if (
+          bolt.arcane &&
+          PSYCHIC_MOBS[bolt.sourceType] &&
+          !bolt.playerArrow &&
+          !bolt.reflected &&
+          distance(bolt, focus) <= radius &&
+          standVisible(g.world, focus, bolt)
+        )
+          threats.splice(i, 1);
+      }
+    }
     if (id === "release" && s.reserve < 18)
       return notify(g, "Build a larger energy reserve first.");
     for (const target of targets) {
@@ -656,6 +742,8 @@ export function tickPsychic(g, damage) {
     "absorb",
     "gesture",
     "bend",
+    "breakthrough",
+    "reigenOpening",
     "detect",
     "rest",
   ])

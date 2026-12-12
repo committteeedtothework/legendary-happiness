@@ -22,10 +22,10 @@ async function boot(page) {
     timeout: 40000,
   });
 }
-async function createWorld(page) {
+async function createWorld(page, mode = "survival") {
   await page.locator("[data-action=create]").click();
   await page.locator("[name=seed]").fill("Wildflower");
-  await page.locator("[name=mode][value=survival]").check();
+  await page.locator(`[name=mode][value=${mode}]`).check();
   await page.locator("[name=difficulty]").selectOption("normal");
   await page.locator("[data-action=start-world]").click();
   await page.waitForFunction(
@@ -401,5 +401,102 @@ test("the moveset dossier previews locked characters and maps every equipped mov
     touchPoints: [],
   });
   await page.waitForFunction(() => dcsmcraft.player.psychic.detect > 0);
+  expect(errors).toEqual([]);
+});
+
+test("the three psychic bosses commit their own attacks, show warnings, and can be defeated or dismissed", async ({
+  page,
+}) => {
+  test.setTimeout(360000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (msg) => {
+    if (/WebGLProgram|Shader Error|GL_INVALID/.test(msg.text()))
+      errors.push(msg.text());
+  });
+  await boot(page);
+  await createWorld(page, "creative");
+  await page.keyboard.press("Backslash");
+  await page
+    .getByRole("button", { name: "Begin consultation", exact: true })
+    .click();
+  for (const [type, attack, phase, transition] of [
+    ["mogami_spirit", "Haunting Echo", "Fractured Reality", "Mirage Cross"],
+    ["toichiro_overload", "Redline Charge", "Maximum Output", "Maximum Output"],
+    ["divine_dimple", "Divine Roots", "Golden Bloom", "Golden Harvest"],
+  ]) {
+    await page.evaluate(() => {
+      Object.assign(dcsmcraft.player, {
+        x: 4.5,
+        y: 200,
+        z: 4.5,
+        yaw: 0,
+        pitch: 0,
+        vy: 0,
+      });
+      dcsmcraft.pause();
+    });
+    await page.locator('[data-action="encounters"]').click();
+    await page
+      .locator(`[data-encounter="${type}"][data-action="summon-encounter"]`)
+      .click();
+    const hud = page.locator("#psychic-boss-hud");
+    await expect(hud).toBeVisible();
+    await expect(hud.locator(".psi-warning strong")).toHaveText(attack, {
+      timeout: 30000,
+    });
+    await page.waitForFunction(
+      () => dcsmcraft.renderer.psychicVisuals.warnings.count > 0,
+    );
+    await page.waitForFunction(() => {
+      const title = document.querySelector("#psychic-boss-hud header strong");
+      return (
+        title &&
+        getComputedStyle(title).fontFamily.includes("DCSFrontiers") &&
+        document.fonts.check("800 24px DCSFrontiers")
+      );
+    });
+    await page.waitForFunction(
+      (id) => dcsmcraft.entities.some((e) => e.type === id && e.psiStrike > 0),
+      type,
+    );
+    await page.evaluate((id) => {
+      const boss = dcsmcraft.entities.find((e) => e.type === id);
+      boss.hp = boss.maxHp * 0.55;
+    }, type);
+    await expect(hud.locator("header > span")).toHaveText(phase);
+    await expect(hud.locator(".psi-warning strong")).toHaveText(transition);
+    await page.waitForFunction(() => !dcsmcraft.ui.summoningEncounter);
+    if (type === "divine_dimple") {
+      await page.evaluate((id) => {
+        const boss = dcsmcraft.entities.find((e) => e.type === id);
+        const p = dcsmcraft.player;
+        const dx = boss.x - p.x,
+          dz = boss.z - p.z;
+        p.yaw = Math.atan2(-dx, -dz);
+        p.pitch = Math.atan2(boss.y + 1.425 - (p.y + 1.62), Math.hypot(dx, dz));
+        boss.hp = 5;
+      }, type);
+      await page.keyboard.press("Shift+Digit0");
+      await page.waitForFunction(
+        (id) => dcsmcraft.entities.some((e) => e.type === id && e.psiFade > 0),
+        type,
+      );
+      await expect(hud).toBeHidden();
+      await page.waitForFunction(
+        (id) => dcsmcraft.entities.every((e) => e.type !== id),
+        type,
+      );
+    } else {
+      await page.evaluate(() => dcsmcraft.pause());
+      await page.locator('[data-action="encounters"]').click();
+      await page.locator(`[data-end-encounter="${type}"]`).click();
+      await page.waitForFunction(
+        (id) => dcsmcraft.entities.every((e) => e.type !== id),
+        type,
+      );
+      await page.waitForFunction(() => !dcsmcraft.ui.endingEncounter);
+    }
+  }
   expect(errors).toEqual([]);
 });

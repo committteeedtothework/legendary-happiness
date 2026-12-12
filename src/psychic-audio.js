@@ -24,7 +24,37 @@ const cues = {
   spiritBeam: [310, 530, 0.39, "triangle"],
   spiritCommand: [470, 640, 0.26, "sine"],
   salt: [680, 245, 0.14, "sine"],
+  airStep: [778, 307, 0.28, "sine"],
+  pinField: [183, 530, 0.3, "sine"],
+  backdraft: [278, 73, 0.42, "triangle"],
+  redGuard: [94, 236, 0.29, "triangle"],
+  canopyBurst: [470, 193, 0.44, "sine"],
+  spiritLink: [396, 676, 0.53, "sine"],
+  rush: [165, 96, 0.15, "triangle"],
+  surprise: [740, 530, 0.14, "triangle"],
+  distract: [622, 351, 0.29, "sine"],
+  dodge: [194, 342, 0.14, "sine"],
+  consult: [329, 494, 0.38, "sine"],
+  "mogami_spirit:wind": [151, 113, 0.74, "sine"],
+  "mogami_spirit:strike": [426, 77, 0.42, "triangle"],
+  "mogami_spirit:defeat": [523, 46, 1.24, "sine"],
+  "toichiro_overload:wind": [85, 334, 0.66, "triangle"],
+  "toichiro_overload:strike": [182, 45, 0.47, "triangle"],
+  "toichiro_overload:defeat": [195, 29, 1.32, "triangle"],
+  "divine_dimple:wind": [254, 419, 0.53, "sine"],
+  "divine_dimple:strike": [110, 166, 0.55, "triangle"],
+  "divine_dimple:defeat": [619, 166, 1.06, "sine"],
   impact: [142, 60, 0.16, "triangle"],
+};
+const voices = {
+  mob: [1, 1.5, 2],
+  teru: [1.12, 2.01, 2.53],
+  ritsu: [0.9, 1.34, 1.8],
+  sho: [0.91, 1.77, 2.47],
+  toichiro: [0.72, 1.08, 1.61],
+  serizawa: [0.99, 1.61, 2.16],
+  dimple: [1.17, 1.84, 2.39],
+  reigen: [1.04, 1.95],
 };
 export function psychicSound(audio, effect, settings) {
   if (
@@ -38,30 +68,33 @@ export function psychicSound(audio, effect, settings) {
     now = ctx.currentTime;
   if (now - (audio.lastPsychicCue ?? -1) < 0.05) return;
   audio.lastPsychicCue = now;
-  const [f, end, length, wave] = cues[effect] || [240, 140, 0.19, "triangle"];
+  const [cue, discipline] = String(effect).split("@", 2);
+  const [f, end, length, wave] = cues[cue] || [240, 140, 0.19, "triangle"];
   const gain = ctx.createGain();
   gain.connect(audio.effectsOutput);
   const volume = Math.max(0, Math.min(1, settings.psychicVolume ?? 0.72));
   gain.gain.setValueAtTime(0.0001, now);
   gain.gain.exponentialRampToValueAtTime(0.095 * volume + 0.0001, now + 0.035);
   gain.gain.exponentialRampToValueAtTime(0.0001, now + length);
-  for (const harmonic of length > 0.7 ? [1, 1.5, 2] : [1, 1.5]) {
+  const partials =
+    voices[discipline] || (length > 0.7 ? [1, 1.5, 2] : [1, 1.5]);
+  for (const [i, harmonic] of partials.entries()) {
     const oscillator = ctx.createOscillator(),
       color = ctx.createGain();
-    oscillator.type = harmonic === 1 ? wave : "sine";
+    oscillator.type = i === 0 ? wave : "sine";
     oscillator.frequency.setValueAtTime(f * harmonic, now);
     oscillator.frequency.exponentialRampToValueAtTime(
       end * harmonic,
       now + length * 0.8,
     );
-    color.gain.value = harmonic === 1 ? 1 : 0.25;
+    color.gain.value = i === 0 ? 1 : 0.18 / i;
     oscillator.connect(color).connect(gain);
     oscillator.start(now);
     oscillator.stop(now + length);
     oscillator.onended = () => {
       oscillator.disconnect();
       color.disconnect();
-      if (harmonic === 1) gain.disconnect();
+      if (i === 0) gain.disconnect();
     };
   }
 }

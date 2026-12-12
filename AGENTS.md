@@ -232,3 +232,11 @@ The 2.37.2 general improvement pass targets verified player-facing issues in
 Survival rules, frame pacing and world backups. Keep changes compatible with
 existing saves and retain the established artwork, encounter mechanics and
 versions. Separate desktop builds and release publishing remain authorized.
+
+The ongoing release preference is to ship finished, tested updates as regular
+releases. Do not publish preview builds. The 2.39.0 release authorizes expanding
+all eight psychic disciplines, reworking the three psychic boss fights, improving
+their animations and effects, and giving the psychic UI distinct typography.
+Use the existing host simulation, world saves, input paths and separate Windows
+and browser publishing workflow. Keep the unrelated encounters, main branch and
+deployed mobile build intact.

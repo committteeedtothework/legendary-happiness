@@ -5517,11 +5517,6 @@ input[type="range"]::-moz-range-thumb {
   accent-color: var(--psi);
 }
 #psychic-hud strong { color: var(--psi); }
-#psychic-hud .psi-boss {
-  padding-top: 3px;
-  border-top: 1px solid #ac8ed155;
-  text-align: center;
-}
 #psychic-abilities {
   grid-row: 1;
   min-width: 0;
@@ -5653,4 +5648,116 @@ input[type="range"]::-moz-range-thumb {
     grid-template-columns: minmax(0, 1fr);
   }
   .touch-layout #psychic-abilities[data-device="touch"] .psi-glyph { display: none; }
+}
+
+/* Condensed display lettering pairs with a wider, clean face for move instructions. */
+#app #overlay[data-screen="psychic"] main.psi-office .psi-heading h2,
+#app #overlay[data-screen="psychic"] main.psi-office .psi-profile-header h3 {
+  font-family: DCSFrontiers, "Arial Narrow", sans-serif;
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: .91;
+  letter-spacing: .035em;
+}
+#app #overlay[data-screen="psychic"] main.psi-office .psi-heading h2 {
+  font-size: clamp(34px, 5.2vw, 65px);
+  text-shadow: .055em .065em #593f81;
+}
+#app #overlay[data-screen="psychic"] main.psi-office .psi-profile-header h3 {
+  font-size: clamp(25px, 3vw, 48px);
+  text-shadow: .04em .07em #100c1c;
+}
+#app #overlay[data-screen="psychic"] main.psi-office :is(.psi-profile-header p, .psi-move p, .psi-case p) {
+  font-family: system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#app #overlay[data-screen="psychic"] main.psi-office .psi-card-title strong {
+  font: 800 clamp(15px, 2vw, 23px)/1.04 DCSFrontiers, sans-serif;
+  letter-spacing: .015em;
+}
+#app #overlay[data-screen="psychic"] main.psi-office .psi-profile-header {
+  background:
+    radial-gradient(circle at 2px 2px, color-mix(in srgb, var(--character) 18%, transparent) 1px, transparent 1.8px) 0 0/9px 9px,
+    linear-gradient(var(--character-angle, 125deg), color-mix(in srgb, var(--character) 25%, #22192f) 0 31%, #231b37 31% 70%, #171122 70%);
+}
+.psi-profile[data-discipline="ritsu"] { --character-angle: 90deg; }
+.psi-profile[data-discipline="sho"] { --character-angle: 147deg; }
+.psi-profile[data-discipline="teru"] { --character-angle: 68deg; }
+.psi-profile[data-discipline="toichiro"] { --character-angle: 117deg; }
+.psi-profile[data-discipline="serizawa"] { --character-angle: 26deg; }
+.psi-profile[data-discipline="dimple"] { --character-angle: 153deg; }
+.psi-profile[data-discipline="reigen"] { --character-angle: 4deg; }
+#psychic-abilities header strong,
+#psychic-hud .psi-meter strong {
+  font: 800 15px/1 DCSFrontiers, "Arial Narrow", sans-serif;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+#psychic-hud.psychic-awakened .psi-meter strong {
+  font-size: 19px;
+  font-style: italic;
+  text-shadow: 2px 2px #4e2d73;
+}
+#psychic-boss-hud {
+  position: absolute;
+  z-index: 2;
+  top: max(11px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(400px, 72vw);
+  padding: 8px 11px;
+  background: linear-gradient(115deg, #1c1328f5 0 75%, #342647f5 75%);
+  color: #fff7f6;
+  border: 1px solid color-mix(in srgb, var(--boss-ink) 66%, #553664);
+  border-left-width: 4px;
+  box-shadow: 3px 3px #100a16a0;
+  pointer-events: none;
+  font: 12px/1.2 system-ui, sans-serif;
+}
+#psychic-boss-hud[hidden] { display: none; }
+#psychic-boss-hud header {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: end;
+}
+#psychic-boss-hud header small {
+  display: block;
+  color: var(--boss-ink);
+  font: 800 11px/1.1 DCSFrontiers, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+#psychic-boss-hud header strong {
+  display: block;
+  color: #fff;
+  font: 800 clamp(16px, 3.5vw, 26px)/1 DCSFrontiers, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+#psychic-boss-hud header > span { font: 600 14px/1.1 DCSFrontiers, sans-serif; text-align: right; }
+#psychic-boss-hud progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 6px 0 2px;
+  accent-color: var(--boss-ink);
+}
+#psychic-boss-hud[data-boss="mogami_spirit"] { border-radius: 0 18px 0 0; }
+#psychic-boss-hud[data-boss="toichiro_overload"] {
+  background: linear-gradient(125deg, #291920f7 0 74%, #55282cec 74%);
+}
+#psychic-boss-hud[data-boss="divine_dimple"] {
+  background: linear-gradient(125deg, #182619f7 0 74%, #465126f2 74%);
+}
+#psychic-boss-hud .psi-warning { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 7px; }
+#psychic-boss-hud .psi-warning strong { color: var(--boss-ink); font: 800 15px/1.15 DCSFrontiers, sans-serif; }
+.touch-layout #psychic-boss-hud { top: max(55px, calc(env(safe-area-inset-top) + 48px)); }
+@media (max-width: 700px) {
+  #psychic-boss-hud header > span { font-size: 12px; }
+}
+@media (max-height: 440px) and (min-width: 580px) {
+  .touch-layout #psychic-boss-hud { top: 7px; left: 7px; transform: none; width: min(330px, 48vw); }
+  .touch-layout #psychic-boss-hud .psi-warning { font-size: 10px; }
 }

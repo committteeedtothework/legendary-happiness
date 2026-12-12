@@ -13,6 +13,7 @@ import { weatherColumnLoaded } from "./weather-spatial.js";
 import { protectedPoint, standVisible } from "./stand-abilities.js";
 import { damagePlayer, survivalPlayers } from "./coop-players.js";
 import { fireHostileProjectile } from "./hostile-combat.js";
+import { tickPsychicBoss } from "./psychic-bosses.js";
 import { ruleEnabled } from "./world-rules.js";
 import {
   discoverPsychicSite,
@@ -329,8 +330,12 @@ export function tickPsychicEncounters(g) {
   const type =
     types[
       Math.floor(
-        hash(Math.floor(site.x), 783, Math.floor(site.z), g.world.seedInt) *
-          types.length,
+        hash(
+          Math.floor(approach.x),
+          783,
+          Math.floor(approach.z),
+          g.world.seedInt,
+        ) * types.length,
       )
     ];
   const at = safeSite(
@@ -373,6 +378,7 @@ export function tickPsychicEnemy(g, e, damage) {
       return false;
     }
     e.possessed--;
+    e.psiEmpowered = Math.max(0, (e.psiEmpowered || 0) - 1);
     if (!weatherColumnLoaded(g.world, e.x, e.z)) return true;
     const target =
       commandedTarget(g, e) ||
@@ -399,7 +405,11 @@ export function tickPsychicEnemy(g, e, damage) {
         e.possessed % 18 === 0 &&
         standVisible(g.world, elevation(e), elevation(target))
       )
-        damage(g, target, 4, { source: e, reward: false, kind: "psychic" });
+        damage(g, target, e.psiEmpowered > 0 ? 7 : 4, {
+          source: e,
+          reward: false,
+          kind: "psychic",
+        });
     }
     return true;
   }
@@ -418,12 +428,14 @@ export function tickPsychicEnemy(g, e, damage) {
     (g.difficulty === "peaceful" && g.mode !== "creative") ||
     !weatherColumnLoaded(g.world, e.x, e.z)
   ) {
-    e.psiWindup = 0;
+    e.psiWindup = e.psiStrike = e.psiDrive = 0;
+    e.psiZones = [];
     return true;
   }
   e.possessed = Math.max(0, (e.possessed || 0) - 1);
   e.psychicStun = Math.max(0, (e.psychicStun || 0) - 1);
   e.psiGuard = Math.max(0, (e.psiGuard || 0) - 1);
+  e.psiEmpowered = Math.max(0, (e.psiEmpowered || 0) - 1);
   e.hurt = Math.max(0, e.hurt - 0.05);
   e.age++;
   if (e.psychicStun) {
@@ -458,6 +470,10 @@ export function tickPsychicEnemy(g, e, damage) {
       nearest = d;
     }
   }
+  if (spec.boss) {
+    tickPsychicBoss(g, e, target, candidates, nearest);
+    return true;
+  }
   if (!target) {
     e.psiWindup = 0;
     if (e.psiNatural && e.age > 1200) e.hp = 0;
@@ -466,28 +482,15 @@ export function tickPsychicEnemy(g, e, damage) {
   const dx = target.x - e.x,
     dz = target.z - e.z;
   e.yaw = Math.atan2(-dx, -dz);
-  const ratio = e.hp / e.maxHp;
-  const phase = spec.boss ? (ratio < 0.29 ? 3 : ratio < 0.66 ? 2 : 1) : 1;
-  if (phase > e.psiPhase) {
-    e.psiPhase = phase;
-    e.psiWindup = 26;
-    e.psiPattern =
-      spec.behavior === "mogami"
-        ? "mirage"
-        : spec.behavior === "tree"
-          ? "roots"
-          : "overload";
-  }
   if (e.psiWindup > 0) {
     if (--e.psiWindup > 0) return true;
     const force =
-      (spec.boss ? 5 + phase * 0.7 : 3.5) *
+      3.5 *
       (g.difficulty === "hard" ? 1.18 : g.difficulty === "easy" ? 0.72 : 1);
     if (e.psiPattern === "ward") {
       e.psiGuard = 38;
-    } else if (["roots", "overload", "siphon"].includes(e.psiPattern)) {
-      const radius =
-        e.psiPattern === "siphon" ? 3.6 : e.psiPattern === "roots" ? 5.5 : 7;
+    } else if (e.psiPattern === "siphon") {
+      const radius = 3.6;
       for (const p of candidates)
         if (
           distance(e, p) < radius &&
@@ -498,28 +501,23 @@ export function tickPsychicEnemy(g, e, damage) {
             damage(g, p, force, { reward: false, source: e, kind: "psychic" });
           else damagePlayer(g, p, force, spec.name, e);
           const d = Math.max(0.2, distance(p, e));
-          const sign = e.psiPattern === "siphon" ? -1 : 1;
-          p.vx += ((sign * (p.x - e.x)) / d) * 4;
-          p.vz += ((sign * (p.z - e.z)) / d) * 4;
-          if (e.psiPattern !== "siphon") p.vy = Math.max(p.vy || 0, 3.2);
+          p.vx -= ((p.x - e.x) / d) * 4;
+          p.vz -= ((p.z - e.z) / d) * 4;
         }
     } else if (e.possessed) {
       if (
         nearest <= 7 &&
         standVisible(g.world, elevation(e), elevation(target))
       )
-        damage(g, target, force, { reward: false, source: e, kind: "psychic" });
+        damage(g, target, e.psiEmpowered > 0 ? force * 1.7 : force, {
+          reward: false,
+          source: e,
+          kind: "psychic",
+        });
     } else if (standVisible(g.world, elevation(e), elevation(target))) {
-      const angles =
-        e.psiPattern === "mirage"
-          ? [-0.18, 0.04, 0.24]
-          : phase === 3
-            ? [-0.22, 0, 0.22]
-            : [0];
-      for (const angle of angles)
-        fireHostileProjectile(g, e, target, angle, true);
+      fireHostileProjectile(g, e, target, 0, true);
     }
-    e.psiCooldown = Math.max(18, 58 - phase * 9);
+    e.psiCooldown = 49;
     return true;
   }
   if (
@@ -533,31 +531,20 @@ export function tickPsychicEnemy(g, e, damage) {
         ? "ward"
         : spec.behavior === "siphon" && nearest < 3.6
           ? "siphon"
-          : spec.behavior === "tree" && e.psiCycle % 2 === 0
-            ? "roots"
-            : spec.behavior === "overload" && e.psiCycle % 3 === 0
-              ? "overload"
-              : spec.behavior === "mogami" && e.psiCycle % 2 === 0
-                ? "mirage"
-                : "bolt";
-    e.psiWindup =
-      e.psiPattern === "roots" || e.psiPattern === "overload"
-        ? 26
-        : spec.boss
-          ? 20
-          : 15;
+          : "bolt";
+    e.psiWindup = 15;
     return true;
   }
   const range = spec.behavior === "siphon" ? 2.6 : e.possessed ? 3 : 7;
   const move = nearest > range + 0.6 ? 1 : nearest < range - 1 ? -0.55 : 0;
   const norm = Math.max(1, nearest);
   const stride = spec.behavior === "claw" ? 0.145 : 0.105;
-  const flying = !spec.skin || spec.boss;
+  const flying = !spec.skin;
   const desiredY = flying
     ? target.y + 0.6 + Math.sin(e.age * 0.13) * 0.45
     : e.y - 0.11;
   const sidestep =
-    spec.behavior === "claw" || spec.boss ? Math.sin(e.age * 0.045) * 0.055 : 0;
+    spec.behavior === "claw" ? Math.sin(e.age * 0.045) * 0.055 : 0;
   moveBody(
     g.world,
     e,
