@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -9,21 +9,25 @@ const windows = process.platform === "win32";
 const profile = mkdtempSync(join(tmpdir(), "dcsmcraft-239-smoke-"));
 const args = [
   "--remote-debugging-port=9314", "--remote-debugging-address=127.0.0.1",
-  "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader",
   "--disable-background-networking",
+  "--enable-logging",
+  "--log-file=" + join(profile, "electron.log"),
   "--remote-allow-origins=http://127.0.0.1:9314",
 ];
-if (!windows) args.push("--ozone-platform=headless");
+if (windows) args.push("--use-angle=d3d11-warp", "--enable-unsafe-swiftshader");
+else args.push("--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ozone-platform=headless");
 const app = spawn(exe, args, {
-  stdio: "ignore",
+  stdio: ["ignore", "ignore", "inherit"],
   env: {
     ...process.env,
     DCSMCRAFT_USER_DATA: profile,
+    ELECTRON_ENABLE_LOGGING: "1",
     XDG_CACHE_HOME: join(profile, "cache"),
     XDG_CONFIG_HOME: join(profile, "config"),
   },
 });
 app.on("error", error => { console.error(error); process.exitCode = 1; });
+app.on("exit", (code, signal) => console.log(`Desktop process exited with ${code ?? signal}`));
 
 async function waitFor(check, label, limit = 90000) {
   const start = Date.now();
@@ -43,6 +47,7 @@ try {
       if (!result.ok) return null;
       const target = (await result.json()).find(page => page.url.startsWith("dcsmcraft://"));
       if (!target) return null;
+      console.log("Windows game window announced: " + target.title);
       const address = new URL(target.webSocketDebuggerUrl);
       address.hostname = "127.0.0.1";
       return await new Promise((done, reject) => {
@@ -132,6 +137,9 @@ try {
   console.log("Portable game launched offline, generated a world, cast Umbrella Field, and showed the Divine Tree attack and HUD.");
 } finally {
   ws?.close();
+  const log = join(profile, "electron.log");
+  if (existsSync(log))
+    console.log(readFileSync(log, "utf8").split(/\n/).filter(line => /ERROR|FATAL|ANGLE|DevTools/.test(line)).slice(-24).join("\n"));
   if (windows && app.pid) spawnSync("taskkill", ["/PID", String(app.pid), "/T", "/F"], { stdio: "ignore" });
   else app.kill();
 }
