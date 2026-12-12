@@ -1,0 +1,23 @@
+name: Attach preview downloads
+on:
+  push:
+    branches: [downloads-v2.39.0-preview.1]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify the preview and attach both files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c checksums.sha256
+          test "$(gh api repos/committteeedtothework/legendary-happiness/releases/479039803 --jq '.draft and .prerelease and (.tag_name == "v2.39.0-preview.1")')" = true
+          test "$(gh api repos/committteeedtothework/legendary-happiness/git/ref/tags/v2.39.0-preview.1 --jq '.object.sha')" = 0d7e3a7d71f33247a9cd7fe6d52c1f2614bc8d05
+          gh release upload v2.39.0-preview.1 DCSMCRAFT-2.39.0-preview.1-Portable.exe DCSMCRAFT-2.39.0-preview.1-Browser.zip
