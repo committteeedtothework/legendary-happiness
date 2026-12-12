@@ -1,5 +1,6 @@
 import { B, BLOCKS } from "./data.js";
 import { weatherColumnLoaded } from "./weather-spatial.js";
+import { DISPLAY_RESOLUTION_SCALES } from "./graphics.js";
 
 // Select only from the existing loaded light index. Never scan a world's entire
 // edit history or load terrain merely to draw a light. Keep at most four ranks.
@@ -43,7 +44,7 @@ export function applyDisplayResolution(
   const level = Math.max(1, Math.min(5, Math.round(settings.graphics || 3)));
   const ratio =
     Math.min(deviceRatio || 1, settings.maxPixelRatio ?? 2) *
-    [0.5, 0.7, 1, 1.25, 1.5][level - 1];
+    DISPLAY_RESOLUTION_SCALES[level - 1];
   if (renderer.displayRatio !== ratio) renderer.gl.setPixelRatio(ratio);
   if (renderer.displayWidth !== width || renderer.displayHeight !== height)
     renderer.gl.setSize(width, height);

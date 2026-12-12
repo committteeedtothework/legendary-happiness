@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { NearestFilter } from "three";
 
 // Stream the real 134 MB offline file, rather than duplicating it through the
 // browser protocol or retaining its entire script in a Playwright trace.
@@ -72,19 +73,33 @@ for (const target of ["production web", "packaged HTML"]) {
     await page.locator("[name=seed]").fill("Wildflower");
     await page.getByRole("button", { name: "Create New World" }).click();
     await page.waitForFunction(() => dcsmcraft.active && dcsmcraft.running);
+    const presentation = await page.evaluate(() => {
+      const r = dcsmcraft.renderer;
+      const canvas = r.gl.domElement;
+      return {
+        antialias: r.gl.getContextAttributes().antialias,
+        sampling: getComputedStyle(canvas).imageRendering,
+        width: canvas.width,
+        expected: Math.floor(innerWidth * Math.min(devicePixelRatio, 2) * 0.65),
+        artwork: r.atlas.texture.magFilter,
+      };
+    });
+    expect(presentation).toMatchObject({
+      antialias: true, sampling: "auto", width: presentation.expected, artwork: NearestFilter,
+    });
     const before = await page.evaluate(() => ({
       x: dcsmcraft.player.x,
       z: dcsmcraft.player.z,
     }));
     await page.keyboard.down("KeyW");
-    await page.waitForTimeout(600);
-    await page.keyboard.up("KeyW");
-    expect(
-      await page.evaluate(
-        (p) => Math.hypot(dcsmcraft.player.x - p.x, dcsmcraft.player.z - p.z),
+    try {
+      await page.waitForFunction(
+        (p) => Math.hypot(dcsmcraft.player.x - p.x, dcsmcraft.player.z - p.z) > 0.1,
         before,
-      ),
-    ).toBeGreaterThan(0.1);
+      );
+    } finally {
+      await page.keyboard.up("KeyW");
+    }
     await page.keyboard.press("KeyE");
     await expect(page.locator(".inventory-window")).toBeVisible();
     const id = await page.evaluate(async () => {

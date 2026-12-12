@@ -4,9 +4,8 @@ import { BiolizardActor } from "./biolizard-model.js";
 import { BiolizardEnergy } from "./biolizard-energy.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { ChamberOcclusion } from "./biolizard-occlusion.js";
 import {
   BiolizardAtmosphere,
@@ -454,8 +453,8 @@ export class BiolizardView {
     this.ao.minDistance = 0.001;
     this.ao.maxDistance = 0.065;
     this.composer.addPass(this.ao);
-    this.fxaa = new ShaderPass(FXAAShader);
-    this.composer.addPass(this.fxaa);
+    this.smaa = new SMAAPass();
+    this.composer.addPass(this.smaa);
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
   }
@@ -574,10 +573,6 @@ export class BiolizardView {
             Math.ceil(w * ratio * 0.6),
             Math.ceil(h * ratio * 0.6),
           );
-          this.fxaa.material.uniforms.resolution.value.set(
-            1 / (w * ratio),
-            1 / (h * ratio),
-          );
           this.outputSize = `${w}:${h}:${ratio}`;
         }
         this.composer.render(dt);
@@ -592,7 +587,7 @@ export class BiolizardView {
   dispose() {
     this.composer.dispose();
     this.ao.dispose();
-    this.fxaa.dispose();
+    this.smaa.dispose();
     this.outputPass.dispose();
     const geometries = new Set(),
       materials = new Set(),

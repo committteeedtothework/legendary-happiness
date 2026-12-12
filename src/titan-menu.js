@@ -105,7 +105,7 @@ export function titanSettingsPanel(c, active, info) {
       check("impactEffects", "Impact sparks") +
       check("postProcessing", "Post-processing") +
       check("antialiasing", "Anti-aliasing") +
-      check("motionBlur", "Speed blur") +
+      check("motionBlur", "Speed vignette") +
       check("speedTrails", "Speed trails") +
       check("particles", "Particles") +
       check("lighting", "Dynamic lighting") +

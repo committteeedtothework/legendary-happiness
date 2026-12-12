@@ -139,6 +139,8 @@ test("AO reconstructs depth with current clip planes after a metre-scale camera 
   SSAOPass.prototype.render = function () {
     assert.equal(this.ssaoMaterial.uniforms.cameraFar.value, 4480);
     assert.equal(this.ssaoMaterial.uniforms.cameraNear.value, 0.42);
+    assert.equal(this.blurMaterial.uniforms.cameraFar.value, 4480);
+    assert.equal(this.blurMaterial.uniforms.depthBuffer.value, this.normalRenderTarget.depthTexture);
     assert.ok(Math.abs(this.maxDistance * (4480 - 0.42) - 14) < 1e-8);
   };
   const r = {

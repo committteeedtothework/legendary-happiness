@@ -111,11 +111,9 @@ export class Renderer {
     );
     this.camera.rotation.order = "YXZ";
     this.gl = new THREE.WebGLRenderer({
-      antialias: false,
+      antialias: true,
       powerPreference: "high-performance",
     });
-    this.gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    this.gl.setSize(innerWidth, innerHeight);
     this.gl.info.autoReset = false;
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.gl.toneMapping = THREE.NoToneMapping;
@@ -1416,6 +1414,7 @@ export class Renderer {
   }
   draw({
     player,
+    position = player,
     cameraMode = 0,
     equipment = [],
     time = 6000,
@@ -1634,9 +1633,9 @@ export class Renderer {
             ? Math.sin(elapsed * 10) * 0.035
             : 0;
       this.camera.position.set(
-        player.x,
-        player.y + playerEye(player) + bob,
-        player.z,
+        position.x,
+        position.y + playerEye(player) + bob,
+        position.z,
       );
       this.camera.rotation.set(
         player.pitch,
@@ -1708,7 +1707,7 @@ export class Renderer {
           !!cameraMode &&
           this.cameraDistance > 0.6 &&
           !player.standData?.transformed;
-        this.playerModel.position.set(player.x, player.y, player.z);
+        this.playerModel.position.set(position.x, position.y, position.z);
         this.playerModel.rotation.y = player.yaw;
         if (
           this.playerShadow !==

@@ -62,6 +62,37 @@ async function enter(page) {
       !dcsmcraft.biolizard.pending,
   );
 }
+test("Biolizard renders with depth-aware contact shadows and spatial edge smoothing", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => {
+    if (/Shader Error|GL_INVALID|WebGLProgram/.test(m.text())) errors.push(m.text());
+  });
+  await page.setViewportSize({ width: 800, height: 500 });
+  await create(page);
+  await enter(page);
+  const render = await page.evaluate(() => {
+    const game = dcsmcraft;
+    const { view, session } = game.biolizard;
+    const graphics = game.settings.graphics;
+    try {
+      game.settings.graphics = 3;
+      view.frame(session, 0);
+      const gl = game.renderer.gl;
+      return {
+        sampledDepth: view.ao.blurMaterial.uniforms.depthBuffer.value === view.ao.normalRenderTarget.depthTexture,
+        clipFar: view.ao.blurMaterial.uniforms.cameraFar.value,
+        expectedFar: view.camera.far,
+        spatialAA: view.composer.passes.some((pass) => pass.constructor === view.smaa.constructor),
+        rendered: gl.info.render.calls > 0 && gl.getRenderTarget() === null,
+      };
+    } finally {
+      game.settings.graphics = graphics;
+    }
+  });
+  expect(render).toMatchObject({ sampledDepth: true, clipFar: render.expectedFar, spatialAA: true, rendered: true });
+  expect(errors).toEqual([]);
+});
 test("the supplied Shadow, anomaly, keyboard/pad/touch, checkpoints and safe return preserve the world", async ({
   page,
 }) => {

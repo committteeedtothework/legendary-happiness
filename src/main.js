@@ -69,6 +69,7 @@ import { launchSeeker } from "./seeker.js";
 import { restoreWeather, setWeather } from "./weather.js";
 import { SKINS } from "./skins.js";
 import { FramePacer, effectiveFrameLimit, VIDEO_CHOICES } from "./graphics.js";
+import { CameraMotion, PLAYER_STEP_SECONDS } from "./camera-motion.js";
 import {
   extractRelic,
   resetExtraction,
@@ -215,6 +216,7 @@ class Game {
   constructor() {
     this.settings = readSettings();
     this.framePacer = new FramePacer();
+    this.cameraMotion = new CameraMotion();
     this.devStands =
       typeof __DCSMCRAFT_DEV__ !== "undefined" && __DCSMCRAFT_DEV__;
     this.standProjectiles = [];
@@ -834,6 +836,7 @@ class Game {
     }
   }
   resetControls() {
+    this.cameraMotion.clear();
     this.controller?.clear();
     this.touch?.clear();
     delete this.player.editionDraw;
@@ -1684,22 +1687,24 @@ class Game {
         (this.multiplayer?.connected && !this.multiplayer.isGuest))
     ) {
       this.accumulator = (this.accumulator || 0) + dt;
-      while (this.accumulator >= 1 / 60) {
+      while (this.accumulator >= PLAYER_STEP_SECONDS) {
+        this.cameraMotion.begin(this.world, this.player);
         this.moving = updatePlayer(
           this,
           this.running ? this.inputKeys() : new Set(),
-          1 / 60,
+          PLAYER_STEP_SECONDS,
         );
         if (!this.multiplayer?.isGuest || this.mode === "creative")
-          updateTrickster(this, 1 / 60);
-        this.multiplayer?.physics(1 / 60);
-        this.accumulator -= 1 / 60;
+          updateTrickster(this, PLAYER_STEP_SECONDS);
+        this.multiplayer?.physics(PLAYER_STEP_SECONDS);
+        this.accumulator -= PLAYER_STEP_SECONDS;
         this.subtick = (this.subtick || 0) + 1;
         if (this.subtick % 3 === 0 && !this.multiplayer?.isGuest) {
           if(!this.heaven?.active){tickSurvival(this);
           tickPalm(this, damageEntity);}
           this.multiplayer?.tickSurvival();
         }
+        this.cameraMotion.finish(this.world, this.player);
       }
       this.target = this.world.raycast(
         {
@@ -1810,6 +1815,7 @@ class Game {
     this.renderer.draw({
       game: this,
       player: p,
+      position: this.running ? this.cameraMotion.sample(this.world, p, this.accumulator || 0) : p,
       time: this.active
         ? this.time +
           (visualActive

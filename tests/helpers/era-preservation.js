@@ -1,5 +1,6 @@
 import { gamePolishAuthorized } from "./game-polish-authorized.js";
 import { terrainStreamingAuthorized } from "./terrain-streaming-authorized.js";
+import { renderClarityAuthorized } from "./render-clarity-authorized.js";
 import {encounterEndAuthorized} from "./encounter-end-preservation.js";
 import {heavenAuthorized} from "./heaven-preservation.js";
 import { readFileSync } from "node:fs";
@@ -39,6 +40,7 @@ export const eraAuthorized = new Set([
  ...encounterEndAuthorized,
  ...heavenAuthorized,
  ...terrainStreamingAuthorized,
+ ...renderClarityAuthorized,
  "src/item-model-icons.js",
  "src/item-shapes.js",
   "src/java-item-motion.js",

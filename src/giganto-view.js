@@ -1626,17 +1626,21 @@ export class TitanView {
               1.05,
             );
             this.composer.addPass(this.bloom);
-            this.speedBlur = new ShaderPass({
+            this.speedVignette = new ShaderPass({
               uniforms: { tDiffuse: { value: null }, amount: { value: 0 } },
               vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-              fragmentShader: `uniform sampler2D tDiffuse;uniform float amount;varying vec2 vUv;
-              void main(){vec2 d=(vUv-.5)*amount;vec4 c=texture2D(tDiffuse,vUv)*.5;
-              c+=texture2D(tDiffuse,clamp(vUv-d,0.,1.))*.2;
-              c+=texture2D(tDiffuse,clamp(vUv-d*2.,0.,1.))*.15;
-              c+=texture2D(tDiffuse,clamp(vUv-d*3.,0.,1.))*.1;
-              c+=texture2D(tDiffuse,clamp(vUv-d*4.,0.,1.))*.05;gl_FragColor=c;}`,
+              fragmentShader: /* glsl */ `
+                uniform sampler2D tDiffuse;
+                uniform float amount;
+                varying vec2 vUv;
+                void main() {
+                  vec4 color = texture2D(tDiffuse, vUv);
+                  float edge = smoothstep(0.32, 0.73, length(vUv - 0.5));
+                  gl_FragColor = vec4(color.rgb * (1.0 - edge * amount), color.a);
+                }
+              `,
             });
-            this.composer.addPass(this.speedBlur);
+            this.composer.addPass(this.speedVignette);
             this.smaa = new SMAAPass();
             this.composer.addPass(this.smaa);
             this.composer.addPass(new OutputPass());
@@ -1672,15 +1676,15 @@ export class TitanView {
             (s.config.bloomIntensity ?? 0.26) > 0;
           this.bloom.strength =
             (s.config.bloomIntensity ?? 0.26) * (s.config.particles ? 1 : 0.5);
-          this.speedBlur.enabled =
+          this.speedVignette.enabled =
             s.config.postProcessing &&
             arenaQuality(s.config, g.settings) >= 2 &&
             !!s.config.motionBlur &&
             !!s.boosting &&
             s.stage === "combat";
-          this.speedBlur.uniforms.amount.value = Math.min(
-            0.012,
-            Math.hypot(p.vx, p.vy, p.vz) / 4000,
+          this.speedVignette.uniforms.amount.value = Math.min(
+            0.16,
+            Math.hypot(p.vx, p.vy, p.vz) / 300,
           );
           this.composer.render(dt);
         } else {

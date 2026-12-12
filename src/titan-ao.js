@@ -1,10 +1,12 @@
 import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
 import * as T from "three";
+import { refreshOcclusionProjection, useDepthAwareOcclusionFilter } from "./occlusion-filter.js";
 // Screen-space contact shading, without temporal accumulation or character
 // copies. Keep all renderer/visibility state local to this arena pass.
 export class TitanContactAO extends SSAOPass {
   constructor(scene, camera, quality = "low") {
     super(scene, camera, 1, 1, quality === "high" ? 32 : 16);
+    useDepthAwareOcclusionFilter(this);
     this.quality = quality;
     this.scale = quality === "high" ? 0.75 : 0.5;
     this.kernelRadius = quality === "high" ? 4.8 : 3.6;
@@ -97,16 +99,7 @@ export class TitanContactAO extends SSAOPass {
     const range = this.camera.far - this.camera.near;
     this.minDistance = 0.035 / range;
     this.maxDistance = 14 / range;
-    for (const material of [this.ssaoMaterial, this.depthRenderMaterial]) {
-      material.uniforms.cameraNear.value = this.camera.near;
-      material.uniforms.cameraFar.value = this.camera.far;
-    }
-    this.ssaoMaterial.uniforms.cameraProjectionMatrix.value.copy(
-      this.camera.projectionMatrix,
-    );
-    this.ssaoMaterial.uniforms.cameraInverseProjectionMatrix.value.copy(
-      this.camera.projectionMatrixInverse,
-    );
+    refreshOcclusionProjection(this);
     try {
       renderer.shadowMap.enabled = false;
       super.render(renderer, write, read, ...rest);

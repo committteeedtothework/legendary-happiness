@@ -39,6 +39,7 @@ import { SkinPreview } from "./skin-preview.js";
 import {
   VIDEO_GROUPS,
   VIDEO_CHOICES,
+  DISPLAY_RESOLUTION_SCALES,
   applyGraphicsPreset,
 } from "./graphics.js";
 import { BIOMES } from "./biomes.js";
@@ -910,13 +911,7 @@ export class UI {
   }
   settingValue(key, value) {
     if (key === "graphics")
-      return [
-        "50% · Fast",
-        "70% · Low",
-        "100% · Native",
-        "125% · High",
-        "150% · Ultra",
-      ][value - 1];
+      return `${DISPLAY_RESOLUTION_SCALES[value - 1] * 100}% · ${["Fast", "Low", "Native", "High", "Ultra"][value - 1]}`;
     if (key === "cloudHeight") return `Y ${Math.round(value)}`;
     if (key === "brightness") return `${Math.round(value * 100)}%`;
     if (["entityDistance", "droppedItemDistance"].includes(key))

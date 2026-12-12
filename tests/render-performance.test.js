@@ -18,6 +18,7 @@ import {
 import { terrainPlan, meshHorizon } from "../src/horizon.js";
 import { WorldAnimations } from "../src/world-animations.js";
 import { mockCanvas } from "./helpers/mock-canvas.js";
+import { CameraMotion, PLAYER_STEP_SECONDS } from "../src/camera-motion.js";
 
 function settledRenderer(radius = 24) {
   const r = Object.create(Renderer.prototype);
@@ -173,6 +174,27 @@ test("graphics changes avoid framebuffer resizing unless resolution, pixel cap o
   assert.deepEqual(calls.at(-1), ["ratio", 1]);
   applyDisplayResolution(r, settings, 1600, 900, 2);
   assert.deepEqual(calls.at(-1), ["size", 1600, 900]);
+  applyDisplayResolution(r, { graphics: 1, maxPixelRatio: 1 }, 1600, 900, 2);
+  assert.deepEqual(calls.at(-1), ["ratio", 0.65]);
+});
+test("interpolated camera positions advance across display frames and snap for world or player changes", () => {
+  const motion = new CameraMotion();
+  const world = {}, player = { x: 3, y: 80, z: 2 };
+  motion.begin(world, player);
+  player.x = 3.125;
+  motion.finish(world, player);
+  assert.equal(motion.sample(world, player, 0).x, 3);
+  assert.equal(motion.sample(world, player, PLAYER_STEP_SECONDS / 2).x, 3.0625);
+  assert.equal(motion.sample(world, player, PLAYER_STEP_SECONDS).x, 3.125);
+  assert.equal(motion.sample({}, player, 0), player);
+  const restored = { ...player };
+  assert.equal(motion.sample(world, restored, 0), restored);
+  player.z = 3;
+  assert.equal(motion.sample(world, player, 0), player);
+  motion.begin(world, player);
+  player.y = 120;
+  motion.finish(world, player);
+  assert.equal(motion.sample(world, player, 0), player);
 });
 test("presets and every new graphics field have real persisted defaults; menu limits respect a lower gameplay cap", () => {
   for (const [, , fields] of VIDEO_GROUPS)

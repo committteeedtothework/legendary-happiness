@@ -1,3 +1,9 @@
+# DCSMCRAFT 2.38.1 — Clearer rendering in motion
+
+The game uses multisample antialiasing for world geometry and smoother canvas scaling at reduced resolution. The Fast and Low resolution levels now render at 65% and 80%. Camera movement interpolates between physics steps while look controls respond immediately.
+
+Arena contact shadows use scene depth to keep their blur inside silhouettes. Biolizard uses edge-based antialiasing, and Giganto's optional speed vignette keeps the speed cue without drawing shifted copies of the scene. The existing texture packs, pixel-art sampling, models, animations, and world saves carry forward.
+
 # DCSMCRAFT 2.38.0 — Terrain streaming and world loading
 
 New and saved worlds show live terrain progress before they open. The loading map shows the spawn chunk and the work underway across your selected view distance. Its design takes inspiration from Java Edition's chunk map. [Minecraft loading screen reference](https://minecraft.wiki/w/Loading_screen)

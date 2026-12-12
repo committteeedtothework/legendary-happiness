@@ -1,8 +1,17 @@
 import { SSAOPass } from "three/addons/postprocessing/SSAOPass.js";
+import { refreshOcclusionProjection, useDepthAwareOcclusionFilter } from "./occlusion-filter.js";
 
 // Transparent contact decals, beams and energy veils must not become solid
 // occluders in the normal/depth prepass. The beauty pass still draws them.
 export class ChamberOcclusion extends SSAOPass {
+  constructor(...args) {
+    super(...args);
+    useDepthAwareOcclusionFilter(this);
+  }
+  render(renderer, write, read, ...rest) {
+    refreshOcclusionProjection(this);
+    super.render(renderer, write, read, ...rest);
+  }
   _overrideVisibility() {
     super._overrideVisibility();
     this.veils = [];

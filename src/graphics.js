@@ -1,5 +1,6 @@
 // Every exposed setting is consumed by the renderer, mesher or frame scheduler.
 import { MAX_RENDER_DISTANCE } from "./terrain-distance.js";
+export const DISPLAY_RESOLUTION_SCALES = [0.65, 0.8, 1, 1.25, 1.5];
 export const VIDEO_GROUPS = [
   [
     "Display & performance",

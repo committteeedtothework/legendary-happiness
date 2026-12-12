@@ -179,6 +179,31 @@ for (const titan of ["giganto", "wyvern"])
     expect(lit.extent).toBeLessThanOrEqual(360);
     expect(lit.normalBias).toBeLessThan(0.12);
     expect(lit.restored).toEqual(initial);
+    if (titan === "giganto") {
+      const vignette = await page.evaluate(() => {
+        const { view, session } = dcsmcraft.giganto;
+        const { stage, boosting } = session;
+        const speed = session.avatar.vx;
+        try {
+          session.stage = "combat";
+          session.boosting = true;
+          session.avatar.vx = 60;
+          session.config.motionBlur = true;
+          view.draw(session, 0);
+          const pass = view.speedVignette;
+          return {
+            active: pass.enabled,
+            sceneSamples: (pass.material.fragmentShader.match(/texture2D\(tDiffuse/g) || []).length,
+          };
+        } finally {
+          session.stage = stage;
+          session.boosting = boosting;
+          session.avatar.vx = speed;
+          session.config.motionBlur = false;
+        }
+      });
+      expect(vignette).toEqual({ active: true, sceneSamples: 1 });
+    }
     await page.screenshot({ path: `${out}/${titan}-lit.png` });
     await page.evaluate(() => {
       const e = dcsmcraft.giganto;
