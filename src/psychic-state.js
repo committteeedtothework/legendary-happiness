@@ -95,6 +95,19 @@ export function normalizePsychic(raw) {
   );
   return state;
 }
+export function psychicMoveset(state) {
+  if (!state) return [];
+  const discipline =
+    state.active?.kind === "borrowed" ? "mob" : state.discipline;
+  return PSYCHIC_DISCIPLINES[discipline]?.abilities || [];
+}
+
+export function clearPsychicCharge(state) {
+  state.charging = false;
+  state.chargingAbility = null;
+  state.charge = 0;
+}
+
 export function newPsychic(creative = false) {
   return normalizePsychic({ version: 1, creative });
 }

@@ -81,6 +81,8 @@ export class TouchInput {
   clear() {
     this.keys.clear();
     this.move = { x: 0, y: 0 };
+    for (const pointer of this.pointers.values())
+      if (pointer.kind === "psychic") this.game.finishPsychicInput(pointer.source, true);
     this.pointers.clear();
     this.sprint = false;
     if (this.mining) this.game.endPrimaryInput?.();
@@ -101,7 +103,16 @@ export class TouchInput {
       slot = e.target.closest(".slot[data-ref]"),
       hotbar = e.target.closest(".hotbar-slot"),
       stick = e.target.closest("#touch-joystick"),
-      ability = e.target.closest("[data-ability]");
+      ability = e.target.closest("[data-ability]"),
+      psychic = e.target.closest("[data-psychic-slot]");
+    if (psychic && g.running && g.ui.screen === "play") {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const source = `touch:${e.pointerId}`;
+      if (g.startPsychicInput(source, psychic.dataset.psychicSlot))
+        this.pointers.set(e.pointerId, { kind: "psychic", source });
+      return;
+    }
     if (slot && g.ui.screen === "inventory") {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -196,6 +207,10 @@ export class TouchInput {
     const p = this.pointers.get(e.pointerId);
     if (!p) return;
     this.pointers.delete(e.pointerId);
+    if (p.kind === "psychic") {
+      this.game.finishPsychicInput(p.source, e.type !== "pointerup");
+      return;
+    }
     if (p.kind === "stick") {
       this.move = { x: 0, y: 0 };
       this.sprint = false;

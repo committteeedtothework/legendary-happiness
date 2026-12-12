@@ -820,7 +820,8 @@ export class Multiplayer {
       priorPsychic?.discipline !== g.player.psychic?.discipline ||
       priorPsychic?.selected !== g.player.psychic?.selected ||
       priorPsychic?.stage !== g.player.psychic?.stage ||
-      priorPsychic?.mission !== g.player.psychic?.mission
+      priorPsychic?.mission !== g.player.psychic?.mission ||
+      priorPsychic?.active?.kind !== g.player.psychic?.active?.kind
     )) g.ui.psychicMenu();
     g.player.verityDance=s.player.verityDance||null;
     if (s.standAnnouncement) {
@@ -919,17 +920,19 @@ export class Multiplayer {
     const action = m.payload?.action, id = m.payload?.id;
     const now = performance.now();
     if (!["consult", "discipline", "select", "press", "release", "quick", "cancel",
-      "suppress", "borrowed", "case", "end-case"].includes(action) ||
+      "suppress", "borrowed", "case", "end-case", "cancel-charge"].includes(action) ||
       now - peer.lastPose > 2000 || !psychicEnabled(peer.context)) {
       this.send({ type: "ack", to: peer.id, seq: m.seq, ok: false });
       return;
     }
-    const timing = peer.psychicCommands ||= Object.create(null);
-    if ((timing[action] ?? -Infinity) > now - 85) {
-      this.send({ type: "ack", to: peer.id, seq: m.seq, ok: false });
-      return;
+    if (!["press", "release", "cancel-charge"].includes(action)) {
+      const timing = peer.psychicCommands ||= Object.create(null);
+      if ((timing[action] ?? -Infinity) > now - 85) {
+        this.send({ type: "ack", to: peer.id, seq: m.seq, ok: false });
+        return;
+      }
+      timing[action] = now;
     }
-    timing[action] = now;
     peer.feedback = "";
     const ok = action === "case" ? startPsychicCase(peer.context)
       : action === "end-case" ? endPsychicCase(peer.context)

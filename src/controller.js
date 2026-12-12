@@ -1,3 +1,5 @@
+import { PSYCHIC_PAD_SLOTS } from "./psychic-controls.js";
+import { psychicEnabled, psychicMoveset } from "./psychic-state.js";
 import {swapHands} from "./offhand.js";
 import {ControllerCursor} from "./controller-cursor.js";
 import {
@@ -108,6 +110,9 @@ export class ControllerInput {
     return new Set([...keys, ...this.padKeys]);
   }
   clear() {
+    const source = this.game.psychicInput?.source;
+    if (source?.startsWith("pad:")) this.game.finishPsychicInput(source, true);
+    this.psychicShoulderUsed = false;
     this.cursor?.hide();
     this.padKeys.clear();
     this.arenaKeys.clear();
@@ -246,12 +251,31 @@ export class ControllerInput {
     this.previous = { ...b };
     this.lastValues = r.values;
   }
+  psychicButtons(buttons, edge) {
+    const g = this.game;
+    const source = g.psychicInput?.source;
+    const button = source?.startsWith("pad:") ? source.slice(4) : null;
+    if (button && !buttons[button]) g.finishPsychicInput(source);
+    const book = psychicEnabled(g) ? psychicMoveset(g.player.psychic) : [];
+    if (!book.length) return { layer: false, previousSlot: edge("leftShoulder") };
+    if (edge("leftShoulder")) this.psychicShoulderUsed = false;
+    if (buttons.leftShoulder) {
+      const index = PSYCHIC_PAD_SLOTS.findIndex((key) => edge(key));
+      if (index >= 0) {
+        this.psychicShoulderUsed = true;
+        if (book[index]) g.startPsychicInput(`pad:${PSYCHIC_PAD_SLOTS[index]}`, book[index]);
+      }
+    }
+    const previousSlot = this.previous.leftShoulder && !buttons.leftShoulder && !this.psychicShoulderUsed;
+    return { layer: !!buttons.leftShoulder || !!(button && buttons[button]), previousSlot };
+  }
   world(r, edge, dt) {
     const g = this.game,
       b = r.buttons;
     if(g.verity?.controller(r,edge)){this.padKeys.clear();return;}
-    if(this.config.sprintMode==='hold')this.sprint=!!b.sprint;
-    else if(edge('sprint'))this.sprint=!this.sprint;
+    const psychic = this.psychicButtons(b, edge);
+    if(this.config.sprintMode==='hold')this.sprint=!psychic.layer && !!b.sprint;
+    else if(!psychic.layer && edge('sprint'))this.sprint=!this.sprint;
     if(Math.hypot(r.move.x,r.move.y)<0.001)this.sprint=false;
     this.padKeys.clear();
     for (const [code, want] of [
@@ -259,8 +283,8 @@ export class ControllerInput {
       ["KeyS", r.move.y > 0.1],
       ["KeyA", r.move.x < -0.1],
       ["KeyD", r.move.x > 0.1],
-      ["Space", b.jump],
-      ["ShiftLeft", b.crouch],
+      ["Space", b.jump && !psychic.layer],
+      ["ShiftLeft", b.crouch && !psychic.layer],
       ["ControlLeft", this.sprint],
     ])
       if (want) this.padKeys.add(code);
@@ -280,23 +304,25 @@ export class ControllerInput {
       this.actions();
       return;
     }
-    if (edge("inventory")) {
+    if (!psychic.layer && edge("inventory")) {
       g.openInventory("personal");
       return;
     }
-    if (edge("jump")) this.trigger("Space");
-    if (edge("crouch") && g.player.boatId) this.trigger("ShiftLeft");
-    if (edge("leftShoulder") || edge("rightShoulder")) {
+    if (!psychic.layer && edge("jump")) this.trigger("Space");
+    if (!psychic.layer && edge("crouch") && g.player.boatId) this.trigger("ShiftLeft");
+    if (psychic.previousSlot || edge("rightShoulder")) {
       g.inventory.selected =
         (g.inventory.selected + (edge("rightShoulder") ? 1 : 8)) % 9;
       g.ui.updateHotbar();
     }
-    if (edge("target")) this.trigger("F5");
-    if (edge("up")) this.trigger("KeyR");
-    if (edge("down")) this.trigger("KeyQ");
-    if(edge("left")&&b.crouch)swapHands(g);
-    else if (edge("left")) this.trigger("KeyJ");
-    if (edge("right")) g.chat.open();
+    if (!psychic.layer) {
+      if (edge("target")) this.trigger("F5");
+      if (edge("up")) this.trigger("KeyR");
+      if (edge("down")) this.trigger("KeyQ");
+      if(edge("left")&&b.crouch)swapHands(g);
+      else if (edge("left")) this.trigger("KeyJ");
+      if (edge("right")) g.chat.open();
+    }
     if (edge("mine")) {
       this.primary = g.beginPrimaryInput();
     }

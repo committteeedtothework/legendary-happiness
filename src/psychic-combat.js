@@ -7,11 +7,13 @@ import {
   PSYCHIC_MOBS,
 } from "./psychic-data.js";
 import {
+  clearPsychicCharge,
   newPsychic,
   psychicEnabled,
   psychicEmotion,
   psychicMaxEnergy,
   psychicRank,
+  psychicMoveset,
 } from "./psychic-state.js";
 import { playerEye } from "./player-body.js";
 import { moveBody } from "./physics.js";
@@ -214,10 +216,7 @@ export function usePsychicAction(g, request, damage) {
   const s = player.psychic;
   if (!s) return notify(g, "Consult the office to unlock psychic abilities.");
   const spec = PSYCHIC_DISCIPLINES[s.discipline];
-  const book =
-    s.active?.kind === "borrowed"
-      ? PSYCHIC_DISCIPLINES.mob.abilities
-      : spec.abilities;
+  const book = psychicMoveset(s);
   if (request.action === "discipline") {
     if (!s.unlocked.includes(request.id) || s.active || s.held?.length)
       return false;
@@ -226,14 +225,13 @@ export function usePsychicAction(g, request, damage) {
     s.guard = 0;
     s.reinforce = false;
     s.flight = false;
-    s.charge = 0;
+    clearPsychicCharge(s);
     return true;
   }
   if (request.action === "select") {
     if (!book.includes(request.id)) return false;
     s.selected = request.id;
-    s.charging = false;
-    s.charge = 0;
+    clearPsychicCharge(s);
     return true;
   }
   if (request.action === "suppress") {
@@ -257,35 +255,43 @@ export function usePsychicAction(g, request, damage) {
       stability: 100,
     };
     s.selected = "blast";
+    clearPsychicCharge(s);
     s.gesture = 16;
     cue(g, "awakening");
     return true;
   }
+  if (request.action === "cancel-charge") {
+    clearPsychicCharge(s);
+    return true;
+  }
   if (request.action === "cancel") {
-    s.charging = false;
-    s.charge = 0;
+    clearPsychicCharge(s);
     s.held = [];
     s.flight = false;
     s.reinforce = false;
     s.guard = 0;
     return true;
   }
-  const id = s.selected;
+  const releasing = request.action === "release";
+  const id =
+    request.id === undefined
+      ? releasing
+        ? s.chargingAbility
+        : s.selected
+      : request.id;
   if (!book.includes(id)) return false;
   if (request.action === "press") {
-    if (s.charging) return false;
+    if (s.charging || s.cooldowns?.[id] > 0) return false;
     s.charging = true;
+    s.chargingAbility = id;
     s.charge = 0;
     return true;
   }
-  if (
-    !["release", "quick"].includes(request.action) ||
-    (request.action === "release" && !s.charging)
-  )
-    return false;
-  const charge = request.action === "quick" ? 0 : (s.charge || 0) / 28;
-  s.charging = false;
-  s.charge = 0;
+  if (releasing) {
+    if (!s.charging || s.chargingAbility !== id) return false;
+  } else if (request.action !== "quick" || s.charging) return false;
+  const charge = releasing ? (s.charge || 0) / 28 : 0;
+  if (releasing) clearPsychicCharge(s);
   if (s.cooldowns?.[id] > 0) return false;
   if (s.rest && ["flight", "reinforce", "release"].includes(id))
     return notify(g, "Recover before using that ability.");
@@ -509,8 +515,7 @@ export function tickPsychic(g, damage) {
     s.held = [];
     s.flight = false;
     s.reinforce = false;
-    s.charging = false;
-    s.charge = 0;
+    clearPsychicCharge(s);
     s.guard = 0;
     if (!p.health) s.active = null;
     return;
@@ -603,7 +608,10 @@ export function tickPsychic(g, damage) {
       s.energy = Math.min(s.energy, 10);
       s.flight = s.reinforce = false;
       s.held = [];
-      if (s.discipline === "reigen") s.selected = "salt";
+      if (s.discipline === "reigen") {
+        s.selected = "salt";
+        clearPsychicCharge(s);
+      }
       cue(g, "exhaustion");
     }
   } else if (!s.rest && s.discipline === "mob" && s.pressure >= 100) {

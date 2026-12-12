@@ -1,8 +1,8 @@
 import { usePsychicAction } from "./psychic-combat.js";
-import { psychicBindings, psychicDamage, psychicEnabled, normalizePsychic } from "./psychic-state.js";
+import { clearPsychicCharge, psychicBindings, psychicDamage, psychicEnabled, normalizePsychic, psychicMoveset } from "./psychic-state.js";
+import { psychicNumberSlot } from "./psychic-controls.js";
 import { psychicSound } from "./psychic-audio.js";
 import { startPsychicCase, endPsychicCase } from "./psychic-world.js";
-import { PSYCHIC_DISCIPLINES } from "./psychic-data.js";
 import { officeConsultant, targetsPsychicOffice, tickPsychicOffice } from "./psychic-sites.js";
 import {Heaven} from "./heaven.js";
 import {filterEraEntities} from "./era-mobs.js";
@@ -456,10 +456,7 @@ class Game {
     addEventListener("keydown", this.handleKeyDown);
     addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
-      if (e.code === this.settings.psychicKeys.cast && this.psychicKeyDown) {
-        this.psychicKeyDown = false;
-        this.requestPsychic(this.running ? "release" : "cancel");
-      }
+      this.finishPsychicInput(`key:${e.code}`);
       if (!hasMovement(this.keys)) {
         this.sprintInput.stop();
         this.player.sprinting = false;
@@ -825,9 +822,26 @@ class Game {
     const accepted = action === "case" ? startPsychicCase(this)
       : action === "end-case" ? endPsychicCase(this)
       : usePsychicAction(this, { action, id }, damageEntity);
-    if (accepted && this.ui.screen === "psychic" && !["quick","release","press"].includes(action))
+    if (accepted && this.ui.screen === "psychic" && !["quick","release","press","cancel-charge"].includes(action))
       this.ui.psychicMenu();
     return accepted;
+  }
+  startPsychicInput(source, id) {
+    if (!this.running || this.ui.screen !== "play" || this.psychicInput ||
+        !psychicMoveset(this.player.psychic).includes(id)) return false;
+    if (!this.requestPsychic("press", id)) return false;
+    this.psychicInput = { source, id };
+    return true;
+  }
+  finishPsychicInput(source, canceled = false) {
+    const input = this.psychicInput;
+    if (!input || input.source !== source) return false;
+    this.psychicInput = null;
+    if (!canceled && this.running && this.ui.screen === "play")
+      return this.requestPsychic("release", input.id);
+    if (this.multiplayer?.isGuest) return this.multiplayer.command("stand", { system: "psychic", action: "cancel-charge" });
+    if (this.player.psychic) clearPsychicCharge(this.player.psychic);
+    return true;
   }
   handlePsychicKey(event) {
     const keys = this.settings.psychicKeys;
@@ -835,18 +849,20 @@ class Game {
     if (event.code === keys.journal) {
       event.preventDefault();
       this.pause();
-      this.ui.psychicMenu();
+      this.ui.psychicMenu(this.player.psychic ? "abilities" : "cases");
       return true;
     }
     const psi = this.player.psychic;
     if (!psi) return false;
-    if (event.code === keys.cast) {
+    const book = psychicMoveset(psi);
+    const number = psychicNumberSlot(event);
+    const id = number >= 0 ? book[number] : event.code === keys.cast ? psi.selected : null;
+    if (id) {
       event.preventDefault();
-      this.psychicKeyDown = this.requestPsychic("press");
+      this.startPsychicInput(`key:${event.code}`, id);
       return true;
     }
     if (event.code === keys.prev || event.code === keys.next) {
-      const book = PSYCHIC_DISCIPLINES[psi.active?.kind === "borrowed" ? "mob" : psi.discipline].abilities;
       const index = book.indexOf(psi.selected);
       this.requestPsychic("select", book[(index + (event.code === keys.next ? 1 : -1) + book.length) % book.length]);
       return true;
@@ -899,14 +915,7 @@ class Game {
     }
   }
   resetControls() {
-    if (this.psychicKeyDown) {
-      this.psychicKeyDown = false;
-      if (this.multiplayer?.isGuest) this.multiplayer.command("stand", { system: "psychic", action: "cancel" });
-      else if (this.player.psychic) {
-        this.player.psychic.charging = false;
-        this.player.psychic.charge = 0;
-      }
-    }
+    if (this.psychicInput) this.finishPsychicInput(this.psychicInput.source, true);
     this.cameraMotion.clear();
     this.controller?.clear();
     this.touch?.clear();
@@ -1451,7 +1460,7 @@ class Game {
     if (useTimeMachine(this)) return;
     if (this.jukebox.interact()) return;
     if (targetsPsychicOffice(this)) {
-      this.ui.psychicMenu();
+      this.ui.psychicMenu("cases");
       return;
     }
     if (

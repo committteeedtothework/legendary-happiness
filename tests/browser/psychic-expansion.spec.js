@@ -94,9 +94,6 @@ test("wardrobe import and the first office case work through game controls and s
   await page
     .getByRole("button", { name: "Begin consultation", exact: true })
     .click();
-  await page
-    .locator('[data-action="psychic-select"][data-psychic-id="exorcise"]')
-    .click();
   await page.getByRole("button", { name: "Begin case", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Locate current case", exact: true }),
@@ -105,7 +102,13 @@ test("wardrobe import and the first office case work through game controls and s
   if (!(await page.evaluate(() => dcsmcraft.running)))
     await page.keyboard.press("Escape");
   await page.waitForFunction(() => dcsmcraft.running);
-  await expect(page.locator("#psychic-hud")).toContainText("Exorcism");
+  const bar = page.locator("#psychic-abilities");
+  await expect(bar.locator(".psi-slot")).toHaveCount(10);
+  await expect(bar.locator('[data-psychic-slot="exorcise"] kbd')).toHaveText(
+    "0",
+  );
+  await page.keyboard.press("Digit5");
+  expect(await page.evaluate(() => dcsmcraft.inventory.selected)).toBe(4);
   const aim = () =>
     page.evaluate(() => {
       const { player: p, entities } = dcsmcraft;
@@ -113,19 +116,22 @@ test("wardrobe import and the first office case work through game controls and s
       if (!actor) return;
       p.yaw = Math.atan2(p.x - actor.x, p.z - actor.z);
       p.pitch = Math.atan2(
-        actor.y + 0.67 - (p.y + 1.62),
+        actor.y + 0.67 - (p.y + (p.crouching ? 1.35 : 1.62)),
         Math.hypot(actor.x - p.x, actor.z - p.z),
       );
     });
   await aim();
-  await page.keyboard.down("Backquote");
+  await page.keyboard.down("Shift");
+  await page.keyboard.down("Digit0");
   try {
     await page.waitForFunction(() => dcsmcraft.player.psychic.charge >= 27);
     await aim();
   } finally {
-    await page.keyboard.up("Backquote");
+    await page.keyboard.up("Digit0");
+    await page.keyboard.up("Shift");
   }
   await page.waitForFunction(() => dcsmcraft.player.psychic.stage === 1);
+  expect(await page.evaluate(() => dcsmcraft.inventory.selected)).toBe(4);
   const id = await page.evaluate(async () => {
     await dcsmcraft.save();
     return dcsmcraft.id;
@@ -146,7 +152,7 @@ test("wardrobe import and the first office case work through game controls and s
     skin: imported,
     stage: 1,
     unlocked: ["mob", "reigen", "ritsu"],
-    selected: "exorcise",
+    selected: "blast",
   });
   expect(errors).toEqual([]);
 });
@@ -184,11 +190,9 @@ test("the host resolves a connected guest’s cast and receives their outfit", a
     await guest
       .getByRole("button", { name: "Begin consultation", exact: true })
       .click();
+    await guest.getByRole("button", { name: "Abilities", exact: true }).click();
     await guest
-      .locator('[data-action="psychic-select"][data-psychic-id="barrier"]')
-      .click();
-    await guest
-      .getByRole("button", { name: "Cast selected ability", exact: true })
+      .getByRole("button", { name: "Cast Barrier", exact: true })
       .click();
     await host.waitForFunction(
       () =>
@@ -278,5 +282,108 @@ test("the generated office opens through Reigen and sends the first case outside
   });
   expect(saved.office).toEqual(office);
   expect(saved.mission).toBeTruthy();
+  expect(errors).toEqual([]);
+});
+
+test("the moveset dossier previews locked characters and maps every equipped move to controller and touch controls", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.psychicPad = null;
+    Object.defineProperty(navigator, "getGamepads", {
+      value: () => [window.psychicPad],
+    });
+  });
+  await boot(page);
+  await createWorld(page);
+  await page.keyboard.press("Backslash");
+  await page
+    .getByRole("button", { name: "Begin consultation", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Abilities", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Abilities" })).toBeVisible();
+  await page
+    .locator('[data-action="psychic-preview"][data-psychic-id="serizawa"]')
+    .click();
+  await expect(page.getByText("Umbrella Field", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Unlocked by completing", { exact: false }),
+  ).toBeVisible();
+  await expect(page.locator(".psi-cast")).toHaveCount(0);
+  await page
+    .locator('[data-action="psychic-preview"][data-psychic-id="reigen"]')
+    .click();
+  await page.getByRole("button", { name: "Use Reigen’s moveset" }).click();
+  await expect(page.locator(".psi-moves li")).toHaveCount(6);
+  await expect(
+    page.locator(".psi-moves").getByText("Salt Splash", { exact: true }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page
+      .locator(".psi-office")
+      .evaluate((menu) => menu.scrollWidth <= menu.clientWidth + 1),
+  ).toBe(true);
+  await page
+    .locator('[data-action="psychic-preview"][data-psychic-id="mob"]')
+    .click();
+  await page.getByRole("button", { name: "Use Mob’s moveset" }).click();
+  await page.keyboard.press("Escape");
+  if (!(await page.evaluate(() => dcsmcraft.running)))
+    await page.keyboard.press("Escape");
+  await page.waitForFunction(() => dcsmcraft.running);
+  await page.evaluate(() => {
+    const make = (pressed) =>
+      Array.from({ length: 18 }, (_, i) => ({
+        pressed: pressed.includes(i),
+        value: pressed.includes(i) ? 1 : 0,
+      }));
+    window.psychicPad = {
+      id: "Xbox Wireless",
+      connected: true,
+      index: 0,
+      mapping: "standard",
+      axes: [0, 0, 0, 0],
+      buttons: make([4]),
+    };
+    window.setPsychicPad = (pressed) => {
+      window.psychicPad.buttons = make(pressed);
+    };
+  });
+  const bar = page.locator("#psychic-abilities");
+  await expect(bar).toHaveAttribute("data-device", "controller");
+  await expect(bar.locator('[data-psychic-slot="barrier"] kbd')).toHaveText(
+    "X",
+  );
+  await page.evaluate(() => window.setPsychicPad([4, 2]));
+  await page.waitForFunction(
+    () => dcsmcraft.player.psychic.chargingAbility === "barrier",
+  );
+  await page.evaluate(() => window.setPsychicPad([4]));
+  await page.waitForFunction(() => dcsmcraft.player.psychic.guard > 0);
+  await page.evaluate(() => {
+    window.psychicPad = null;
+    dcsmcraft.settings.touch.mode = "on";
+    dcsmcraft.touch.activate();
+  });
+  await expect(bar).toHaveAttribute("data-device", "touch");
+  const detection = bar.locator('[data-psychic-slot="detect"]');
+  const box = await detection.boundingBox();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+  });
+  await page.waitForFunction(
+    () => dcsmcraft.player.psychic.chargingAbility === "detect",
+  );
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await page.waitForFunction(() => dcsmcraft.player.psychic.detect > 0);
   expect(errors).toEqual([]);
 });

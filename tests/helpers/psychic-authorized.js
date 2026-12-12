@@ -3,6 +3,7 @@
 export const psychicAuthorized = new Set([
   "src/audio.js",
   "src/coop-survival.js",
+  "src/controller.js",
   "src/data.js",
   "src/encounter-catalog.js",
   "src/encounter-end.js",
@@ -18,6 +19,7 @@ export const psychicAuthorized = new Set([
   "src/skin-preview.js",
   "src/skins.js",
   "src/style.css",
+  "src/touch.js",
   "src/ui.js",
   "src/world-rules.js",
 ]);

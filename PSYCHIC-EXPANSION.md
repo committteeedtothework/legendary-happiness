@@ -1,4 +1,8 @@
-# DCSMCRAFT 2.39.0-preview.2
+# DCSMCRAFT 2.39.0-preview.3
+
+## Preview 3 movesets
+
+The Abilities screen separates the character roster, full moveset, and case journal. Locked disciplines can be inspected before their case is complete. Each move has an independent cooldown and mastery record. Active powers use the same host-validated simulation for keyboard, controller, and touch. Input is tied to the move pressed, so changing a selection cannot redirect a charged cast.
 
 ## Supernatural sites
 
@@ -8,19 +12,20 @@ Psychic Detection can lead you to a **Haunted House**, **Claw Listening Post**, 
 
 ## Play
 
-From the title screen, open **Skins** to browse 14 Mob Psycho 100-inspired outfits, preview movement, or import a 64×64 or 64×32 PNG. The slim option applies to 64×64 imports. Outfit choice is cosmetic.
+From the title screen, open **Skins** to browse 14 original outfits or import a 64×64 or 64×32 PNG. Outfit choice is cosmetic.
 
-In the present Overworld, open **Spirits and Such** from Pause or press **Backslash**. Existing worlds can opt in under **World Options → Psychic Encounters**. Consult Reigen, equip an ability, and begin a case on open ground. Each completed case advances your journal. Creative players can try all disciplines after consulting and summon boss practice encounters from **Encounters**. Use **End Encounter** to dismiss a practice fight or your active boss case.
+In the present Overworld, consult Reigen or open **Spirits and Such** from Pause. Existing worlds can enable **Psychic Encounters** in **World Options**. Open **Abilities** to inspect every character’s moveset, see how to unlock their discipline, and switch to an unlocked one. All moves in the active moveset are available from the ability bar. Their cooldowns are shown individually.
 
 | Input | Action |
 | --- | --- |
-| Backtick | Press and release to cast. Hold to charge eligible abilities. |
-| Left and right brackets | Cycle equipped abilities. |
-| Backslash | Open the office. |
+| Shift + 1 through 0 | Hold the number to charge its slot. Release the number to cast. |
+| Controller left bumper + displayed button | Hold the displayed button to charge. Release the move button to cast. Tap the bumper by itself to step the inventory hotbar left. |
+| Touch ability bar | Hold a move and release it to cast. |
+| Backslash | Open Abilities after consultation. |
+| Backtick and brackets | Cast or cycle the optional quick-cast move, configurable under Controls and effects. |
 | Jump and crouch | Ascend and descend during psychic flight. |
-| Office → Cast selected ability | Quick cast using the controls available in the menu, including controller and touch. |
 
-The office has control bindings, effects density, awakening flash, and separate psychic effects and boss music volumes. Hold a guard against an incoming attack, use cover against projectiles, and look for casting rings before a boss releases a close-range attack.
+Creative players can try all disciplines after consulting and summon boss practice encounters from **Encounters**. Use **End Encounter** to dismiss a practice fight or your active boss case.
 
 ## Implementation
 
@@ -39,6 +44,10 @@ The office has control bindings, effects density, awakening flash, and separate 
 | Simulation, saves, and multiplayer | `src/{data,main,physics,simulation,hostile-combat,coop-survival,multiplayer,world-rules,encounter-catalog,encounter-end,audio}.js` |
 | Verification | `tests/psychic-expansion.test.js`, `tests/browser/psychic-expansion.spec.js`, historical preservation and wardrobe assertions |
 
+## Preview 3 verification
+
+The full Node regression suite passed 1,214 tests. Browser checks exercised direct keyboard casting, the case journal and saves, guest casting through the relay, controller moves, and touch charging and release. The final packaged desktop build opened Abilities and cast Barrier on Linux. The Windows executable contains the same application payload. Native Windows execution and physical controller and touch hardware remain unverified.
+
 ## Preview 2 verification
 
 All 1,213 Node regression tests passed, including protection for edited tiles, persistence, world settings, and deterministic landmark selection. Chromium verified the physical office, Reigen's interaction, an outdoor case start, and the case and site records in the saved world. The packaged Linux desktop generated and saved the office. The Windows executable carries the same application payload. Its launch on Windows remains unverified.
@@ -51,4 +60,4 @@ All 1,213 Node regression tests passed, including protection for edited tiles, p
 
 ## Preview limits
 
-The pause-menu shortcut also opens the office services. Dedicated boss arenas, additional supernatural buildings and portals, and cinematic story sequences remain incomplete. Personal PNG skins stay on the importing device. Psychic offenses target hostile NPCs. Direct psychic PvP, full controller and touch charging, cinematic animation clips, and independent bloom, distortion, and camera-shake controls remain outside this build. Large-party latency and sustained high-intensity performance need profiling on real hardware.
+The pause-menu shortcut also opens the office services. Dedicated boss arenas, additional supernatural buildings and portals, and cinematic story sequences remain incomplete. Personal PNG skins stay on the importing device. Psychic offenses target hostile NPCs. Direct psychic PvP, cinematic animation clips, and independent bloom, distortion, and camera-shake controls remain outside this build. Large-party latency and sustained high-intensity performance need profiling on real hardware.

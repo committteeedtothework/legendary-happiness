@@ -10,116 +10,283 @@ import {
   nearbyPsychicBoss,
   psychicEnabled,
   psychicMaxEnergy,
+  psychicMoveset,
   psychicRank,
 } from "./psychic-state.js";
+import { PSYCHIC_PAD_SLOTS, psychicSlotNumber } from "./psychic-controls.js";
+import { buttonName, inputDevice } from "./input-prompts.js";
 import { psychicAnomaly } from "./psychic-world.js";
 import { psychicOffice, psychicSiteForSignal } from "./psychic-sites.js";
 import { psychicSiteNames } from "./psychic-site-layouts.js";
+import { skinPreview } from "./skins.js";
 
+const shortNames = {
+  grip: "Lift",
+  blast: "Blast",
+  barrier: "Barrier",
+  flight: "Flight",
+  repulse: "Push",
+  attract: "Pull",
+  reinforce: "Reinforce",
+  detect: "Detect",
+  absorb: "Absorb",
+  exorcise: "Exorcise",
+  restraint: "Restrain",
+  surge: "Dash",
+  release: "Release",
+  umbrella: "Umbrella",
+  possess: "Possess",
+  salt: "Salt",
+  rush: "Rush",
+  surprise: "Surprise",
+  distract: "Distract",
+  dodge: "Dodge",
+  consult: "Heal",
+};
 const label = (key) =>
   ({ Backquote: "`", Backslash: "\\", BracketLeft: "[", BracketRight: "]" })[
     key
   ] ||
   key?.replace("Key", "") ||
   "";
-const action = (name, text, id) =>
-  `<button class="secondary" data-action="psychic-${name}"${id ? ` data-psychic-id="${id}"` : ""}>${text}</button>`;
-export function psychicMenuContent(g) {
+const action = (name, text) =>
+  `<button class="secondary" data-action="psychic-${name}">${text}</button>`;
+
+function caseJournal(g) {
   const s = g.player.psychic;
-  const spec = s && PSYCHIC_DISCIPLINES[s.discipline];
-  const book =
-    s?.active?.kind === "borrowed"
-      ? PSYCHIC_DISCIPLINES.mob.abilities
-      : spec?.abilities;
-  const current = s && PSYCHIC_CASES[s.stage];
-  const allowed = psychicEnabled(g);
   const office = psychicOffice(g);
-  const keys = g.settings.psychicKeys;
-  const controls = Object.entries({
-    cast: "Cast",
-    prev: "Previous ability",
-    next: "Next ability",
-    journal: "Office",
-  })
-    .map(
-      ([key, name]) =>
-        `<label>${name} <select data-psychic-binding="${key}">${PSYCHIC_KEY_CHOICES.map((option) => `<option value="${option}" ${keys[key] === option ? "selected" : ""}>${label(option)}</option>`).join("")}</select></label>`,
-    )
-    .join("");
-  const bindings = `<details><summary>Controls and effects</summary><div class="psi-options">${controls}
-    <label>Effects <select data-psychic-vfx>${["low", "medium", "high", "ultra"].map((tier) => `<option ${g.settings.psychicVfx === tier ? "selected" : ""}>${tier}</option>`).join("")}</select></label>
-    <label>Psychic sounds <input type="checkbox" data-psychic-audio ${g.settings.psychicAudio ? "checked" : ""}></label>
-    <label>Effects volume <input type="range" min="0" max="1" step=".05" value="${g.settings.psychicVolume ?? 0.72}" data-psychic-volume></label>
-    <label>Boss music <input type="range" min="0" max="1" step=".05" value="${g.settings.psychicMusicVolume ?? 0.55}" data-psychic-music-volume></label>
-    <label>Awakening flashes <input type="checkbox" data-psychic-flashes ${g.settings.psychicFlashes !== false ? "checked" : ""}></label></div></details>`;
-  return `<main class="dialog psi-office"><div class="dialog-top"><button class="close" data-action="back" aria-label="Back">×</button></div>
-    <h2>Spirits and Such</h2>
+  const current = s && PSYCHIC_CASES[s.stage];
+  return `
     ${
       office
-        ? `<p>Office entrance · X ${office.x}, Z ${office.z - 4}</p>`
-        : allowed && g.rules?.psychicSites !== false
+        ? `<p class="psi-location">Office entrance · X ${office.x}, Z ${office.z - 4}</p>`
+        : g.rules?.psychicSites !== false
           ? "<p>Explore open ground to find the office.</p>"
           : ""
     }
     ${
-      !allowed
-        ? "<p>Enable Psychic Encounters in World Options and visit the present Overworld.</p>"
-        : !s
-          ? `<p>Reigen · “If the window rattles and the wind’s stopped, write it down. We’ll take a look.”</p>${action("consult", "Begin consultation")}`
-          : `<section class="psi-case">
+      !s
+        ? `<blockquote>“If the window rattles and the wind’s stopped, write it down. We’ll take a look.”<cite>Reigen</cite></blockquote>
+        ${action("consult", "Begin consultation")}`
+        : `<section class="psi-case">
         <h3>${current?.name || "All cases closed"}</h3>
         <p>${current?.note || "Reigen has filed the last case. The field is open for training and exploration."}</p>
+        <p class="psi-location">${current ? `Case ${s.stage + 1} of ${PSYCHIC_CASES.length}` : `${PSYCHIC_CASES.length} cases complete`}</p>
+        <div class="psi-actions">
         ${current ? action("case", s.mission ? "Locate current case" : "Begin case") : ""}
         ${s.mission ? action("end-case", "End current case") : ""}
         ${s.stage === PSYCHIC_CASES.length && s.discipline === "reigen" && !s.borrowedUsed ? action("borrowed", "Accept borrowed power") : ""}
-        <p>Case ${s.stage === PSYCHIC_CASES.length ? "complete" : s.stage + 1} of ${PSYCHIC_CASES.length} · Rank ${psychicRank(s) + 1} · Energy ${Math.floor(s.energy)}/${psychicMaxEnergy(s)}</p>
-      </section>
-      <section aria-label="Disciplines"><h3>Discipline</h3><div class="psi-grid">${Object.entries(
-        PSYCHIC_DISCIPLINES,
-      )
-        .map(
-          ([id, definition]) =>
-            `<button class="secondary" data-action="psychic-discipline" data-psychic-id="${id}" aria-pressed="${s.discipline === id}" ${s.unlocked.includes(id) ? "" : "disabled"}>${definition.name}</button>`,
-        )
-        .join("")}</div><p>${spec.description}</p></section>
-      <section aria-label="Abilities"><h3>Equip ability</h3><div class="psi-grid">${book
-        .map(
-          (id) =>
-            `<button class="secondary" data-action="psychic-select" data-psychic-id="${id}" aria-pressed="${id === s.selected}">${PSYCHIC_ABILITIES[id].name}<small>${PSYCHIC_ABILITIES[id].hint}</small></button>`,
-        )
-        .join("")}</div>
-        <p>Mastery ${Math.floor((s.mastery[s.selected] || 0) / 5)}/4 · Hold ${label(keys.cast)} to charge. ${label(keys.prev)} and ${label(keys.next)} switch abilities.</p>
-        ${action("quick", "Cast selected ability")}${action("suppress", "Steady your emotions")}${action("cancel", "Cancel active abilities")}
+        </div>
       </section>`
+    }`;
+}
+
+function moveKey(g, index, device) {
+  if (device === "touch") return "";
+  if (device === "controller") return buttonName(g, PSYCHIC_PAD_SLOTS[index]);
+  return String(psychicSlotNumber(index));
+}
+function moveInstruction(g, device) {
+  if (device === "touch")
+    return "Hold a move on the bar, then release to cast.";
+  if (device === "controller")
+    return `Hold ${buttonName(g, "leftShoulder")} and press a move button. Release the move button to cast.`;
+  return "Hold Shift and a number to charge. Release the number to cast.";
+}
+function escapeText(text) {
+  return String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+function controls(g, book) {
+  const s = g.player.psychic;
+  const keys = g.settings.psychicKeys;
+  return `<details class="psi-controls"><summary>Controls and effects</summary><div class="psi-options">
+    ${Object.entries({
+      cast: "Quick-cast key",
+      prev: "Previous quick cast",
+      next: "Next quick cast",
+      journal: "Open Abilities",
+    })
+      .map(
+        ([key, name]) =>
+          `<label>${name} <select data-psychic-binding="${key}">${PSYCHIC_KEY_CHOICES.map(
+            (option) =>
+              `<option value="${option}" ${keys[key] === option ? "selected" : ""}>${label(option)}</option>`,
+          ).join("")}</select></label>`,
+      )
+      .join("")}
+    <label>Quick-cast move <select data-psychic-default>${book
+      .map(
+        (id) =>
+          `<option value="${id}" ${s.selected === id ? "selected" : ""}>${PSYCHIC_ABILITIES[id].name}</option>`,
+      )
+      .join("")}</select></label>
+    <label>Effects <select data-psychic-vfx>${["low", "medium", "high", "ultra"]
+      .map(
+        (tier) =>
+          `<option ${g.settings.psychicVfx === tier ? "selected" : ""}>${tier}</option>`,
+      )
+      .join("")}</select></label>
+    <label>Psychic sounds <input type="checkbox" data-psychic-audio ${g.settings.psychicAudio ? "checked" : ""}></label>
+    <label>Effects volume <input type="range" min="0" max="1" step=".05" value="${g.settings.psychicVolume ?? 0.72}" data-psychic-volume></label>
+    <label>Boss music <input type="range" min="0" max="1" step=".05" value="${g.settings.psychicMusicVolume ?? 0.55}" data-psychic-music-volume></label>
+    <label>Awakening flashes <input type="checkbox" data-psychic-flashes ${g.settings.psychicFlashes !== false ? "checked" : ""}></label>
+    </div></details>`;
+}
+
+function abilityMenu(g, preview) {
+  const s = g.player.psychic;
+  if (!s)
+    return `<p>Begin a consultation to unlock abilities.</p>${action("cases", "Open case journal")}`;
+  const id = Object.hasOwn(PSYCHIC_DISCIPLINES, preview)
+    ? preview
+    : s.discipline;
+  const spec = PSYCHIC_DISCIPLINES[id];
+  const current = id === s.discipline;
+  const unlocked = s.unlocked.includes(id);
+  const borrowed = current && s.active?.kind === "borrowed";
+  const book = current ? psychicMoveset(s) : spec.abilities;
+  const unlockCase = PSYCHIC_CASES.find((entry) => entry.unlock === id);
+  const device = inputDevice(g);
+  const canSwitch = unlocked && !s.active && !s.held?.length;
+  return `<div class="psi-dossier">
+    <aside class="psi-roster" aria-label="Characters">
+      ${Object.entries(PSYCHIC_DISCIPLINES)
+        .map(
+          ([key, character]) =>
+            `<button class="psi-character" data-action="psychic-preview" data-psychic-id="${key}" aria-pressed="${key === id}" style="--character:${character.color}">
+          <span>${character.name}</span><small>${key === s.discipline ? "Active" : s.unlocked.includes(key) ? "" : "Locked"}</small>
+        </button>`,
+        )
+        .join("")}
+    </aside>
+    <section class="psi-profile" style="--character:${spec.color}">
+      <header class="psi-profile-header">
+        <div class="psi-portrait" aria-hidden="true"><img src="${skinPreview(id === "mob" ? "mob_school" : id)}" alt=""></div>
+        <div><h3>${spec.name}${borrowed ? " · Borrowed power" : ""}</h3>
+          <p>${spec.description}</p>
+          ${
+            current
+              ? `<span class="psi-rank">Rank ${psychicRank(s) + 1} · ${Math.floor(s.energy)} / ${psychicMaxEnergy(s)} energy</span>`
+              : unlocked
+                ? `<button class="psi-equip" data-action="psychic-discipline" data-psychic-id="${id}" ${canSwitch ? "" : "disabled"}>Use ${spec.name}’s moveset</button>`
+                : `<p class="psi-location">Unlocked by completing ${unlockCase?.name || "the related case"}.</p>`
+          }
+        </div>
+      </header>
+      <p class="psi-instruction">${escapeText(moveInstruction(g, device))}</p>
+      <ul class="psi-moves">
+        ${book
+          .map((move, index) => {
+            const ability = PSYCHIC_ABILITIES[move];
+            const key = moveKey(g, index, device);
+            return `<li class="psi-move" data-no-key="${!key}">
+            ${key ? `<kbd>${escapeText(key)}</kbd>` : ""}
+            <div><strong>${ability.name}</strong><p>${ability.hint}</p>
+              ${current ? `<span class="psi-mastery">Mastery ${Math.min(4, Math.floor((s.mastery?.[move] || 0) / 5))}/4</span>` : ""}
+            </div>
+            ${current ? `<button class="psi-cast" data-action="psychic-quick" data-psychic-id="${move}" aria-label="Cast ${ability.name}">Cast</button>` : ""}
+          </li>`;
+          })
+          .join("")}
+      </ul>
+    </section>
+    </div>
+    <div class="psi-actions psi-safety">${action("suppress", "Steady emotions")}${action("cancel", "Cancel active abilities")}</div>
+    ${controls(g, psychicMoveset(s))}`;
+}
+
+export function psychicMenuContent(g, tab = "cases", preview) {
+  const allowed = psychicEnabled(g);
+  const title = tab === "abilities" ? "Abilities" : "Spirits and Such";
+  return `<main class="dialog psi-office">
+    <div class="psi-heading"><h2>${title}</h2><button class="psi-close" data-action="back" aria-label="Back">×</button></div>
+    <nav class="psi-tabs" aria-label="Spirits and Such">
+      <button data-action="psychic-cases" aria-pressed="${tab === "cases"}">Case journal</button>
+      <button data-action="psychic-abilities" aria-pressed="${tab === "abilities"}">Abilities</button>
+    </nav>
+    ${
+      !allowed
+        ? "<p>Enable Psychic Encounters in World Options and visit the present Overworld.</p>"
+        : tab === "abilities"
+          ? abilityMenu(g, preview)
+          : caseJournal(g)
     }
-    ${bindings}<button class="primary wide" data-action="back">Done</button>
+    <button class="psi-done" data-action="back">Done</button>
   </main>`;
 }
 
+function updateBar(g, bar, s, color) {
+  if (!bar) return;
+  bar.hidden = !s;
+  if (!s) return;
+  const device = inputDevice(g);
+  const book = psychicMoveset(s);
+  const keys = book.map((_, index) => moveKey(g, index, device));
+  const modifier =
+    device === "controller"
+      ? buttonName(g, "leftShoulder")
+      : device === "keyboard"
+        ? "Shift"
+        : "";
+  const signature = [device, modifier, ...book, ...keys].join("|");
+  if (bar.dataset.moves !== signature) {
+    bar.dataset.moves = signature;
+    bar.dataset.device = device;
+    bar.style.setProperty("--slots", book.length);
+    bar.innerHTML = `${modifier ? `<kbd class="psi-modifier">${escapeText(modifier)} +</kbd>` : ""}<div class="psi-slots">${book
+      .map(
+        (id, index) =>
+          `<button tabindex="-1" class="psi-slot" data-psychic-slot="${id}" aria-label="${PSYCHIC_ABILITIES[id].name}" title="${PSYCHIC_ABILITIES[id].name}">
+        ${keys[index] ? `<kbd>${escapeText(keys[index])}</kbd>` : ""}<span>${shortNames[id]}</span><small></small>
+      </button>`,
+      )
+      .join("")}</div>`;
+  }
+  bar.style.setProperty("--psi", color);
+  for (const button of bar.querySelectorAll(".psi-slot")) {
+    const id = button.dataset.psychicSlot;
+    const cooldown = s.cooldowns?.[id] || 0;
+    const charging = s.chargingAbility === id || g.psychicInput?.id === id;
+    const active =
+      (id === "flight" && s.flight) ||
+      (id === "reinforce" && s.reinforce) ||
+      (id === "grip" && s.held?.length);
+    button.classList.toggle("charging", charging);
+    button.classList.toggle("cooling", cooldown > 0);
+    button.classList.toggle("sustained", !!active);
+    button.style.setProperty(
+      "--progress",
+      charging ? (s.charge || 0) / 28 : cooldown / PSYCHIC_ABILITIES[id].delay,
+    );
+    const text = cooldown ? (Math.ceil(cooldown / 2) / 10).toFixed(1) : "";
+    if (button.lastElementChild.textContent !== text)
+      button.lastElementChild.textContent = text;
+  }
+}
+
 export function updatePsychicHUD(ui) {
-  const g = ui.game,
-    s = g.player.psychic;
+  const g = ui.game;
+  const s = psychicEnabled(g) ? g.player.psychic : null;
   const panel = ui.hud.querySelector("#psychic-hud");
   if (!panel) return;
-  panel.hidden = !s || !psychicEnabled(g);
+  panel.hidden = !s;
   const flash = ui.hud.querySelector("#psychic-flash");
   const duration = { hundred: 340, unknown: 280, borrowed: 320, overload: 125 };
   const age = s?.active && duration[s.active.kind] - s.active.ticks;
   const intensity =
-    !panel.hidden &&
-    g.settings.psychicFlashes &&
-    s.active &&
-    age >= 0 &&
-    age < 8
+    g.settings.psychicFlashes && s?.active && age >= 0 && age < 8
       ? 0.16 * (1 - age / 8)
       : 0;
   if (flash) flash.style.opacity = intensity;
-  if (panel.hidden) return;
-  const ability = PSYCHIC_ABILITIES[s.selected];
-  const spec = PSYCHIC_DISCIPLINES[s.discipline];
-  if (!ability || !spec) return;
+  const spec = s && PSYCHIC_DISCIPLINES[s.discipline];
+  const color = s?.active ? PSYCHIC_EMOTIONS[s.active.mood][1] : spec?.color;
+  updateBar(g, ui.hud.querySelector("#psychic-abilities"), s, color);
+  if (!spec) return;
   const energy = Math.floor(s.energy);
-  const pressure = Math.floor(s.pressure);
   const awakening =
     s.active?.kind === "unknown"
       ? "???%"
@@ -129,49 +296,37 @@ export function updatePsychicHUD(ui) {
           ? "Overload"
           : s.active?.kind === "hundred"
             ? `100% · ${PSYCHIC_EMOTIONS[s.active.mood][0]}`
-            : `${pressure}%`;
+            : `${Math.floor(s.pressure)}%`;
   const status = s.rest
     ? "Recovering"
-    : s.charge > 0
-      ? "Charging"
-      : s.cooldowns?.[s.selected] > 0
-        ? `${(s.cooldowns[s.selected] / 20).toFixed(1)} s`
-        : s.held?.length
-          ? "Holding · cast to throw"
-          : s.flight
-            ? "Flight · Jump / Crouch"
-            : s.detect > 0
-              ? "Spirit detection"
-              : "";
+    : s.held?.length
+      ? "Lifted · cast again to throw"
+      : s.flight
+        ? "Flight"
+        : s.detect > 0
+          ? "Spirit detection"
+          : "";
   const boss = nearbyPsychicBoss(g);
   const bossHp = boss ? Math.ceil((100 * boss.hp) / boss.maxHp) : 0;
   const survey = s.detect ? psychicAnomaly(g) : null;
   const landmark = survey && psychicSiteForSignal(g, survey);
   const signature = [
     s.discipline,
-    s.selected,
     energy,
+    psychicMaxEnergy(s),
     awakening,
     status,
-    s.charge,
-    s.active?.kind,
     boss?.type,
     bossHp,
     survey?.id,
     landmark?.kind,
-    g.settings.psychicKeys.cast,
   ].join("|");
   if (panel.dataset.state === signature) return;
   panel.dataset.state = signature;
   panel.classList.toggle("psychic-awakened", !!s.active);
-  panel.style.setProperty(
-    "--psi",
-    s.active ? PSYCHIC_EMOTIONS[s.active.mood][1] : spec.color,
-  );
-  panel.innerHTML = `<div class="psi-meter"><span>${spec.name}</span><strong>${awakening}</strong></div>
+  panel.style.setProperty("--psi", color);
+  panel.innerHTML = `<div class="psi-meter"><span>${spec.name}${status ? ` · ${status}` : ""}</span><strong>${awakening}</strong></div>
     <progress aria-label="Psychic energy" value="${energy}" max="${psychicMaxEnergy(s)}"></progress>
-    <div class="psi-meter"><span>${ability.name} · <kbd>${label(g.settings.psychicKeys.cast)}</kbd></span><span>${status}</span></div>
-    ${s.charge ? `<progress aria-label="Ability charge" value="${s.charge}" max="28"></progress>` : ""}
     ${
       landmark
         ? `<small>${psychicSiteNames[landmark.kind]} · ${landmark.x}, ${landmark.z - 4}</small>`

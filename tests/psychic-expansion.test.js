@@ -314,3 +314,27 @@ test("natural spirits despawn outside active areas and existing encounter actors
   assert.deepEqual(g.player.psychic.held, [attack.id]);
   assert.equal(guardian.psychicStun, undefined);
 });
+
+test("direct casts share the moveset, keep separate cooldowns, and release only their own charge", () => {
+  const g = fixture();
+  const s = (g.player.psychic = newPsychic());
+  const cast = (action, id) =>
+    usePsychicAction(g, { action, id }, damageEntity);
+  assert.ok(cast("press", "barrier"));
+  step(g, 7);
+  assert.equal(cast("press", "blast"), false);
+  assert.equal(cast("release", "blast"), false);
+  assert.equal(s.chargingAbility, "barrier");
+  assert.ok(cast("release", "barrier"));
+  assert.ok(s.guard > 0 && s.cooldowns.barrier > 0);
+  assert.ok(cast("quick", "detect"));
+  assert.ok(s.detect > 0 && s.cooldowns.detect > 0);
+  assert.deepEqual(Object.keys(s.cooldowns), ["barrier", "detect"]);
+  assert.equal(s.selected, "blast");
+  assert.equal(cast("quick", "umbrella"), false);
+  assert.ok(cast("press", "flight"));
+  assert.ok(cast("cancel-charge"));
+  assert.equal(s.chargingAbility, null);
+  assert.equal(cast("release", "flight"), false);
+  assert.ok(s.guard > 0);
+});

@@ -173,8 +173,13 @@ export class UI {
         setWeather(this.game.world, button.dataset.weather);
         this.weather();
       }
-      if (action === "psychic-menu") this.psychicMenu();
-      if (action?.startsWith("psychic-") && action !== "psychic-menu") {
+      if (action === "psychic-menu" || action === "psychic-cases") this.psychicMenu("cases");
+      else if (action === "psychic-abilities") this.psychicMenu("abilities");
+      else if (action === "psychic-preview") {
+        const id = button.dataset.psychicId;
+        this.psychicMenu("abilities", id);
+        this.overlay.querySelector(`[data-action="psychic-preview"][data-psychic-id="${id}"]`)?.focus();
+      } else if (action?.startsWith("psychic-")) {
         const kind = action.slice("psychic-".length);
         if (kind === "quick") this.game.resume();
         this.game.requestPsychic(kind, button.dataset.psychicId);
@@ -367,6 +372,8 @@ export class UI {
     });
     this.overlay.addEventListener("change", (e) => {
       if (this.screen === "psychic") {
+        if (Object.hasOwn(e.target.dataset, "psychicDefault"))
+          this.game.requestPsychic("select", e.target.value);
         const key = e.target.dataset.psychicBinding;
         if (key) {
           const settings = this.game.settings;
@@ -728,9 +735,14 @@ export class UI {
       this.toast("Press Ctrl+C to copy the selected invitation.");
     }
   }
-  psychicMenu() {
+  psychicMenu(tab = this.psychicTab || "cases", preview = this.psychicPreview) {
     if (this.game.running) this.game.pause();
-    this.setScreen("psychic", psychicMenuContent(this.game));
+    const controlsOpen = this.overlay.querySelector(".psi-controls")?.open;
+    this.psychicTab = tab;
+    this.psychicPreview = preview;
+    this.setScreen("psychic", psychicMenuContent(this.game, tab, preview));
+    const controls = this.overlay.querySelector(".psi-controls");
+    if (controls && controlsOpen) controls.open = true;
   }
   skins() {
     const id = Object.hasOwn(SKINS, this.game.settings.skin) ? this.game.settings.skin : "explorer";
@@ -995,7 +1007,7 @@ export class UI {
   play() {
     this.lastHUD = null;
     this.setScreen("play", "");
-    this.hud.innerHTML = `<div class="hud-brand">${cube}<span>DCSMCRAFT<small id="hud-biome"></small></span></div><div class="world-clock"><span id="day-icon">☀</span><span id="day-label"></span><span class="clock-rule"></span><small id="mode-label"></small></div><div id="target-label"></div><div id="crosshair"><i></i><i></i></div><div id="attack-cooldown" role="progressbar" aria-label="Attack recovery" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div id="mining-bar"><i></i></div><div id="hurt-vignette"></div><div id="water-vignette"></div><div id="psychic-flash" aria-hidden="true"></div><section id="psychic-hud" aria-label="Psychic status" hidden></section><div id="fps-counter"></div><div id="hud-debug" hidden></div><div class="hud-bottom"><div id="weapon-moves" aria-label="Weapon moves" hidden></div><div class="selected-name" id="selected-name"></div><div id="survival-bars"><div id="armor-bar"></div><div id="oxygen"></div><div class="vital-row"><div id="hearts"></div><div id="hunger"></div></div><div class="xp-line"><span id="xp-level"></span><i id="xp-fill"></i></div></div><div id="hotbar" class="hotbar"></div><div class="hud-hint"><span><kbd>E</kbd> Inventory</span><span><kbd>ESC</kbd> Pause & controls</span><span id="save-status" hidden></span></div></div>`;
+    this.hud.innerHTML = `<div class="hud-brand">${cube}<span>DCSMCRAFT<small id="hud-biome"></small></span></div><div class="world-clock"><span id="day-icon">☀</span><span id="day-label"></span><span class="clock-rule"></span><small id="mode-label"></small></div><div id="target-label"></div><div id="crosshair"><i></i><i></i></div><div id="attack-cooldown" role="progressbar" aria-label="Attack recovery" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div id="mining-bar"><i></i></div><div id="hurt-vignette"></div><div id="water-vignette"></div><div id="psychic-flash" aria-hidden="true"></div><div id="psychic-overlay"><section id="psychic-hud" aria-label="Psychic status" hidden></section><section id="psychic-abilities" aria-label="Psychic abilities" hidden></section></div><div id="fps-counter"></div><div id="hud-debug" hidden></div><div class="hud-bottom"><div id="weapon-moves" aria-label="Weapon moves" hidden></div><div class="selected-name" id="selected-name"></div><div id="survival-bars"><div id="armor-bar"></div><div id="oxygen"></div><div class="vital-row"><div id="hearts"></div><div id="hunger"></div></div><div class="xp-line"><span id="xp-level"></span><i id="xp-fill"></i></div></div><div id="hotbar" class="hotbar"></div><div class="hud-hint"><span><kbd>E</kbd> Inventory</span><span><kbd>ESC</kbd> Pause & controls</span><span id="save-status" hidden></span></div></div>`;
     this.updateHotbar();
     this.updateHUD();
     this.refreshSaveStatus();
@@ -1006,7 +1018,7 @@ export class UI {
     this.game.running = false;
     this.setScreen(
       "pause",
-      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${this.game.dimension === "heaven" ? '<button class="secondary wide" data-action="heaven-return" data-heaven="return">Return to Overworld</button>' : ""}${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button><button class="secondary" data-action="psychic-menu">Spirits and Such</button><button class="secondary" data-action="skins">Skins</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
+      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${this.game.dimension === "heaven" ? '<button class="secondary wide" data-action="heaven-return" data-heaven="return">Return to Overworld</button>' : ""}${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button><button class="secondary" data-action="psychic-menu">Spirits and Such</button>${this.game.player.psychic ? '<button class="secondary" data-action="psychic-abilities">Abilities</button>' : ""}<button class="secondary" data-action="skins">Skins</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
     );
   }
   worldTools() {
