@@ -1,0 +1,209 @@
+import { test, expect } from "@playwright/test";
+import { B } from "../../src/data.js";
+import { createRelay } from "../../server/relay.mjs";
+
+const gameURL = process.env.DCSMCRAFT_EXPANSION_TEST_URL || "/";
+async function boot(page) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("dcsmcraft-settings"))
+      localStorage.setItem(
+        "dcsmcraft-settings",
+        JSON.stringify({
+          graphics: 1,
+          renderDistance: 2,
+          distantTerrain: false,
+          volume: 0,
+          frameLimit: 30,
+        }),
+      );
+  });
+  await page.goto(gameURL);
+  await page.waitForFunction(() => window.dcsmcraft?.initialized, undefined, {
+    timeout: 40000,
+  });
+}
+async function createWorld(page) {
+  await page.locator("[data-action=create]").click();
+  await page.locator("[name=seed]").fill("Wildflower");
+  await page.locator("[name=mode][value=survival]").check();
+  await page.locator("[name=difficulty]").selectOption("normal");
+  await page.locator("[data-action=start-world]").click();
+  await page.waitForFunction(
+    () =>
+      dcsmcraft.active && dcsmcraft.running && dcsmcraft.ui.screen === "play",
+  );
+  await page.evaluate((stone) => {
+    const g = dcsmcraft;
+    g.rules.doMobSpawning = false;
+    g.entities.length = 0;
+    for (let x = -12; x <= 20; x++)
+      for (let z = -16; z <= 16; z++) g.world.set(x, 199, z, stone);
+    g.spawn = { x: 4.5, y: 200, z: 4.5 };
+    Object.assign(g.player, {
+      ...g.spawn,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      yaw: 0,
+      pitch: 0,
+      fallStart: 200,
+    });
+  }, B.stone);
+}
+
+test("wardrobe import and the first office case work through game controls and survive reload", async ({
+  page,
+}) => {
+  test.setTimeout(180000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await boot(page);
+  await page.locator("[data-action=skins]").click();
+  await page.locator("#skin-category").selectOption("Mob Psycho 100");
+  await expect(page.locator("[data-skin]")).toHaveCount(14);
+  await page.locator("#skin-search").fill("Ritsu");
+  await expect(page.locator("[data-skin]")).toHaveCount(1);
+  await page.locator("[data-skin]").click();
+  await page.getByRole("button", { name: "Favorite", exact: true }).click();
+  await page.locator("#skin-category").selectOption("Favorites");
+  await expect(page.locator("[data-skin]")).toHaveCount(1);
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#5789cb";
+    context.fillRect(0, 0, 64, 64);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.locator("#imported-slim").check();
+  await page.locator("#skin-import").setInputFiles({
+    name: "Azure.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(data, "base64"),
+  });
+  await expect(page.locator("#skin-name")).toHaveText("Azure");
+  const imported = await page.evaluate(
+    () => dcsmcraft.ui.skinPreview.model.userData.skin,
+  );
+  expect(imported).toMatch(/^custom-/);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+
+  await createWorld(page);
+  await expect(page.locator("#psychic-hud")).toBeHidden();
+  await page.keyboard.press("Backslash");
+  await page
+    .getByRole("button", { name: "Begin consultation", exact: true })
+    .click();
+  await page
+    .locator('[data-action="psychic-select"][data-psychic-id="exorcise"]')
+    .click();
+  await page.getByRole("button", { name: "Begin case", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Locate current case", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  if (!(await page.evaluate(() => dcsmcraft.running)))
+    await page.keyboard.press("Escape");
+  await page.waitForFunction(() => dcsmcraft.running);
+  await expect(page.locator("#psychic-hud")).toContainText("Exorcism");
+  const aim = () =>
+    page.evaluate(() => {
+      const { player: p, entities } = dcsmcraft;
+      const actor = entities.find((e) => e.id === p.psychic.mission);
+      if (!actor) return;
+      p.yaw = Math.atan2(p.x - actor.x, p.z - actor.z);
+      p.pitch = Math.atan2(
+        actor.y + 0.67 - (p.y + 1.62),
+        Math.hypot(actor.x - p.x, actor.z - p.z),
+      );
+    });
+  await aim();
+  await page.keyboard.down("Backquote");
+  try {
+    await page.waitForFunction(() => dcsmcraft.player.psychic.charge >= 27);
+    await aim();
+  } finally {
+    await page.keyboard.up("Backquote");
+  }
+  await page.waitForFunction(() => dcsmcraft.player.psychic.stage === 1);
+  const id = await page.evaluate(async () => {
+    await dcsmcraft.save();
+    return dcsmcraft.id;
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.dcsmcraft?.initialized);
+  await page.evaluate((id) => dcsmcraft.loadWorld(id), id);
+  await page.waitForFunction(
+    () => dcsmcraft.active && dcsmcraft.ui.screen === "play",
+  );
+  const loaded = await page.evaluate(() => ({
+    skin: dcsmcraft.settings.skin,
+    stage: dcsmcraft.player.psychic.stage,
+    unlocked: dcsmcraft.player.psychic.unlocked,
+    selected: dcsmcraft.player.psychic.selected,
+  }));
+  expect(loaded).toEqual({
+    skin: imported,
+    stage: 1,
+    unlocked: ["mob", "reigen", "ritsu"],
+    selected: "exorcise",
+  });
+  expect(errors).toEqual([]);
+});
+
+test("the host resolves a connected guest’s cast and receives their outfit", async ({
+  browser,
+}) => {
+  test.setTimeout(180000);
+  const relay = createRelay();
+  const { port } = await relay.listen(0, "127.0.0.1");
+  const host = await browser.newPage(),
+    guest = await browser.newPage();
+  const errors = [];
+  for (const page of [host, guest])
+    page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await Promise.all([boot(host), boot(guest)]);
+    await createWorld(host);
+    const invite = await host.evaluate(async (server) => {
+      await dcsmcraft.multiplayer.connect({ server, name: "Guide" });
+      return dcsmcraft.multiplayer.invite;
+    }, `http://127.0.0.1:${port}`);
+    await guest.evaluate(async (invite) => {
+      dcsmcraft.settings.skin = "mob_casual";
+      await dcsmcraft.multiplayer.connect({ invite, name: "Esper" });
+    }, invite);
+    await guest.waitForFunction(() => dcsmcraft.multiplayer.sessionReady);
+    await host.waitForFunction(() =>
+      [...dcsmcraft.multiplayer.peers.values()].some(
+        (p) => p.skin === "mob_casual",
+      ),
+    );
+    await guest.evaluate(() => dcsmcraft.pause());
+    await guest.locator('[data-action="psychic-menu"]').click();
+    await guest
+      .getByRole("button", { name: "Begin consultation", exact: true })
+      .click();
+    await guest
+      .locator('[data-action="psychic-select"][data-psychic-id="barrier"]')
+      .click();
+    await guest
+      .getByRole("button", { name: "Cast selected ability", exact: true })
+      .click();
+    await host.waitForFunction(
+      () =>
+        [...dcsmcraft.multiplayer.peers.values()][0]?.player.psychic?.guard > 0,
+    );
+    await guest.waitForFunction(
+      () =>
+        dcsmcraft.player.psychic?.guard > 0 &&
+        dcsmcraft.player.psychic.energy < 60,
+    );
+    expect(await host.evaluate(() => dcsmcraft.player.psychic)).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally {
+    await guest.close();
+    await host.close();
+    await relay.close();
+  }
+});

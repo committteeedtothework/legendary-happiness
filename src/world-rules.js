@@ -12,6 +12,7 @@ export const WORLD_RULES = Object.freeze({
     legacy: true,
   },
   doMobSpawning: { label: "Mob Spawning", initial: true, legacy: true },
+  psychicContent: { label: "Psychic Encounters", initial: true, legacy: false },
   showDeathMessages: { label: "Death Messages", initial: true, legacy: true },
 });
 const boolean = (v, fallback) =>

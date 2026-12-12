@@ -1,3 +1,7 @@
+import { tickPsychic } from "./psychic-combat.js";
+import { tickPsychicEncounters, tickPsychicEnemy, recordPsychicDefeat } from "./psychic-world.js";
+import { psychicEnabled } from "./psychic-state.js";
+import { PSYCHIC_MOBS } from "./psychic-data.js";
 import {spawnEraPopulation,filterEraEntities,eraEntityLoot,tickEraFlier} from "./era-mobs.js";
 import {tickVerity} from './verity-simulation.js';
 import {combatTargets,offensiveTarget,damagePvP} from "./pvp.js";
@@ -297,6 +301,8 @@ export function tickSurvival(game) {
   tickPistolTraces(game);
   if(!["past","future"].includes(game.world.era))tickInvasion(game, createEntity);
   tickSeekers(game, damageEntity);
+  tickPsychic(game, damageEntity);
+  tickPsychicEncounters(game);
   tickHostileProjectiles(game, damageEntity);
   tickAquaticWorld(game, { createEntity, dropItem, damageEntity });
   tickAquaticGear(game);
@@ -459,6 +465,8 @@ export function tickSurvival(game) {
       tickWatcher(game, e);
       continue;
     }
+    if (tickPsychicEnemy(game, e, damageEntity)) continue;
+    if (e.psychicStun > 0) { e.psychicStun--; continue; }
     e.age++;
     e.gesture = Math.max(0, (e.gesture || 0) - 0.05);
     e.hurt = Math.max(0, e.hurt - 0.05);
@@ -829,7 +837,8 @@ export function hitEntity(game, e) {
         : 0)) *
       (0.2 + strength * strength * 0.8) *
       (crit ? 1.5 : 1) *
-      (p.standData?.transformed ? 1.5 : 1),
+      (p.standData?.transformed ? 1.5 : 1) *
+      (p.psychic?.reinforce && psychicEnabled(game) ? 1.25 : 1),
   ));
   game.lastAttack = game.elapsed;
   p.exhaustion += 0.1;
@@ -902,6 +911,11 @@ export function damageEntity(
   if (e.type === "dread_knight") damage *= 0.75;
   if (e.type === "cinderback" || e.type === "basalt_crawler") damage *= 0.85;
   const p = game.player;
+  if (PSYCHIC_MOBS[e.type]) {
+    if (!psychicEnabled(game)) return 0;
+    if (kind === "exorcism") damage *= 1.2;
+    if (e.psiGuard > 0 && kind !== "exorcism") damage *= .3;
+  }
   e.hp -= damage;
   e.hurt = 0.3;
   e.flee = 80;
@@ -923,6 +937,7 @@ export function damageEntity(
   playWorldSound(game, "hit", e);
   game.audio?.voice?.(game, e, e.hp <= 0 ? "death" : "hurt");
   if (e.hp <= 0) {
+    if (reward) recordPsychicDefeat(game, e);
     if (reward && HOSTILE_TYPES.has(e.type)) recordAchievement(game,"hostile-kill",{key:e.type});
     const lootBonus =
       reward && kind === "melee" && looting > 0

@@ -1,3 +1,6 @@
+import { psychicEnabled } from "./psychic-state.js";
+import { PSYCHIC_MOBS } from "./psychic-data.js";
+import { protectedPoint, standVisible } from "./stand-abilities.js";
 import {combatTargets,projectileOwner} from "./pvp.js";
 import {explosionCells} from "./explosion-spread.js";
 import { embedArrow, tickEmbeddedArrows } from "./embedded-arrows.js";
@@ -105,6 +108,8 @@ export function tickHostileProjectiles(game, damageEntity) {
   for (const q of game.hostileProjectiles || []) {
     if (game.difficulty === "peaceful" && !q.playerArrow) continue;
     q.age++;
+    if ((q.psychic || PSYCHIC_MOBS[q.sourceType]) && !psychicEnabled(game)) continue;
+    if (q.psychic && q.age * q.psiSpeed > q.psiRange) continue;
     if (
       q.age > (q.playerArrow ? 240 : q.fireball ? 180 : 90) ||
       Math.min(
@@ -123,11 +128,15 @@ export function tickHostileProjectiles(game, damageEntity) {
     );
     let victim = null,
       closest = wall ? wall.distance / length : 1.01;
-    const owner=q.playerArrow?projectileOwner(game,q.owner):null;
-    const targets = (owner ? combatTargets(owner.context) : game.entities).filter(
+    const owner = q.playerArrow ? projectileOwner(game, q.owner) ||
+      (q.psychic && game.player.aquaticId === q.owner ? { context: game } : null) : null;
+    if (q.psychic && !owner) continue;
+    const candidates = q.psychic ? game.entities : owner ? combatTargets(owner.context) : game.entities;
+    const targets = candidates.filter(
       (e) =>
         e.hp > 0 &&
         e.id !== q.source &&
+        (!q.psychic || HOSTILE_TYPES.has(e.type) && !e.possessed && !protectedPoint(game, e)) &&
         (q.playerArrow
           ? true
           : q.reflected
@@ -163,6 +172,24 @@ export function tickHostileProjectiles(game, damageEntity) {
           break;
         }
       }
+    }
+    if (q.psychic && (victim || wall)) {
+      const fraction = victim ? closest : wall.distance / length;
+      const impact = { x: q.x + q.vx * fraction, y: q.y + q.vy * fraction, z: q.z + q.vz * fraction };
+      if (victim) damageEntity(owner.context, victim, q.damage, { kind: "psychic", source: impact, knockback: .4 });
+      if (q.psiRadius > 0) {
+        let victims = 0;
+        for (const e of targets) {
+          if (e !== victim && Math.hypot(e.x - impact.x, e.y + .7 - impact.y, e.z - impact.z) <= q.psiRadius &&
+              standVisible(game.world, impact, { x: e.x, y: e.y + .7, z: e.z })) {
+            damageEntity(owner.context, e, q.damage * .45, { kind: "psychic", source: impact, knockback: .5 });
+            if (++victims >= 8) break;
+          }
+        }
+      }
+      game.renderer?.arcane?.burst(impact, 8);
+      game.psychicSound?.("impact", impact);
+      continue;
     }
     if (victim) {
       if (q.playerArrow) {

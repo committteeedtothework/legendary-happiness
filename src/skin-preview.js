@@ -62,6 +62,7 @@ export class SkinPreview {
     if (!this.inventoryMode) this.scene.add(platform);
     this.platform = platform;
     this.yaw = this.inventoryMode ? Math.PI : Math.PI - 0.32;
+    this.pose = "idle";
     this.abort = new AbortController();
     const signalOptions = { signal: this.abort.signal };
     canvas.addEventListener(
@@ -88,6 +89,10 @@ export class SkinPreview {
     canvas.addEventListener("pointerup", end, signalOptions);
     canvas.addEventListener("pointercancel", end, signalOptions);
     canvas.addEventListener("lostpointercapture", end, signalOptions);
+    if (!this.inventoryMode) canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      this.zoom(Math.sign(event.deltaY) * 0.23);
+    }, { ...signalOptions, passive: false });
     if (this.inventoryMode) {
       document.addEventListener(
         "pointermove",
@@ -123,9 +128,10 @@ export class SkinPreview {
       if (!this.reduced.matches)
         animatePlayerModel(
           this.model,
-          { onGround: true, pitch: 0, vy: 0 },
+          { onGround: true, pitch: 0, vy: 0, sprinting: this.pose === "run" },
           dt,
-          false,
+          ["walk", "run"].includes(this.pose),
+          this.pose === "combat" ? Math.max(0, Math.sin(now * 0.006)) : 0,
         );
       this.model.rotation.y = this.yaw;
       if (this.inventoryMode) {
@@ -162,6 +168,10 @@ export class SkinPreview {
   }
   turn(amount) {
     this.yaw += amount;
+  }
+  zoom(amount) {
+    this.camera.position.z = THREE.MathUtils.clamp(this.camera.position.z + amount, 2.15, 5.7);
+    this.camera.lookAt(0, 0.95, 0);
   }
   dispose() {
     if (this.disposed) return;

@@ -14,6 +14,8 @@ import { createEffectBank, EFFECT_PROFILES } from "./effects-audio.js";
 import { caveRegionAt } from "./cave-update.js";
 import { createPistolBank } from "./pistol-audio.js";
 import { isWater, isLava } from "./block-dynamics.js";
+import { PsychicScore } from "./psychic-audio.js";
+import { nearbyPsychicBoss } from "./psychic-state.js";
 import { MusicEngine } from "./music.js";
 import { weatherAt } from "./weather.js";
 import { createVoiceBank, VOICE_PROFILES } from "./voices.js";
@@ -61,6 +63,7 @@ export class AudioEngine {
         this.effects = createEffectBank(this.context);
         this.soundscape = new Soundscape(this.context, this.master);
         this.music = new MusicEngine(this.context, this.master);
+        this.psychicScore = new PsychicScore(this.context, this.master);
         this.claimFanfare = new ClaimFanfare(this.context, this.master);
         this.pistolClaimFanfare = new ClaimFanfare(
           this.context,
@@ -445,7 +448,15 @@ export class AudioEngine {
   ambient(game) {
     if (!this.context) return;
     this.updatePositioned(game);
-    this.music?.update(game, this.settings);
+    const scoreAllowed = game.running && this.settings.musicEnabled && this.settings.volume > 0 &&
+      !game.verity?.active && !["playing", "menu-paused"].includes(game.jukebox?.state);
+    const score = this.psychicScore?.update(
+      scoreAllowed ? nearbyPsychicBoss(game) : null,
+      this.settings.psychicMusicVolume ?? .55,
+    );
+    if (score && !this.psychicScorePlaying) this.music?.silence();
+    if (!score) this.music?.update(game, this.settings);
+    this.psychicScorePlaying = score;
     this.soundscape?.pump();
     if (
       !game.active ||

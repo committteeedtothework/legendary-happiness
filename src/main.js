@@ -1,3 +1,8 @@
+import { usePsychicAction } from "./psychic-combat.js";
+import { psychicBindings, psychicDamage, psychicEnabled, normalizePsychic } from "./psychic-state.js";
+import { psychicSound } from "./psychic-audio.js";
+import { startPsychicCase, endPsychicCase } from "./psychic-world.js";
+import { PSYCHIC_DISCIPLINES } from "./psychic-data.js";
 import {Heaven} from "./heaven.js";
 import {filterEraEntities} from "./era-mobs.js";
 import {safeTimeArrival} from "./time-travel.js";
@@ -68,6 +73,7 @@ import { Multiplayer } from "./multiplayer.js";
 import { launchSeeker } from "./seeker.js";
 import { restoreWeather, setWeather } from "./weather.js";
 import { SKINS } from "./skins.js";
+import { decodeWardrobe } from "./wardrobe-png.js";
 import { FramePacer, effectiveFrameLimit, VIDEO_CHOICES } from "./graphics.js";
 import { CameraMotion, PLAYER_STEP_SECONDS } from "./camera-motion.js";
 import {
@@ -134,7 +140,8 @@ function readSettings() {
   result.biolizardMusic = saved.biolizardMusic !== false;
   if (!Object.keys(saved).length && isTouchDevice())
     Object.assign(result, MOBILE_DEFAULTS);
-  if (SKINS[saved.skin]) result.skin = saved.skin;
+  result.wardrobe = decodeWardrobe(saved.wardrobe, SKINS);
+  if (Object.hasOwn(SKINS, saved.skin)) result.skin = saved.skin;
   const limits = {
     sensitivity: [0.0005, 0.005],
     FOV: [55, 110],
@@ -208,6 +215,13 @@ function readSettings() {
   result.controller = controllerConfig(saved.controller);
   result.touch = touchConfig(saved.touch);
   result.standKeys = standBindings(saved.standKeys);
+  result.psychicKeys = psychicBindings(saved.psychicKeys);
+  result.psychicVfx = ["low","medium","high","ultra"].includes(saved.psychicVfx) ? saved.psychicVfx : "high";
+  result.psychicAudio = saved.psychicAudio !== false;
+  result.psychicVolume = Number.isFinite(saved.psychicVolume) ? Math.max(0, Math.min(1, saved.psychicVolume)) : .72;
+  result.psychicFlashes = saved.psychicFlashes !== false;
+  result.psychicMusicVolume = Number.isFinite(saved.psychicMusicVolume)
+    ? Math.max(0, Math.min(1, saved.psychicMusicVolume)) : .55;
   result.verityMusic=["supplied","local","off"].includes(saved.verityMusic)?saved.verityMusic:saved.verityAudioVersion===1&&saved.verityMusic==="youtube"?"youtube":"supplied";
   result.verityAudioVersion=1;
   return result;
@@ -383,6 +397,7 @@ class Game {
         else launchSeeker(this);
         return;
       }
+      if (this.handlePsychicKey(e)) return;
       if (e.code === "KeyJ") {
         this.openJournal();
         return;
@@ -440,6 +455,10 @@ class Game {
     addEventListener("keydown", this.handleKeyDown);
     addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
+      if (e.code === this.settings.psychicKeys.cast && this.psychicKeyDown) {
+        this.psychicKeyDown = false;
+        this.requestPsychic(this.running ? "release" : "cancel");
+      }
       if (!hasMovement(this.keys)) {
         this.sprintInput.stop();
         this.player.sprinting = false;
@@ -790,6 +809,44 @@ class Game {
       );
     }
   }
+  psychicSound(effect) {
+    psychicSound(this.audio, effect, this.settings);
+  }
+  requestPsychic(action, id) {
+    if (!psychicEnabled(this)) return false;
+    if (this.multiplayer?.isGuest)
+      return this.multiplayer.command("stand", { system: "psychic", action, id });
+    const accepted = action === "case" ? startPsychicCase(this)
+      : action === "end-case" ? endPsychicCase(this)
+      : usePsychicAction(this, { action, id }, damageEntity);
+    if (accepted && this.ui.screen === "psychic" && !["quick","release","press"].includes(action))
+      this.ui.psychicMenu();
+    return accepted;
+  }
+  handlePsychicKey(event) {
+    const keys = this.settings.psychicKeys;
+    if (!this.running || !psychicEnabled(this) || event.altKey || event.metaKey || event.ctrlKey) return false;
+    if (event.code === keys.journal) {
+      event.preventDefault();
+      this.pause();
+      this.ui.psychicMenu();
+      return true;
+    }
+    const psi = this.player.psychic;
+    if (!psi) return false;
+    if (event.code === keys.cast) {
+      event.preventDefault();
+      this.psychicKeyDown = this.requestPsychic("press");
+      return true;
+    }
+    if (event.code === keys.prev || event.code === keys.next) {
+      const book = PSYCHIC_DISCIPLINES[psi.active?.kind === "borrowed" ? "mob" : psi.discipline].abilities;
+      const index = book.indexOf(psi.selected);
+      this.requestPsychic("select", book[(index + (event.code === keys.next ? 1 : -1) + book.length) % book.length]);
+      return true;
+    }
+    return false;
+  }
   inputKeys() {
     const keys = this.controller?.worldKeys(this.keys) || this.keys;
     return this.touch?.active ? new Set([...keys, ...this.touch.keys]) : keys;
@@ -836,6 +893,14 @@ class Game {
     }
   }
   resetControls() {
+    if (this.psychicKeyDown) {
+      this.psychicKeyDown = false;
+      if (this.multiplayer?.isGuest) this.multiplayer.command("stand", { system: "psychic", action: "cancel" });
+      else if (this.player.psychic) {
+        this.player.psychic.charging = false;
+        this.player.psychic.charge = 0;
+      }
+    }
     this.cameraMotion.clear();
     this.controller?.clear();
     this.touch?.clear();
@@ -981,6 +1046,8 @@ class Game {
       return;
     amount=shieldMelee(this,amount,cause,source);
     if(amount<=0)return;
+    amount = psychicDamage(this, amount, cause, source, force);
+    if (amount <= 0) return;
     amount = reduceDamage(this.inventory, amount, cause);
     if (this.player.effects?.resistance && !/void|starvation/.test(cause))
       amount *= 1 - Math.min(0.8, this.player.effects.resistance.level * 0.2);
@@ -1048,6 +1115,7 @@ class Game {
       }
     const respawnXP = respawnExperience(this, this.player, preserveXP);
     const standData = this.player.standData,
+      psychic = normalizePsychic(this.player.psychic),
       achievements = achievementState(this.player),
       aquaticId = this.player.aquaticId,
       multiplayerStats=this.player.multiplayerStats;
@@ -1055,6 +1123,7 @@ class Game {
       achievements,
       aquaticId,
       xp:respawnXP,
+      ...(psychic ? { psychic, psychicId: this.player.psychicId } : {}),
     });
     this.player.multiplayerStats=multiplayerStats;
     if (standData) {
@@ -1807,6 +1876,7 @@ class Game {
       this.visualTime,
       visualActive ? dt : 0,
       this.hostileProjectiles || [],
+      psychicEnabled(this),
     );
     this.renderer.verityVisuals.sync(this,visualActive?dt:0);
     this.renderer.syncIncursion(this, this.visualTime, visualActive ? dt : 0);

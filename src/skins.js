@@ -1,4 +1,6 @@
 import { paintSkinPixel, GLOVE_STYLES } from "./skin-pixels.js";
+import { PSYCHIC_SKINS, paintPsychicSkin } from "./psychic-skins.js";
+import { importedSkinPixel } from "./wardrobe-png.js";
 export const SKINS = {
   devin: {
     name: "Devin The Hero",
@@ -112,8 +114,14 @@ export const SKINS = {
     accent: "#c6d8e6",
     style: "vergil",
   },
+  ...Object.fromEntries(Object.entries(PSYCHIC_SKINS).map(([id, skin]) => [id, { ...skin, style: id }])),
 };
-export const skinFor = (id) => SKINS[id] || SKINS.explorer;
+export const skinFor = (id) => Object.hasOwn(SKINS, id) ? SKINS[id] : SKINS.explorer;
+export function outfitPixel(skin, part, face, x, y, w, h, side) {
+  if (skin.pixels) return importedSkinPixel(skin, part, face, x, y, side);
+  if (skin.fringe) return paintPsychicSkin(skin, part, face, x, y, w);
+  return paintSkinPixel(skin, part, face, x, y, w, h, side);
+}
 // The same costume palette and hand proportions serve F5 and first person.
 // Glove distances are measured from the fingertips along the 0.6-unit F5 arm.
 const ARM_APPEARANCES = Object.fromEntries(
@@ -130,15 +138,17 @@ const ARM_APPEARANCES = Object.fromEntries(
 );
 export const armAppearanceFor = (id) =>
   ARM_APPEARANCES[id] || ARM_APPEARANCES.explorer;
+const outfitPortraits = new WeakMap();
 // The small wardrobe portraits use the exact front texels of the 3D outfit.
 export function skinPreview(id) {
-  const s = skinFor(id),
-    rects = [];
+  const s = skinFor(id);
+  if (outfitPortraits.has(s)) return outfitPortraits.get(s);
+  const rects = [];
   const part = (name, x, y, w, h, side = 1) => {
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++)
         rects.push(
-          `<rect x="${x + i}" y="${y + j}" width="1" height="1" fill="${paintSkinPixel(s, name, 5, i, j, w, h, side)}"/>`,
+          `<rect x="${x + i}" y="${y + j}" width="1" height="1" fill="${outfitPixel(s, name, 5, i, j, w, h, side)}"/>`,
         );
   };
   if (["dante", "vergil"].includes(s.style))
@@ -148,10 +158,12 @@ export function skinPreview(id) {
       );
   part("head", 4, 0, 8, 8);
   part("body", 4, 8, 8, 12);
-  part("arm", 0, 8, 4, 12, 1);
-  part("arm", 12, 8, 4, 12, -1);
+  part("arm", s.slim ? 1 : 0, 8, s.slim ? 3 : 4, 12, 1);
+  part("arm", 12, 8, s.slim ? 3 : 4, 12, -1);
   part("leg", 4, 20, 4, 12, 1);
   part("leg", 8, 20, 4, 12, -1);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="144" viewBox="0 0 16 32" shape-rendering="crispEdges" aria-label="${s.name}">${rects.join("")}</svg>`;
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="144" viewBox="0 0 16 32" shape-rendering="crispEdges"${s.pixels ? "" : ` aria-label="${s.name}"`}>${rects.join("")}</svg>`;
+  const portrait = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  outfitPortraits.set(s, portrait);
+  return portrait;
 }

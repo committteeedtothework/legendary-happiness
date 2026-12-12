@@ -1,3 +1,4 @@
+import { PSYCHIC_MOBS } from "../src/psychic-data.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { doorId, doorAt } from "../src/doors.js";
@@ -181,7 +182,7 @@ test("meshing hides enclosed faces, supports ambient occlusion, and uses smaller
   assert.ok(world.revisions.get(chunkKey(1, 1)) > 0);
 });
 test("all new wildlife have distinct body sizes and original PCM impact samples are varied and bounded", () => {
-  assert.equal(Object.keys(MOB_INFO).length, 57);
+  assert.equal(Object.keys(MOB_INFO).filter((id) => !Object.hasOwn(PSYCHIC_MOBS, id)).length, 57);
   assert.ok(MOB_INFO.chicken.height < MOB_INFO.cow.height);
   const context = {
     sampleRate: 22050,

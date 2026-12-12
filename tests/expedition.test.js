@@ -214,9 +214,9 @@ test("hostiles hurt villagers and guard melee respects solid walls while ignorin
   assert.equal(v.hp, hp);
 });
 test("skin palettes are original distinct costumes and unknown saved IDs recover to Explorer", () => {
-  assert.equal(Object.keys(SKINS).length, 11);
+  assert.equal(Object.values(SKINS).filter((skin) => !skin.collection).length, 11);
   assert.equal(skinFor("broken"), SKINS.explorer);
-  assert.equal(new Set(Object.keys(SKINS).map(skinPreview)).size, 11);
+  assert.equal(new Set(Object.keys(SKINS).filter((id) => !SKINS[id].collection).map(skinPreview)).size, 11);
   for (const id of Object.keys(SKINS))
     assert.match(decodeURIComponent(skinPreview(id)), /<svg/);
 });

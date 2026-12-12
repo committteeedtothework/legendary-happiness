@@ -56,7 +56,7 @@ async function boot(page) {
   await page.waitForFunction(() => window.dcsmcraft?.initialized);
   return { errors, external };
 }
-test("all eleven skins render in a live shared-rig preview, cycle both ways, rotate with controls/drag and retain saved selection", async ({
+test("built-in skins render in a live shared-rig preview, cycle both ways, rotate with controls/drag and retain saved selection", async ({
   page,
 }) => {
   test.setTimeout(120000);
@@ -109,13 +109,14 @@ test("all eleven skins render in a live shared-rig preview, cycle both ways, rot
     expect(state.geometries).toBeLessThanOrEqual(21);
     await page.screenshot({ path: `${out}/${id}-menu.png` });
   }
-  // Vergil is last: next wraps to Devin, previous returns to Vergil.
+  const last = Object.keys(SKINS).at(-1);
+  const lastName = SKINS[last].name;
   await page.getByRole("button", { name: "Next skin", exact: true }).click();
   await expect(page.locator("#skin-name")).toHaveText("Devin The Hero");
   await page
     .getByRole("button", { name: "Previous skin", exact: true })
     .click();
-  await expect(page.locator("#skin-name")).toHaveText("Vergil");
+  await expect(page.locator("#skin-name")).toHaveText(lastName);
   const angle = await page.evaluate(() => dcsmcraft.ui.skinPreview.yaw);
   await page
     .getByRole("button", { name: "Turn preview right", exact: true })
@@ -139,11 +140,11 @@ test("all eleven skins render in a live shared-rig preview, cycle both ways, rot
   expect(
     await page.evaluate(() => dcsmcraft.ui.skinPreview.yaw),
   ).toBeGreaterThan(angle + 0.5);
-  await page.locator("[data-skin=vergil]").focus();
+  await page.locator(`[data-skin=${last}]`).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator("#skin-name")).toHaveText("Devin The Hero");
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#skin-name")).toHaveText("Vergil");
+  await expect(page.locator("#skin-name")).toHaveText(lastName);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   expect(
     await page.evaluate(() => ({
@@ -155,11 +156,11 @@ test("all eleven skins render in a live shared-rig preview, cycle both ways, rot
   await page.reload();
   await page.waitForFunction(() => window.dcsmcraft?.initialized);
   await page.locator("[data-action=skins]").click();
-  await expect(page.locator("[data-skin=vergil]")).toHaveAttribute(
+  await expect(page.locator(`[data-skin=${last}]`)).toHaveAttribute(
     "aria-pressed",
     "true",
   );
-  await expect(page.locator("#skin-name")).toHaveText("Vergil");
+  await expect(page.locator("#skin-name")).toHaveText(lastName);
   expect(original).toBeTruthy();
   expect(evidence.errors).toEqual([]);
   expect(evidence.external).toEqual([]);

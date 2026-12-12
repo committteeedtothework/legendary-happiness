@@ -1,3 +1,4 @@
+import { PSYCHIC_MOBS } from "./psychic-data.js";
 import {appendEraBlocks,appendEraContent} from "./era-data.js";
 import {appendTimeBlocks,appendTimeItems} from "./time-machine-data.js";
 import {appendVillageTrades} from "./village-jobs.js";
@@ -12,7 +13,7 @@ import {
   appendAquaticItems,
   appendAquaticMobs,
 } from "./aquatic-data.js";
-export const VERSION = "2.38.1";
+export const VERSION = "2.39.0-preview.1";
 export const GENERATION_VERSION = 16;
 export const REFERENCE =
   "Java Edition 26.3 (content); custom survival mechanics";
@@ -1280,3 +1281,5 @@ ITEMS.enderman_spawn_egg.creativeOnly=true;
 appendTimeItems({ITEMS,CREATIVE_ITEMS,shaped});
 
 appendEraContent({ITEMS,CREATIVE_ITEMS,RECIPES,SMELTS,FUELS,MOB_INFO,HOSTILE_TYPES});
+Object.assign(MOB_INFO, PSYCHIC_MOBS);
+for (const type of Object.keys(PSYCHIC_MOBS)) HOSTILE_TYPES.add(type);

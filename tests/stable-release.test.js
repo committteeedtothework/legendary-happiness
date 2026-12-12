@@ -210,10 +210,10 @@ test("remote appearances validate finite positions, known outfits, items and arm
   assert.equal(cleanPose({ ...p, skin: "<script>" }).skin, "explorer");
 });
 test("eleven distinct original wardrobe previews include a smirking tunic hero", () => {
-  assert.equal(Object.keys(SKINS).length, 11);
+  assert.equal(Object.values(SKINS).filter((skin) => !skin.collection).length, 11);
   assert.equal(SKINS.devin.name, "Devin The Hero");
   assert.equal(SKINS.devin.style, "devin");
-  assert.equal(new Set(Object.keys(SKINS).map(skinPreview)).size, 11);
+  assert.equal(new Set(Object.keys(SKINS).filter((id) => !SKINS[id].collection).map(skinPreview)).size, 11);
   assert.match(
     decodeURIComponent(skinPreview("devin")),
     /shape-rendering="crispEdges"/,

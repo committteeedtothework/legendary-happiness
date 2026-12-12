@@ -1,8 +1,7 @@
-import { paintSkinPixel } from "./skin-pixels.js";
 // Original pixel artwork, painted onto square body surfaces rather than raised
 // boxes. A face strip keeps the same texel density on every side of each part.
 import * as THREE from "three";
-import { skinFor } from "./skins.js";
+import { skinFor, outfitPixel } from "./skins.js";
 import { faceTexture, faceBoxGeometry } from "./pixel-surfaces.js";
 const cache = new Map();
 const dimensions = {
@@ -14,10 +13,10 @@ const dimensions = {
 export function skinPartTexture(id, part, side = 1, cover = {}) {
   const s = skinFor(id),
     canonical = ["sleeve", "hand"].includes(part) ? "arm" : part;
-  const key = `${s.style}:${canonical}:${side}:${!!cover.leggings}:${!!cover.boots}`;
+  const key = `${s.style}:${canonical}:${side}:${!!cover.leggings}:${!!cover.boots}:${!!s.slim}`;
   if (cache.has(key)) return cache.get(key);
   const map = faceTexture(
-    dimensions[canonical],
+    s.slim && canonical === "arm" ? [3, 12, 4] : dimensions[canonical],
     (face, x, y, w, h) => {
       if (canonical === "leg") {
         if ((face === 2 && cover.leggings) || (face === 3 && cover.boots))
@@ -29,7 +28,7 @@ export function skinPartTexture(id, part, side = 1, cover = {}) {
         )
           return null;
       }
-      return paintSkinPixel(s, canonical, face, x, y, w, h, side);
+      return outfitPixel(s, canonical, face, x, y, w, h, side);
     },
     { skin: s.style, part: canonical, side, cover: { ...cover } },
   );

@@ -5,6 +5,8 @@ import { activeTrial, endTitanTrial } from "./rift-trial.js";
 import { palmContexts } from "./devils-palm.js";
 import { invalidatePalm } from "./palm-terrain.js";
 import { INFERNAL_KINDS } from "./infernal-world.js";
+import { PSYCHIC_MOBS } from "./psychic-data.js";
+import { activePsychicBoss, endPsychicBoss } from "./psychic-world.js";
 const alive = (e) => e.hp > 0;
 const entities = (g) => g.entities || [];
 const record = (g, key) => g.world?.settlements?.[key];
@@ -116,6 +118,9 @@ function activePalm(g) {
   return sites.find((s) => s.id === trial?.site) || nearest(g, sites);
 }
 export const ENCOUNTER_ENDINGS = {
+  ...Object.fromEntries(Object.entries(PSYCHIC_MOBS).filter(([, spec]) => spec.boss).map(([type]) => [
+    type, { isActive: (g) => !!activePsychicBoss(g, type), end: (g) => endPsychicBoss(g, type) },
+  ])),
   giganto: titanEnding("giganto"),
   wyvern: titanEnding("wyvern"),
   biolizard: {

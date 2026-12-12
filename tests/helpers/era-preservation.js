@@ -1,3 +1,4 @@
+import { psychicAuthorized } from "./psychic-authorized.js";
 import { gamePolishAuthorized } from "./game-polish-authorized.js";
 import { terrainStreamingAuthorized } from "./terrain-streaming-authorized.js";
 import { renderClarityAuthorized } from "./render-clarity-authorized.js";
@@ -41,6 +42,7 @@ export const eraAuthorized = new Set([
  ...heavenAuthorized,
  ...terrainStreamingAuthorized,
  ...renderClarityAuthorized,
+ ...psychicAuthorized,
  "src/item-model-icons.js",
  "src/item-shapes.js",
   "src/java-item-motion.js",

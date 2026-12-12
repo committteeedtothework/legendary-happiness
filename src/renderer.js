@@ -1,3 +1,6 @@
+import { PsychicVisuals, psychicSkin, posePsychicRig } from "./psychic-visuals.js";
+import { psychicEnabled } from "./psychic-state.js";
+import { PSYCHIC_MOBS } from "./psychic-data.js";
 import {HeavenVisuals} from "./heaven-visuals.js";
 import {animateEraModel} from "./era-models.js";
 import {VerityVisuals} from './verity-visuals.js';
@@ -126,6 +129,7 @@ export class Renderer {
     this.endVisuals = new EndVisuals(this.scene);
     this.heavenVisuals = new HeavenVisuals(this.scene);
     this.verityVisuals = new VerityVisuals(this);
+    this.psychicVisuals = new PsychicVisuals(this.scene);
     this.appliedPack = settings.texturePack;
     this.material = new THREE.MeshLambertMaterial({
       map: this.atlas.texture,
@@ -857,9 +861,11 @@ export class Renderer {
     this.mobMeshes.set(entity.id, model);
     return model;
   }
-  syncEntities(entities, drops, time, dt = 1 / 60, projectiles = []) {
+  syncEntities(entities, drops, time, dt = 1 / 60, projectiles = [], psychicContent = true) {
     const living = new Set();
     for (const e of entities) {
+      const psychic = PSYCHIC_MOBS[e.type];
+      if (psychic && !psychicContent) continue;
       living.add(e.id);
       const range = ["dragoon","end_crystal"].includes(e.type)?240:Math.min(
         192,
@@ -961,6 +967,22 @@ export class Renderer {
         arm.rotation.z = (i ? -1 : 1) * attack * 0.18;
         if (e.castTicks > 0) arm.rotation.x = -0.6 - Math.sin(time * 9) * 0.05;
       });
+      if (psychic && animateCreature) {
+        const windup = e.psiWindup > 0;
+        if (u.arms?.length) {
+          const raise = windup ? Math.min(1, (28 - e.psiWindup) / 12) : e.psiGuard ? .8 : 0;
+          u.arms.forEach((arm, index) => {
+            const mirrored = index ? -1 : 1;
+            arm.rotation.x = -.06 - raise * (psychic.behavior === "mogami" ? 1.1 : 1.65);
+            arm.rotation.z = mirrored * (.07 + raise * (e.psiGuard ? .46 : .74));
+            if (u.forearms?.[index]) u.forearms[index].rotation.x = -raise * .52;
+          });
+        } else {
+          const coil = windup ? 1 - e.psiWindup / 28 : Math.sin(time * 3.8) * .06;
+          m.scale.set(1 + coil * .13, 1 - coil * .13, 1 + coil * .13);
+          m.rotation.x = coil * -.12;
+        }
+      }
       m.visible =
         e.hp > 0 &&
         Math.hypot(e.x - this.camera.position.x, e.z - this.camera.position.z) <
@@ -1305,7 +1327,7 @@ export class Renderer {
           const shaft = new THREE.Mesh(
             new THREE.BoxGeometry(0.035, 0.035, 0.55),
             new THREE.MeshLambertMaterial({
-              color: q.orbBullet ? "#ffe595" : q.arcane ? "#79ebf8" : "#a58a5f",
+              color: q.psychic ? "#dba3ff" : q.orbBullet ? "#ffe595" : q.arcane ? "#79ebf8" : "#a58a5f",
               emissive: q.orbBullet
                 ? "#da7b23"
                 : q.arcane
@@ -1427,6 +1449,7 @@ export class Renderer {
     game = null,
   }) {
     if(this.world?.dimension === "heaven")time=6000;
+    const psychic = game && playing && psychicEnabled(game) ? player.psychic : null;
     const frameDt = Math.min(
       0.1,
       Math.max(0, this.lastTime ? elapsed - this.lastTime : 0.016),
@@ -1683,8 +1706,9 @@ export class Renderer {
         transformedModel.visible =
           !!cameraMode && this.cameraDistance > 1.1 && player.health > 0;
       if (cameraMode) {
+        const skin = psychicSkin(this.settings.skin, psychic);
         const signature = JSON.stringify([
-          this.settings.skin,
+          skin,
           equipment.map((s) => s?.id),
           this.heldId,
           this.appliedPack,
@@ -1693,7 +1717,7 @@ export class Renderer {
           const previousPlayerModel = this.playerModel;
           if (this.playerModel) this.disposeObject(this.playerModel);
           this.playerModel = createPlayerModel(
-            this.settings.skin,
+            skin,
             equipment,
             this.heldId,
             this.atlas,
@@ -1750,6 +1774,7 @@ export class Renderer {
             held: game?.inventory.held,
           },
         );
+        if (psychic) posePsychicRig(this.playerModel, psychic, elapsed);
         this.setThirdOffhand(game?.inventory.offhand?.[0]);
         if(player.shieldRaised&&player.shieldHand==="off"&&this.playerModel.userData.offhandItem)this.playerModel.userData.arms[0].rotation.x=-.85;
         if (player.riptide?.ticks > 0)
@@ -1794,6 +1819,7 @@ export class Renderer {
     this.modelIcons.setAtlas(this.atlas);
     this.modelIcons.pump();
     this.heavenVisuals.update(game,this.camera,elapsed);
+    this.psychicVisuals.update(game, position, elapsed);
     this.gl.info.reset();
     this.gl.autoClear = true;
     if(game?.verity)this.verityVisuals.compose(game,frameDt);
@@ -1819,6 +1845,11 @@ export class Renderer {
         -0.72 + pose.z + (itemOnly ? ITEM_REST_OFFSET.z : 0),
       );
       this.handGroup.rotation.set(pose.rx, pose.ry, pose.rz);
+      if (psychic?.gesture || psychic?.charge || psychic?.guard) {
+        const weight = Math.max((psychic.gesture || 0) / 16, (psychic.charge || 0) / 28, psychic.guard ? .5 : 0);
+        this.handGroup.position.y += .12 * weight;
+        this.handGroup.rotation.z -= .14 * weight;
+      }
       const kick = pistolRecoil(this.pistolKick).kick;
       const pistols = this.heldId === "matthew_dual_pistols";
       if (pistols) {

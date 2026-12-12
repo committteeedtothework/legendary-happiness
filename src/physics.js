@@ -1,3 +1,4 @@
+import { normalizePsychic, psychicEnabled } from "./psychic-state.js";
 import { touchMovement } from "./touch-data.js";
 import { blockParts } from "./block-shapes.js";
 import { updateRidingHorse } from "./aquatic-mount.js";
@@ -183,6 +184,7 @@ export function createPlayer(spawn, saved = {}) {
     fallStart: spawn.y,
     hurt: 0,
     ...saved,
+    ...(saved.psychic ? { psychic: normalizePsychic(saved.psychic) } : {}),
   };
 }
 export function updatePlayer(game, keys, dt) {
@@ -228,7 +230,13 @@ export function updatePlayer(game, keys, dt) {
       Math.floor(p.y + playerEye(p)) +
         fluidSurfaceHeight(w, p.x, p.y + playerEye(p), p.z, head);
   const wantsCrouch = keys.has("ShiftLeft") || keys.has("ShiftRight");
-  p.crouching = !p.flying && wantsCrouch;
+  const psychicFlight = !!p.psychic?.flight && p.psychic.energy > .5 && psychicEnabled(game) &&
+    !p.inWater && !p.inLava && !p.boatId && !p.horseId && !p.riftGrip &&
+    !["arrival", "dance", "bow"].includes(p.verityDance?.phase) &&
+    !(p.standData?.awakeningUntil > (game.tickCount || 0));
+  const flying = p.flying || psychicFlight;
+
+  p.crouching = !flying && wantsCrouch;
   if (
     !p.crouching &&
     !p.swimming &&
@@ -267,14 +275,14 @@ export function updatePlayer(game, keys, dt) {
       ((keys.has("ControlLeft") || keys.has("ControlRight")) && f > 0))
   );
   p.swimming = !!(
-    (p.inWater && p.sprinting && !p.flying && !p.crouching) ||
-    (p.swimming && !p.flying && collides(w, p, 1.8, 0.6))
+    (p.inWater && p.sprinting && !flying && !p.crouching) ||
+    (p.swimming && !flying && collides(w, p, 1.8, 0.6))
   );
   if (length && (!pad || length > 1)) {
     f /= length;
     s /= length;
   }
-  let speed = p.flying
+  let speed = flying
     ? p.sprinting
       ? 21.78
       : 10.89
@@ -291,6 +299,8 @@ export function updatePlayer(game, keys, dt) {
           : p.sprinting
             ? 5.612
             : 4.317;
+  if (psychicFlight && !p.flying) speed *= .8;
+  if (p.psychic?.reinforce && psychicEnabled(game)) speed *= 1.2;
   if (p.effects?.slowness)
     speed *= Math.max(0.1, 1 - p.effects.slowness.level * 0.15);
   if (w.get(p.x, p.y - 0.1, p.z) === B.soul_sand) speed *= 0.4;
@@ -303,7 +313,7 @@ export function updatePlayer(game, keys, dt) {
     speed *= 0.5;
     p.runicSlow = Math.max(0, p.runicSlow - dt * 20);
   }
-  p.gliding=!!(!p.flying&&!p.onGround&&!p.inWater&&!p.inLava&&game.inventory?.equipment?.[1]?.id==="elytra"&&(game.inventory.equipment[1].durability??432)>1&&keys.has("Space")&&p.vy<1);
+  p.gliding=!!(!flying&&!p.onGround&&!p.inWater&&!p.inLava&&game.inventory?.equipment?.[1]?.id==="elytra"&&(game.inventory.equipment[1].durability??432)>1&&keys.has("Space")&&p.vy<1);
   if(p.gliding){speed=14+Math.max(0,-Math.sin(p.pitch))*12;p.glideWear=(p.glideWear||0)+dt;if(p.glideWear>=1-1e-8&&!creative){const wings=game.inventory.equipment[1];wings.durability=Math.max(1,(wings.durability??432)-1);p.glideWear-=1;}}
   if(p.gliding){f=1;s*=.3;}
   const tx = (-Math.sin(p.yaw) * f + Math.cos(p.yaw) * s) * speed,
@@ -321,13 +331,14 @@ export function updatePlayer(game, keys, dt) {
     );
   p.vx += (tx - p.vx) * accel;
   p.vz += (tz - p.vz) * accel;
-  if (p.inWater && !p.flying) {
+  if (p.inWater && !flying) {
     const [cx, cz] = fluidCurrent(w, p.x, p.y + 0.4, p.z);
     p.vx += cx * 4 * dt;
     p.vz += cz * 4 * dt;
   }
-  if (p.flying) {
-    p.vy = ((keys.has("Space") ? 1 : 0) - (wantsCrouch ? 1 : 0)) * 7;
+  if (flying) {
+    const rise = ((keys.has("Space") ? 1 : 0) - (wantsCrouch ? 1 : 0)) * 7;
+    p.vy = psychicFlight && !p.flying ? p.vy + (rise - p.vy) * (1 - Math.exp(-12 * dt)) : rise;
   } else if (p.inWater || p.inLava) {
     p.vy = Math.max(-3, p.vy - 7 * dt);
     if (p.swimming)
@@ -347,7 +358,7 @@ export function updatePlayer(game, keys, dt) {
   }
   if (
     (BLOCKS[feet]?.shape === "ladder" || BLOCKS[head]?.shape === "ladder") &&
-    !p.flying
+    !flying
   ) {
     p.vy =
       keys.has("Space") || f > 0 ? 2.4 : p.crouching ? 0 : Math.max(-3, p.vy);
@@ -383,14 +394,14 @@ export function updatePlayer(game, keys, dt) {
       dz,
       playerHeight(p),
       p.standData?.transformed ? 0.9 : 0.6,
-      p.flying || p.swimming || p.riptide ? 0 : 1,
+      flying || p.swimming || p.riptide ? 0 : 1,
     );
   if (p.sprinting && Math.hypot(p.x - prevX, p.z - prevZ) < 0.00001) {
     game.sprintInput?.stop();
     p.sprinting = false;
   }
   if (p.y > p.fallStart) p.fallStart = p.y;
-  if (p.flying || p.inWater || p.inLava) p.fallStart = p.y;
+  if (flying || p.inWater || p.inLava) p.fallStart = p.y;
   if (landed) {
     // Collision bisection can leave the feet a few microunits below a face.
     // Ignore that numerical error before rounding to whole damage points.

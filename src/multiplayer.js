@@ -1,3 +1,7 @@
+import { usePsychicAction } from "./psychic-combat.js";
+import { psychicVisual, psychicEnabled } from "./psychic-state.js";
+import { psychicSkin, posePsychicRig } from "./psychic-visuals.js";
+import { startPsychicCase, endPsychicCase } from "./psychic-world.js";
 import {danceLocked,scoreVerityStep,cleanDanceVisual} from './verity-simulation.js';
 import {poseVerityDancer,clearVerityDancer} from './verity-visuals.js';
 import {sendRealmFrames} from "./multiplayer-realms-network.js";
@@ -162,7 +166,8 @@ export function cleanPose(p) {
     onGround: p.onGround === undefined ? true : !!p.onGround,
     vy: Number.isFinite(p.vy) ? Math.max(-100, Math.min(100, p.vy)) : 0,
     stand: cleanStandVisual(p.standData || p.stand),
-    skin: SKINS[p.skin] ? p.skin : "explorer",
+    skin: Object.hasOwn(SKINS, p.skin) ? p.skin : "explorer",
+    ...(p.psychic ? { psychic: psychicVisual(p.psychic) } : {}),
     held: ITEMS[p.held] ? p.held : null,
     equipment: Array.from({ length: 4 }, (_, i) =>
       ITEMS[p.equipment?.[i]]?.armorSlot === i ? p.equipment[i] : null,
@@ -521,6 +526,7 @@ export class Multiplayer {
     delete p.dimension;
     delete p.health;delete p.multiplayerAway;
     delete p.visualAction;
+    delete p.psychic;
     delete p.stand; // Creative clients cannot assign ownership or transformations.
     Object.assign(peer.player, p);
     peer.skin = p.skin;
@@ -540,6 +546,7 @@ export class Multiplayer {
     if(danceLocked(busy?.player)&&m.kind!=='close'){
       if(Number.isSafeInteger(m.seq)&&m.seq>busy.lastSeq){busy.lastSeq=m.seq;this.send({type:'ack',to:m.id,seq:m.seq,ok:false});}return;
     }
+    if (m.kind === "stand" && m.payload?.system === "psychic") return this.executePsychic(m);
     if (m.kind === "stand") return this.executeStand(m);
     if (this.game.mode === "survival" || ["inventory","menu","close","trade","enchant","use","style"].includes(m.kind)) return this.executeSurvival(m);
     const peer = this.peers.get(m.id),
@@ -748,7 +755,7 @@ export class Multiplayer {
     peer.player.flying = false;
     peer.inventory.selected = clean.selected;
     peer.context.sprintInput.latched = clean.sprinting;
-    peer.skin = SKINS[input.skin] ? input.skin : "explorer";
+    peer.skin = Object.hasOwn(SKINS, input.skin) ? input.skin : "explorer";
     peer.held = peer.inventory.held?.id;
     peer.equipment = peer.inventory.equipment.map((s) => s?.id);
   }
@@ -775,6 +782,7 @@ export class Multiplayer {
       state: {
         realmEpoch:peer.realmEpoch,
         standAnnouncement: peer.standAnnouncement,
+        psychicCue: peer.psychicCue,
         player: peer.player,
         inventory: peer.inventory.export(),
         spawn: peer.spawn,
@@ -793,6 +801,7 @@ export class Multiplayer {
       },
     });
     peer.standAnnouncement = null;
+    peer.psychicCue = null;
     peer.teleport = false;
     peer.openMenu = false;
     peer.closeMenu = false;
@@ -804,6 +813,15 @@ export class Multiplayer {
     if(s.titanRecords)this.arena.records=s.titanRecords;
     syncAchievements(g,s.player.achievements);
     g.player.standData = s.player.standData || null;
+    const priorPsychic = g.player.psychic;
+    g.player.psychic = s.player.psychic?.version === 1 ? s.player.psychic : undefined;
+    if (s.psychicCue) g.psychicSound?.(s.psychicCue);
+    if (g.ui.screen === "psychic" && (
+      priorPsychic?.discipline !== g.player.psychic?.discipline ||
+      priorPsychic?.selected !== g.player.psychic?.selected ||
+      priorPsychic?.stage !== g.player.psychic?.stage ||
+      priorPsychic?.mission !== g.player.psychic?.mission
+    )) g.ui.psychicMenu();
     g.player.verityDance=s.player.verityDance||null;
     if (s.standAnnouncement) {
       g.ui.announce(s.standAnnouncement.title, s.standAnnouncement.text);
@@ -893,6 +911,31 @@ export class Multiplayer {
     }
     g.ui.updateHotbar();
     g.ui.updateHUD();
+  }
+  executePsychic(m) {
+    const peer = this.peers.get(m.id);
+    if (!peer || !Number.isSafeInteger(m.seq) || m.seq <= peer.lastSeq) return;
+    peer.lastSeq = m.seq;
+    const action = m.payload?.action, id = m.payload?.id;
+    const now = performance.now();
+    if (!["consult", "discipline", "select", "press", "release", "quick", "cancel",
+      "suppress", "borrowed", "case", "end-case"].includes(action) ||
+      now - peer.lastPose > 2000 || !psychicEnabled(peer.context)) {
+      this.send({ type: "ack", to: peer.id, seq: m.seq, ok: false });
+      return;
+    }
+    const timing = peer.psychicCommands ||= Object.create(null);
+    if ((timing[action] ?? -Infinity) > now - 85) {
+      this.send({ type: "ack", to: peer.id, seq: m.seq, ok: false });
+      return;
+    }
+    timing[action] = now;
+    peer.feedback = "";
+    const ok = action === "case" ? startPsychicCase(peer.context)
+      : action === "end-case" ? endPsychicCase(peer.context)
+      : usePsychicAction(peer.context, { action, id }, damageEntity);
+    this.send({ type: "ack", to: peer.id, seq: m.seq, ok, message: peer.feedback });
+    this.sendPrivate(peer);
   }
   executeStand(m) {
     const peer = this.peers.get(m.id);
@@ -1090,12 +1133,13 @@ export class Multiplayer {
   command(kind, payload = {}) {
     if (!this.connected || !this.sessionReady) return false;
     const now = performance.now();
+    const psychic = kind === "stand" && payload.system === "psychic";
     if (
-      !["inventory", "menu", "close", "respawn"].includes(kind) &&
+      !psychic && !["inventory", "menu", "close", "respawn"].includes(kind) &&
       now - (this.lastCommand || 0) < (["attack","offhand-use","release-use","swap-hands"].includes(kind)?35:170)
     )
       return false;
-    if (!["inventory", "menu", "close", "respawn"].includes(kind))
+    if (!psychic && !["inventory", "menu", "close", "respawn"].includes(kind))
       this.lastCommand = now;
     if (kind!=='verity'&&this.game.mode === "survival") this.sendInput();
     else this.send({ type: "pose",realmEpoch:this.realmEpoch, pose: cleanPose(poseFor(this.game)) });
@@ -1117,7 +1161,7 @@ export class Multiplayer {
         this.game.player.matthewHand ? "silver" : "black",
       );
     }
-    this.game.renderer.action(
+    if (!psychic) this.game.renderer.action(
       kind === "pistol"
         ? "fire"
         : kind === "break"
@@ -1328,8 +1372,9 @@ export class Multiplayer {
       const clean = cleanPose(p);
       if (!clean) continue;
       seen.add(p.id);
+      const skin = psychicSkin(clean.skin, clean.psychic);
       const signature = JSON.stringify([
-        clean.skin,
+        skin,
         clean.held,
         clean.equipment,
         g.renderer.appliedPack,
@@ -1338,7 +1383,7 @@ export class Multiplayer {
       if (!entry || entry.signature !== signature) {
         if (entry) g.renderer.disposeObject(entry.model);
         const model = createPlayerModel(
-          clean.skin,
+          skin,
           clean.equipment.map((id) => (id ? makeStack(id) : null)),
           clean.held,
           g.renderer.atlas,
@@ -1392,6 +1437,7 @@ export class Multiplayer {
       const a=entry.action;if(a){a.age+=dt;if(a.age>=a.duration)entry.action=null;}
       const visual=entry.action;
       animatePlayerModel(m, clean, dt, d > 0.025, visual?Math.sin(Math.PI*visual.age/visual.duration):0,visual?.kind||"attack",visual?.kind==='fire'?Math.max(0,.18-visual.age):0,g.settings.particles!=="minimal",visual,{time:g.elapsed,matthewHand:clean.stand?.hand});
+      if (clean.psychic) posePsychicRig(m, clean.psychic, g.elapsed);
       if(clean.verityDance){const d=clean.verityDance;if(entry.danceSource!==d.time||entry.dancePhase!==d.phase){entry.danceSource=d.time;entry.dancePhase=d.phase;entry.danceTime=d.time;}else entry.danceTime=Math.min(d.time+.13,entry.danceTime+dt);poseVerityDancer(m,{...d,time:entry.danceTime},dt);}else clearVerityDancer(m);
       animateMagic(
         m,

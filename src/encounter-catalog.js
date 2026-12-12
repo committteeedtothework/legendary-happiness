@@ -17,8 +17,19 @@ import { nearbyEndCities, tickEndCities } from "./end-cities.js";
 import { ensurePalm, seekPalmSite, addPalmSite } from "./devils-palm.js";
 import { findCaveFloor } from "./cave-life.js";
 
+import { PSYCHIC_MOBS } from "./psychic-data.js";
+import { psychicPracticeUnavailable, summonPsychicPractice } from "./psychic-world.js";
+
 // Add each new encounter here. The menu and dispatch share these definitions.
 export const ENCOUNTERS = [
+  ...Object.entries(PSYCHIC_MOBS).filter(([, spec]) => spec.boss).map(([type, spec]) => ({
+    id: type,
+    name: spec.name,
+    dimension: "overworld",
+    description: "Practice this psychic boss in Creative.",
+    unavailable: (g) => psychicPracticeUnavailable(g, type),
+    summon: (g) => summonPsychicPractice(g, type),
+  })),
   {
     id: "biolizard",
     name: "Biolizard · Shadow",

@@ -144,7 +144,7 @@ test("all eleven skins keep exact body/limb geometry and share a continuous twel
 });
 test("skin texels and miniature portraits use identical original face/outfit pixels, correct mirrored side hairlines and bounded palettes instead of noisy white arm maps", () => {
   const hashes = new Set();
-  for (const id of Object.keys(SKINS)) {
+  for (const id of Object.keys(SKINS).filter((id) => !SKINS[id].collection)) {
     const s = skinFor(id),
       t = skinPartTexture(id, "head"),
       svg = decodeURIComponent(skinPreview(id));

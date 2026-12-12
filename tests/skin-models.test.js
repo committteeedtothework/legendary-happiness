@@ -16,7 +16,7 @@ const size = (m) => {
   return m.geometry.boundingBox.getSize(new THREE.Vector3()).toArray();
 };
 test("all eleven costumes share classic 32-pixel proportions, contact at shoulders/hips and a 1.8-unit silhouette", () => {
-  assert.equal(Object.keys(SKINS).length, 11);
+  assert.equal(Object.values(SKINS).filter((skin) => !skin.collection).length, 11);
   for (const id of Object.keys(SKINS)) {
     const m = createPlayerModel(id),
       u = m.userData;
@@ -42,7 +42,7 @@ test("all eleven costumes share classic 32-pixel proportions, contact at shoulde
 test("every skin has distinct original pixel faces/costumes; all six face UVs stay within their own nearest-filtered strip", () => {
   const heads = new Set(),
     bodies = new Set();
-  for (const id of Object.keys(SKINS)) {
+  for (const id of Object.keys(SKINS).filter((id) => !SKINS[id].collection)) {
     const m = createPlayerModel(id);
     for (const [part, set] of [
       ["head", heads],

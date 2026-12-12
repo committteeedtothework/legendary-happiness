@@ -84,22 +84,23 @@ export function createPlayerModel(skinId, equipment = [], held, atlas) {
   });
   const body = textured(rig, PLAYER_PROPORTIONS.body, [0, 1.0125, 0], "body");
   const forearms = [];
+  const armWidth = s.slim ? 0.16875 : 0.225;
   const arms = [-1, 1].map((side) => {
-    const arm = joint(side * 0.3375, 1.35);
-    textured(arm, [0.225, 0.3, 0.225], [0, -0.15, 0], "sleeve", side, [
+    const arm = joint(side * (0.225 + armWidth / 2), 1.35);
+    textured(arm, [armWidth, 0.3, 0.225], [0, -0.15, 0], "sleeve", side, [
       0,
       16 / 3,
     ]);
     const elbow = new THREE.Group();
     elbow.position.y = -0.3;
     arm.add(elbow);
-    textured(elbow, [0.225, 0.195, 0.225], [0, -0.0975, 0], "sleeve", side, [
+    textured(elbow, [armWidth, 0.195, 0.225], [0, -0.0975, 0], "sleeve", side, [
       16 / 3,
       8.8,
     ]);
     textured(
       elbow,
-      [0.225, 0.18, 0.225],
+      [armWidth, 0.18, 0.225],
       [0, -0.285, 0],
       "hand",
       side,

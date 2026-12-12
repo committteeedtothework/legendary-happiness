@@ -1,3 +1,6 @@
+import { tickPsychicEncounters } from "./psychic-world.js";
+import { psychicDamage, normalizePsychic } from "./psychic-state.js";
+import { tickPsychic } from "./psychic-combat.js";
 import {danceLocked} from './verity-simulation.js';
 import {recordPeerAction} from "./multiplayer-animation.js";
 import {updateTrickster} from "./matthew.js";
@@ -12,7 +15,7 @@ import { Inventory } from "./inventory.js";
 import { createPlayer, updatePlayer, collides } from "./physics.js";
 import { miningTicks } from "./inventory.js";
 import { reduceDamage } from "./equipment.js";
-import { tickPlayerSurvival, dropItem } from "./simulation.js";
+import { tickPlayerSurvival, dropItem, damageEntity } from "./simulation.js";
 import { tickWeatherDamage } from "./weather.js";
 import { cloneState } from "./compat.js";
 
@@ -101,6 +104,8 @@ export function damagePeer(session, peer, amount, cause, force = false, source =
   if (blocksFallDamage(session.game, cause, force)) return;
   amount=shieldMelee(ctx,amount,cause,source);
   if(amount<=0)return;
+  amount = psychicDamage(ctx, amount, cause, source, force);
+  if (amount <= 0) return;
   p.health = Math.max(
     0,
     p.health -
@@ -265,6 +270,8 @@ export function tickPeer(session, peer) {
   if(peer.player.multiplayerAway)return;
   session.sharedRealm?.tickPeerTravel(peer);
   g=session.gameFor?.(peer)||g;
+  tickPsychic(ctx, damageEntity);
+  tickPsychicEncounters(ctx);
   if(g.mode==='creative')return;
   tickPlayerSurvival(ctx);
   tickWeatherDamage(ctx);
@@ -306,6 +313,7 @@ export function respawnPeer(session, peer) {
       break;
     }
   const standData = peer.player.standData,
+    psychic = normalizePsychic(peer.player.psychic),
     achievements = achievementState(peer.player),
     aquaticId = peer.player.aquaticId,
     multiplayerStats=peer.player.multiplayerStats;
@@ -313,6 +321,7 @@ export function respawnPeer(session, peer) {
     achievements,
     aquaticId,
     xp: respawnExperience(g, peer.player),
+    ...(psychic ? { psychic, psychicId: peer.player.psychicId } : {}),
   });
   peer.player.multiplayerStats=multiplayerStats;
   if (standData) {

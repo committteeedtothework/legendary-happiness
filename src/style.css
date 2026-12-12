@@ -5168,3 +5168,58 @@ input[type="range"]::-moz-range-thumb {
 .encounter-list p { flex: 1; }
 
 .world-browser-controls{display:flex;gap:10px;margin:14px 0;flex-wrap:wrap}.world-browser-controls input{flex:1;min-width:160px}.world-browser-controls select{flex:0 1 190px;min-width:130px}
+
+.wardrobe-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 8px;
+}
+.wardrobe-filters > * { flex: 1 1 110px; min-width: 0; }
+.wardrobe-list.wardrobe-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  max-height: min(40vh, 340px);
+  overflow: auto;
+  gap: 6px;
+}
+.wardrobe-cards .wardrobe-choice {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  min-height: 93px;
+  overflow-wrap: anywhere;
+}
+.wardrobe-choice img { width: 34px; height: 49px; object-fit: contain; image-rendering: pixelated; }
+.wardrobe-picker > label { display: block; margin-top: 8px; }
+
+.psi-office { width: min(740px, 94vw); }
+.psi-office > section { margin-block: 12px; }
+.psi-office .psi-grid, .psi-office .psi-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 6px; }
+.psi-office .psi-grid button { min-height: 40px; }
+.psi-office .psi-grid small { display: block; font: 12px/1.3 system-ui, sans-serif; margin-top: 3px; }
+.psi-case > button, .psi-office section > button { margin: 3px; }
+.psi-options { padding: 8px 0; }
+.psi-options label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#psychic-hud {
+  position: absolute;
+  left: 50%;
+  bottom: min(158px, 25vh);
+  width: min(292px, 80vw);
+  transform: translateX(-50%);
+  padding: 7px 10px;
+  border: 1px solid var(--psi);
+  color: #eee9ff;
+  background: #151124dd;
+  font: 12px/1.2 system-ui, sans-serif;
+  pointer-events: none;
+}
+#psychic-hud .psi-meter { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+#psychic-hud progress { display: block; width: 100%; height: 7px; margin: 4px 0; accent-color: var(--psi); }
+#psychic-hud strong { color: var(--psi); }
+#psychic-hud.psychic-awakened strong { font-family: DCSMPixel, monospace; font-size: 16px; }
+.psi-boss { position: fixed; bottom: calc(100% + 18px); text-align: center; width: calc(100% - 20px); padding: 5px; background: #171017d9; }
+
+#psychic-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse, transparent 25%, #ad82f2 100%); }
+@media (prefers-reduced-motion: reduce) { #psychic-flash { display: none; } }

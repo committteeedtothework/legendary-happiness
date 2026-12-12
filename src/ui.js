@@ -1,3 +1,5 @@
+import { psychicMenuContent, updatePsychicHUD } from "./psychic-ui.js";
+import { psychicBindings } from "./psychic-state.js";
 import { decodeWorldBackup, encodeWorldBackup } from "./world-backup.js";
 import { ENCOUNTERS, encounterUnavailable, summonEncounter, encounterEndUnavailable, endEncounter } from "./encounter-catalog.js";
 import { browseWorlds } from "./world-browser.js";
@@ -34,7 +36,8 @@ import { relayURL } from "./multiplayer.js";
 import { CINDER_BIOMES, nearbyCinderSites } from "./cinderworld.js";
 import { setWeather } from "./weather.js";
 import { debugNavigation } from "./navigation.js";
-import { SKINS } from "./skins.js";
+import { SKINS, skinPreview } from "./skins.js";
+import { decodeWardrobe, readSkinPNG } from "./wardrobe-png.js";
 import { SkinPreview } from "./skin-preview.js";
 import {
   VIDEO_GROUPS,
@@ -169,19 +172,34 @@ export class UI {
         setWeather(this.game.world, button.dataset.weather);
         this.weather();
       }
+      if (action === "psychic-menu") this.psychicMenu();
+      if (action?.startsWith("psychic-") && action !== "psychic-menu") {
+        const kind = action.slice("psychic-".length);
+        if (kind === "quick") this.game.resume();
+        this.game.requestPsychic(kind, button.dataset.psychicId);
+      }
       if (action === "skins") {
         if (this.screen === "settings") this.optionSubpage = "skins";
         this.skins();
       }
-      if (action === "choose-skin" && SKINS[button.dataset.skin]) {
+      if (action === "choose-skin" && Object.hasOwn(SKINS, button.dataset.skin)) {
         this.chooseSkin(button.dataset.skin);
       }
+      if (action === "skin-default") this.chooseSkin("explorer");
+      if (action === "skin-zoom") this.skinPreview?.zoom(Number(button.dataset.zoom));
+      if (action === "skin-favorite") {
+        const wardrobe = this.game.settings.wardrobe;
+        const id = this.game.settings.skin;
+        wardrobe.favorites = wardrobe.favorites.includes(id)
+          ? wardrobe.favorites.filter((favorite) => favorite !== id)
+          : [...wardrobe.favorites, id];
+        this.saveSettings();
+        this.updateSkinSelection(id);
+      }
       if (action === "cycle-skin") {
-        const ids = Object.keys(SKINS),
-          index = ids.indexOf(this.game.settings.skin);
-        this.chooseSkin(
-          ids[(index + Number(button.dataset.step) + ids.length) % ids.length],
-        );
+        const ids = this.skinChoices();
+        const index = ids.indexOf(this.game.settings.skin);
+        if (ids.length) this.chooseSkin(ids[(index + Number(button.dataset.step) + ids.length) % ids.length]);
       }
       if (action === "turn-skin") {
         this.skinPreview?.turn((Number(button.dataset.turn) * Math.PI) / 4);
@@ -331,11 +349,11 @@ export class UI {
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
       ) {
         e.preventDefault();
-        const ids = Object.keys(SKINS),
+        const ids = this.skinChoices(),
           index = ids.indexOf(this.game.settings.skin),
           step = ["ArrowLeft", "ArrowUp"].includes(e.key) ? -1 : 1;
         this.game.audio.menu("select");
-        this.chooseSkin(ids[(index + step + ids.length) % ids.length]);
+        if (ids.length) this.chooseSkin(ids[(index + step + ids.length) % ids.length]);
         this.overlay
           .querySelector(`[data-skin="${this.game.settings.skin}"]`)
           ?.focus();
@@ -347,6 +365,32 @@ export class UI {
       }
     });
     this.overlay.addEventListener("change", (e) => {
+      if (this.screen === "psychic") {
+        const key = e.target.dataset.psychicBinding;
+        if (key) {
+          const settings = this.game.settings;
+          if (Object.values(settings.standKeys).includes(e.target.value) ||
+              Object.entries(settings.psychicKeys).some(([name, value]) => name !== key && value === e.target.value)) {
+            e.target.value = settings.psychicKeys[key];
+            this.toast("That key already has an ability.");
+          } else {
+            settings.psychicKeys = psychicBindings({ ...settings.psychicKeys, [key]: e.target.value });
+          }
+        }
+        if (Object.hasOwn(e.target.dataset, "psychicVfx")) this.game.settings.psychicVfx = e.target.value;
+        if (Object.hasOwn(e.target.dataset, "psychicAudio")) this.game.settings.psychicAudio = e.target.checked;
+        if (Object.hasOwn(e.target.dataset, "psychicVolume")) this.game.settings.psychicVolume = Number(e.target.value);
+        if (Object.hasOwn(e.target.dataset, "psychicMusicVolume")) this.game.settings.psychicMusicVolume = Number(e.target.value);
+        if (Object.hasOwn(e.target.dataset, "psychicFlashes")) this.game.settings.psychicFlashes = e.target.checked;
+        this.saveSettings();
+      }
+
+      if (this.screen === "skins") {
+        if (e.target.id === "skin-category") this.renderSkinChoices();
+        if (e.target.id === "skin-pose" && this.skinPreview) this.skinPreview.pose = e.target.value;
+        if (e.target.id === "skin-import" && e.target.files?.length) this.importSkin(e.target.files[0]);
+      }
+
       if (e.target.id === "world-sort") {
         this.worldOrder = e.target.value;
         this.renderWorldList();
@@ -372,6 +416,7 @@ export class UI {
         this.importWorld(e.target.files[0]);
     });
     this.overlay.addEventListener("input", (e) => {
+      if (e.target.id === "skin-search" && this.screen === "skins") this.renderSkinChoices();
       if (e.target.id === "world-search") {
         this.worldQuery = e.target.value;
         this.renderWorldList();
@@ -682,50 +727,111 @@ export class UI {
       this.toast("Press Ctrl+C to copy the selected invitation.");
     }
   }
+  psychicMenu() {
+    if (this.game.running) this.game.pause();
+    this.setScreen("psychic", psychicMenuContent(this.game));
+  }
   skins() {
-    const id = SKINS[this.game.settings.skin]
-      ? this.game.settings.skin
-      : "explorer";
-    this.setScreen(
-      "skins",
-      `${this.header()}<main class="dialog skin-dialog wardrobe"><div class="dialog-top"><button class="close" data-action="back" aria-label="Back">×</button></div><h2>Skins</h2><div class="wardrobe-layout"><section class="wardrobe-display" aria-label="Selected outfit"><div class="wardrobe-stage" id="skin-preview"><span class="wardrobe-hint">Drag to turn</span></div><div class="wardrobe-turn"><button class="secondary" data-action="turn-skin" data-turn="-1" aria-label="Turn preview left">◀</button><span>Rotate</span><button class="secondary" data-action="turn-skin" data-turn="1" aria-label="Turn preview right">▶</button></div></section><section class="wardrobe-picker"><div class="wardrobe-cycle"><button class="secondary" data-action="cycle-skin" data-step="-1" aria-label="Previous skin">◀</button><div><h3 id="skin-name"></h3><span id="skin-number"></span></div><button class="secondary" data-action="cycle-skin" data-step="1" aria-label="Next skin">▶</button></div><div class="wardrobe-list" aria-label="Outfits">${Object.entries(
-        SKINS,
-      )
-        .map(
-          ([key, skin]) =>
-            `<button class="secondary wardrobe-choice" data-action="choose-skin" data-skin="${key}" aria-pressed="${id === key}"><span class="outfit-swatch" style="--outfit:${skin.shirt};--trim:${skin.accent}" aria-hidden="true"></span><span>${esc(skin.name)}</span><span class="outfit-check" aria-hidden="true">◆</span></button>`,
-        )
-        .join(
-          "",
-        )}</div></section></div><button class="primary wide" data-action="back">Done</button></main>`,
-    );
+    const id = Object.hasOwn(SKINS, this.game.settings.skin) ? this.game.settings.skin : "explorer";
+    this.setScreen("skins", `<main class="dialog skin-dialog wardrobe">
+      <div class="dialog-top"><button class="close" data-action="back" aria-label="Back">×</button></div><h2>Skin Customization</h2>
+      <div class="wardrobe-layout">
+        <section class="wardrobe-display" aria-label="Selected outfit">
+          <div class="wardrobe-stage" id="skin-preview"><span class="wardrobe-hint">Drag to rotate · Scroll to zoom</span></div>
+          <div class="wardrobe-turn">
+            <button class="secondary" data-action="turn-skin" data-turn="-1" aria-label="Turn preview left">◀</button>
+            <button class="secondary" data-action="skin-zoom" data-zoom="-0.35" aria-label="Zoom in">+</button>
+            <button class="secondary" data-action="skin-zoom" data-zoom="0.35" aria-label="Zoom out">−</button>
+            <button class="secondary" data-action="turn-skin" data-turn="1" aria-label="Turn preview right">▶</button>
+          </div>
+          <label>Preview <select id="skin-pose"><option value="idle">Idle</option><option value="walk">Walk</option><option value="run">Run</option><option value="combat">Combat</option></select></label>
+        </section>
+        <section class="wardrobe-picker">
+          <div class="wardrobe-cycle">
+            <button class="secondary" data-action="cycle-skin" data-step="-1" aria-label="Previous skin">◀</button>
+            <div><h3 id="skin-name"></h3><span id="skin-number"></span></div>
+            <button class="secondary" data-action="cycle-skin" data-step="1" aria-label="Next skin">▶</button>
+          </div>
+          <div class="wardrobe-filters">
+            <input id="skin-search" type="search" aria-label="Search skins" placeholder="Search skins">
+            <select id="skin-category" aria-label="Skin collection">
+              <option>All outfits</option><option>Original</option><option>Mob Psycho 100</option>
+              <option>Imported</option><option>Favorites</option><option>Recent</option>
+            </select>
+          </div>
+          <div class="wardrobe-list wardrobe-cards" aria-label="Outfits"></div>
+          <div class="wardrobe-filters">
+            <button class="secondary" data-action="skin-favorite" aria-pressed="false">Favorite</button>
+            <button class="secondary" data-action="skin-default">Reset to Explorer</button>
+          </div>
+          <label>Import PNG <input id="skin-import" type="file" accept=".png,image/png"></label>
+          <label><input id="imported-slim" type="checkbox"> Slim arms for 64×64 PNG</label>
+        </section>
+      </div><button class="primary wide" data-action="back">Done</button>
+    </main>`);
     const container = this.overlay.querySelector("#skin-preview");
     try {
       this.skinPreview = new SkinPreview(container, id);
     } catch (error) {
-      container.insertAdjacentHTML(
-        "beforeend",
-        '<p class="preview-error">Preview unavailable.</p>',
-      );
+      container.insertAdjacentHTML("beforeend", '<p class="preview-error">3D preview unavailable.</p>');
       console.warn("Outfit preview unavailable:", error);
     }
     this.updateSkinSelection(id);
   }
+  skinChoices() {
+    const query = (this.overlay.querySelector("#skin-search")?.value || "").trim().toLowerCase();
+    const category = this.overlay.querySelector("#skin-category")?.value || "All outfits";
+    const wardrobe = this.game.settings.wardrobe;
+    const list = category === "Favorites" ? wardrobe.favorites
+      : category === "Recent" ? wardrobe.recent : Object.keys(SKINS);
+    return list.filter((id) => {
+      const skin = SKINS[id];
+      return skin && skin.name.toLowerCase().includes(query) &&
+        (!["Original", "Mob Psycho 100", "Imported"].includes(category) || (skin.collection || "Original") === category);
+    });
+  }
+  renderSkinChoices() {
+    const list = this.overlay.querySelector(".wardrobe-list");
+    const active = this.game.settings.skin;
+    list.innerHTML = this.skinChoices().map((id) => `<button class="secondary wardrobe-choice" data-action="choose-skin" data-skin="${id}" aria-pressed="${active === id}">
+      <img alt="" src="${skinPreview(id)}"><span>${esc(SKINS[id].name)}</span></button>`).join("") || "<p>No matching outfits.</p>";
+  }
+  async importSkin(file) {
+    const screen = this.screenVersion;
+    try {
+      const record = await readSkinPNG(file, this.overlay.querySelector("#imported-slim").checked);
+      if (this.screenVersion !== screen) return;
+      const wardrobe = this.game.settings.wardrobe;
+      const entries = wardrobe.imports.filter((item) => item.id !== record.id);
+      if (entries.length >= 6) {
+        this.toast("The wardrobe holds up to six imported skins.");
+        return;
+      }
+      this.game.settings.wardrobe = decodeWardrobe({ ...wardrobe, imports: [...entries, record] }, SKINS);
+      this.overlay.querySelector("#skin-search").value = "";
+      this.overlay.querySelector("#skin-category").value = "Imported";
+      this.chooseSkin(record.id);
+    } catch (error) {
+      this.toast(error.message || "Could not decode the skin PNG.");
+    }
+  }
   chooseSkin(id) {
-    if (!SKINS[id]) return;
+    if (!Object.hasOwn(SKINS, id)) return;
     this.game.settings.skin = id;
+    const wardrobe = this.game.settings.wardrobe;
+    wardrobe.recent = [id, ...wardrobe.recent.filter((other) => other !== id)].slice(0, 12);
     this.saveSettings();
     this.updateSkinSelection(id);
   }
   updateSkinSelection(id) {
-    const skin = SKINS[id],
-      ids = Object.keys(SKINS);
-    for (const button of this.overlay.querySelectorAll("[data-skin]"))
-      button.setAttribute("aria-pressed", String(button.dataset.skin === id));
-    this.overlay.querySelector("#skin-name").textContent = skin.name;
-    this.overlay.querySelector("#skin-number").textContent =
-      `${ids.indexOf(id) + 1} / ${ids.length}`;
-
+    this.overlay.querySelector("#skin-name").textContent = SKINS[id].name;
+    const ids = Object.keys(SKINS);
+    this.overlay.querySelector("#skin-number").textContent = `${ids.indexOf(id) + 1} / ${ids.length}`;
+    const favorite = this.overlay.querySelector('[data-action="skin-favorite"]');
+    const selected = this.game.settings.wardrobe.favorites.includes(id);
+    favorite.setAttribute("aria-pressed", selected);
+    favorite.textContent = selected ? "Remove favorite" : "Favorite";
+    this.renderSkinChoices();
     this.skinPreview?.setSkin(id);
   }
   create() {
@@ -888,7 +994,7 @@ export class UI {
   play() {
     this.lastHUD = null;
     this.setScreen("play", "");
-    this.hud.innerHTML = `<div class="hud-brand">${cube}<span>DCSMCRAFT<small id="hud-biome"></small></span></div><div class="world-clock"><span id="day-icon">☀</span><span id="day-label"></span><span class="clock-rule"></span><small id="mode-label"></small></div><div id="target-label"></div><div id="crosshair"><i></i><i></i></div><div id="attack-cooldown" role="progressbar" aria-label="Attack recovery" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div id="mining-bar"><i></i></div><div id="hurt-vignette"></div><div id="water-vignette"></div><div id="fps-counter"></div><div id="hud-debug" hidden></div><div class="hud-bottom"><div id="weapon-moves" aria-label="Weapon moves" hidden></div><div class="selected-name" id="selected-name"></div><div id="survival-bars"><div id="armor-bar"></div><div id="oxygen"></div><div class="vital-row"><div id="hearts"></div><div id="hunger"></div></div><div class="xp-line"><span id="xp-level"></span><i id="xp-fill"></i></div></div><div id="hotbar" class="hotbar"></div><div class="hud-hint"><span><kbd>E</kbd> Inventory</span><span><kbd>ESC</kbd> Pause & controls</span><span id="save-status" hidden></span></div></div>`;
+    this.hud.innerHTML = `<div class="hud-brand">${cube}<span>DCSMCRAFT<small id="hud-biome"></small></span></div><div class="world-clock"><span id="day-icon">☀</span><span id="day-label"></span><span class="clock-rule"></span><small id="mode-label"></small></div><div id="target-label"></div><div id="crosshair"><i></i><i></i></div><div id="attack-cooldown" role="progressbar" aria-label="Attack recovery" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div><div id="mining-bar"><i></i></div><div id="hurt-vignette"></div><div id="water-vignette"></div><div id="psychic-flash" aria-hidden="true"></div><section id="psychic-hud" aria-label="Psychic status" hidden></section><div id="fps-counter"></div><div id="hud-debug" hidden></div><div class="hud-bottom"><div id="weapon-moves" aria-label="Weapon moves" hidden></div><div class="selected-name" id="selected-name"></div><div id="survival-bars"><div id="armor-bar"></div><div id="oxygen"></div><div class="vital-row"><div id="hearts"></div><div id="hunger"></div></div><div class="xp-line"><span id="xp-level"></span><i id="xp-fill"></i></div></div><div id="hotbar" class="hotbar"></div><div class="hud-hint"><span><kbd>E</kbd> Inventory</span><span><kbd>ESC</kbd> Pause & controls</span><span id="save-status" hidden></span></div></div>`;
     this.updateHotbar();
     this.updateHUD();
     this.refreshSaveStatus();
@@ -899,7 +1005,7 @@ export class UI {
     this.game.running = false;
     this.setScreen(
       "pause",
-      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${this.game.dimension === "heaven" ? '<button class="secondary wide" data-action="heaven-return" data-heaven="return">Return to Overworld</button>' : ""}${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
+      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${this.game.dimension === "heaven" ? '<button class="secondary wide" data-action="heaven-return" data-heaven="return">Return to Overworld</button>' : ""}${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button><button class="secondary" data-action="psychic-menu">Spirits and Such</button><button class="secondary" data-action="skins">Skins</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
     );
   }
   worldTools() {
@@ -1796,6 +1902,7 @@ export class UI {
     ).toUpperCase();
   }
   frame() {
+    if (this.screen === "play" && this.game.active) updatePsychicHUD(this);
     this.hud.dataset.view = String(this.game.cameraMode || 0);
     if (this.screen !== "play") return;
     const g = this.game,

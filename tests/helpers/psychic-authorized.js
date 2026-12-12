@@ -1,0 +1,23 @@
+// This expansion changes the wardrobe and adds opt-in combat hooks. Generation,
+// saved-world storage, existing item data, and supplied arena assets stay guarded.
+export const psychicAuthorized = new Set([
+  "src/audio.js",
+  "src/coop-survival.js",
+  "src/data.js",
+  "src/encounter-catalog.js",
+  "src/encounter-end.js",
+  "src/hostile-combat.js",
+  "src/main.js",
+  "src/models.js",
+  "src/multiplayer.js",
+  "src/physics.js",
+  "src/player-model.js",
+  "src/renderer.js",
+  "src/simulation.js",
+  "src/skin-art.js",
+  "src/skin-preview.js",
+  "src/skins.js",
+  "src/style.css",
+  "src/ui.js",
+  "src/world-rules.js",
+]);
