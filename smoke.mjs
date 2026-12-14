@@ -156,8 +156,46 @@ try {
       Boolean(document.querySelector('[data-social-tab=friends]'));
   })()`);
   if (!onlineMenu) throw new Error("The unified Multiplayer interface is missing.");
+  await evaluate(`(async () => {
+    const g = dcsmcraft;
+    g.rules.doMobSpawning = false;
+    g.entities = [];
+    g.drops = [];
+    for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) {
+      g.world.set(x, 199, z, 3);
+      for (let y = 200; y < 207; y++) g.world.set(x, y, z, 0);
+    }
+    Object.assign(g.player, {
+      x: .5, y: 200, z: 3.5, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0,
+      onGround: true, health: 20, fallStart: 200,
+    });
+    await g.ui.summonEncounter("lord-verity");
+  })()`);
+  await waitFor(() => evaluate(`(() => {
+    const view = dcsmcraft.renderer.verityVisuals;
+    if (view.error) throw Error(view.error);
+    return view.model && view.clip === "VerityDance";
+  })()`), "the fitted Lord Verity encounter", 90000);
+  const hat = await evaluate(`(() => {
+    let textured = 0, brim = 0;
+    dcsmcraft.renderer.verityVisuals.model.traverse(part => {
+      if (!part.isSkinnedMesh || !part.material.map?.image?.width) return;
+      textured++;
+      const { position, skinIndex, skinWeight } = part.geometry.attributes;
+      const head = part.skeleton.bones.findIndex(bone => bone.name === "Head");
+      for (let i = 0; i < position.count; i++) {
+        const x = Math.abs(position.getX(i)), y = position.getY(i);
+        if (x <= .22 || y <= 2.36) continue;
+        if (x >= .29 || y <= 2.41 || skinIndex.getX(i) !== head || skinWeight.getX(i) !== 1)
+          throw Error("The fedora brim is too low or does not follow Verity's head.");
+        brim++;
+      }
+    });
+    return { textured, brim };
+  })()`);
+  if (hat.textured !== 3 || hat.brim < 500) throw Error("The updated Verity model is missing.");
   if (exceptions.length) throw new Error(exceptions.join("\n"));
-  console.log("Native short-width wardrobe, imported left and right hand texels, and inventory preview passed.");
+  console.log("Native wardrobe, multiplayer menu, Lord Verity textures and fedora rig passed.");
 
 } finally {
   ws?.close();
