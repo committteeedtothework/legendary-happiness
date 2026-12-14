@@ -1,2 +1,2 @@
-*.exe filter=lfs diff=lfs merge=lfs -text
-*.zip filter=lfs diff=lfs merge=lfs -text
+DCSMCRAFT-2.40.1-Portable.exe filter=lfs diff=lfs merge=lfs -text
+DCSMCRAFT-Standalone.html filter=lfs diff=lfs merge=lfs -text

@@ -149,6 +149,13 @@ try {
     throw Error("The imported left and right hand appearance did not match its skin PNG.");
   const menu = await evaluate(`dcsmcraft.openInventory("personal"); dcsmcraft.ui.inventoryPreview?.id;`);
   if(menu!==imported) throw Error("The inventory preview lost the imported skin.");
+  const onlineMenu = await evaluate(`(() => {
+    dcsmcraft.pause();
+    document.querySelector('[data-action=multiplayer]').click();
+    return dcsmcraft.ui.screen === "multiplayer" &&
+      Boolean(document.querySelector('[data-social-tab=friends]'));
+  })()`);
+  if (!onlineMenu) throw new Error("The unified Multiplayer interface is missing.");
   if (exceptions.length) throw new Error(exceptions.join("\n"));
   console.log("Native short-width wardrobe, imported left and right hand texels, and inventory preview passed.");
 
