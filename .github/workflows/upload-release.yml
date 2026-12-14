@@ -1,45 +1,61 @@
-name: Verify and attach DCSMCRAFT online downloads
+name: Verify and attach the Tailscale relay for Windows
 on:
   push:
-    branches: [downloads-multiplayer-online-2.40.1]
+    branches: [downloads-tailscale-host-2.40.1]
 permissions:
   contents: read
+env:
+  PACKAGE: DCSMCRAFT-Tailscale-Relay-Windows-x64.zip
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Verify and run the exact Windows executable
+      - name: Download and test the exact relay package
         shell: pwsh
         run: |
-          $portable = 'DCSMCRAFT-2.40.1-Portable.exe'
-          $expected = (Get-Content checksums.sha256 | Where-Object { $_ -like "*$portable" }).Split(' ')[0]
-          $actual = (Get-FileHash -Algorithm SHA256 $portable).Hash
-          if ($actual -ne $expected) { throw 'The Windows download checksum did not match.' }
-          node smoke.mjs $portable
+          git lfs pull --include="$env:PACKAGE" --exclude=""
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $expected = (Get-Content tailscale-host.sha256).Split(' ')[0]
+          if ((Get-FileHash -Algorithm SHA256 $env:PACKAGE).Hash -ne $expected) {
+            throw 'Relay package checksum did not match.'
+          }
+          $packageDir = Join-Path $env:RUNNER_TEMP dcsmcraft-relay
+          Expand-Archive $env:PACKAGE $packageDir
+          $env:HOST = '127.0.0.1'
+          $env:PORT = '18787'
+          $env:SOCIAL_DB = Join-Path $env:RUNNER_TEMP dcsmcraft-relay.sqlite
+          $env:DCSMCRAFT_WEB_ROOT = Join-Path $packageDir server/tailscale-web
+          $relay = Start-Process (Join-Path $packageDir node.exe) -ArgumentList 'server/friends.mjs' -WorkingDirectory $packageDir -PassThru
+          try {
+            $health = $null
+            for ($attempt = 0; $attempt -lt 20; $attempt++) {
+              if ($relay.HasExited) { throw 'The packaged relay exited early.' }
+              try { $health = Invoke-RestMethod http://127.0.0.1:18787/health -TimeoutSec 1; break }
+              catch { Start-Sleep -Milliseconds 300 }
+            }
+            if (!$health.ok -or !$health.social -or $health.protocol -ne 11) {
+              throw 'The packaged Windows relay did not report protocol 11 and the Friends service.'
+            }
+            if (!(Test-Path $env:SOCIAL_DB)) { throw 'The relay did not create its account database.' }
+          } finally {
+            if (!$relay.HasExited) { Stop-Process -Id $relay.Id }
+          }
   attach:
     needs: windows
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
-    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          lfs: true
-      - name: Attach both validated assets to the stable draft
+      - name: Attach the verified relay to the existing download page
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sha256sum -c checksums.sha256
-          test "$(gh release view multiplayer-online-2.40.1 --json isDraft,isPrerelease --jq '.isDraft and (.isPrerelease | not)')" = true
-          test "$(gh api repos/committteeedtothework/legendary-happiness/git/ref/tags/multiplayer-online-2.40.1 --jq '.object.sha')" = "$(cat source.sha)"
-          gh release upload multiplayer-online-2.40.1 DCSMCRAFT-2.40.1-Portable.exe DCSMCRAFT-Standalone.html
+          git lfs pull --include="$PACKAGE" --exclude=""
+          sha256sum -c tailscale-host.sha256
+          test "$(gh api repos/${GITHUB_REPOSITORY}/git/ref/tags/multiplayer-online-2.40.1 --jq '.object.sha')" = "$(cat source.sha)"
+          gh release upload multiplayer-online-2.40.1 "$PACKAGE"
