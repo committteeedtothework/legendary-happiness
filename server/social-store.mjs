@@ -3,7 +3,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 export { usernameOf, publicKeyOf } from "./social-protocol.mjs";
-import { usernameOf, publicKeyOf } from "./social-protocol.mjs";
+import { usernameOf, publicKeyOf, SOCIAL_PREFERENCES, DEFAULT_SOCIAL_PREFERENCES } from "./social-protocol.mjs";
 const pair = (a, b) => (a < b ? [a, b] : [b, a]);
 export class SocialStore {
   constructor(path = ":memory:") {
@@ -16,7 +16,10 @@ export class SocialStore {
       .exec(`CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,username TEXT NOT NULL UNIQUE,key_hash TEXT NOT NULL UNIQUE,public_key TEXT NOT NULL,created INTEGER NOT NULL);
    CREATE TABLE IF NOT EXISTS contacts(a TEXT NOT NULL REFERENCES accounts(id),b TEXT NOT NULL REFERENCES accounts(id),requester TEXT NOT NULL REFERENCES accounts(id),accepted INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(a,b),CHECK(a<>b));
    CREATE TABLE IF NOT EXISTS blocks(owner TEXT NOT NULL REFERENCES accounts(id),target TEXT NOT NULL REFERENCES accounts(id),PRIMARY KEY(owner,target),CHECK(owner<>target));
-   CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES accounts(id),recipient TEXT NOT NULL REFERENCES accounts(id),room TEXT NOT NULL,expires INTEGER NOT NULL);`);
+   CREATE TABLE IF NOT EXISTS invitations(id TEXT PRIMARY KEY,sender TEXT NOT NULL REFERENCES accounts(id),recipient TEXT NOT NULL REFERENCES accounts(id),room TEXT NOT NULL,expires INTEGER NOT NULL);
+   CREATE TABLE IF NOT EXISTS preferences(owner TEXT PRIMARY KEY REFERENCES accounts(id), data TEXT NOT NULL);
+   CREATE TABLE IF NOT EXISTS world_access(owner TEXT NOT NULL REFERENCES accounts(id), world TEXT NOT NULL, player TEXT NOT NULL REFERENCES accounts(id), status TEXT NOT NULL CHECK(status IN ('allowed','banned')), PRIMARY KEY(owner,world,player));
+   CREATE TABLE IF NOT EXISTS recent_worlds(player TEXT NOT NULL REFERENCES accounts(id), owner TEXT NOT NULL REFERENCES accounts(id), world TEXT NOT NULL, name TEXT NOT NULL, visited INTEGER NOT NULL, PRIMARY KEY(player,owner,world));`);
   }
   account(username) {
     return this.db
@@ -56,8 +59,59 @@ export class SocialStore {
         .get(x, y)
     );
   }
+  preferences(id) {
+    const saved = this.db.prepare("SELECT data FROM preferences WHERE owner=?").get(id);
+    return { ...DEFAULT_SOCIAL_PREFERENCES, ...JSON.parse(saved?.data || "{}") };
+  }
+  setPreferences(id, values) {
+    const settings = this.preferences(id);
+    for (const [key, choices] of Object.entries(SOCIAL_PREFERENCES)) {
+      if (values?.[key] === undefined) continue;
+      if (!choices.includes(values[key])) throw Error("Invalid multiplayer setting.");
+      settings[key] = values[key];
+    }
+    this.db.prepare("INSERT INTO preferences VALUES(?,?) ON CONFLICT(owner) DO UPDATE SET data=excluded.data")
+      .run(id, JSON.stringify(settings));
+  }
+  worldAccess(owner, world, player) {
+    return this.db.prepare("SELECT status FROM world_access WHERE owner=? AND world=? AND player=?")
+      .get(owner, world, player)?.status;
+  }
+  worldAccessList(owner, world) {
+    return this.db.prepare("SELECT p.id,p.username,a.status FROM world_access a JOIN accounts p ON p.id=a.player WHERE a.owner=? AND a.world=? ORDER BY p.username").all(owner, world);
+  }
+  setWorldAccess(owner, world, player, status) {
+    if (owner === player || !this.byId(player)) throw Error("Choose another player.");
+    if (status === "clear") {
+      this.db.prepare("DELETE FROM world_access WHERE owner=? AND world=? AND player=?").run(owner, world, player);
+    } else {
+      if (!this.worldAccess(owner, world, player) && this.worldAccessList(owner, world).length >= 200)
+        throw Error("This world's access list is full.");
+      this.db.prepare("INSERT INTO world_access VALUES(?,?,?,?) ON CONFLICT(owner,world,player) DO UPDATE SET status=excluded.status")
+        .run(owner, world, player, status);
+    }
+  }
+  recent(id) {
+    return this.db.prepare("SELECT owner,world,name,visited FROM recent_worlds WHERE player=? ORDER BY visited DESC LIMIT 12").all(id);
+  }
+  visited(id, room) {
+    const owner = room.host.account.id, { worldId, name } = room.online;
+    if (!worldId || owner === id) return;
+    this.db.prepare("INSERT INTO recent_worlds VALUES(?,?,?,?,?) ON CONFLICT(player,owner,world) DO UPDATE SET name=excluded.name, visited=excluded.visited")
+      .run(id, owner, worldId, name, Date.now());
+    this.db.prepare("DELETE FROM recent_worlds WHERE player=? AND rowid NOT IN (SELECT rowid FROM recent_worlds WHERE player=? ORDER BY visited DESC LIMIT 12)")
+      .run(id, id);
+  }
+  haveMutualFriend(a, b) {
+    const friends = this.db.prepare("SELECT CASE WHEN a=? THEN b ELSE a END AS id FROM contacts WHERE accepted=1 AND (a=? OR b=?)").all(a, a, a);
+    return friends.some(({ id }) => this.areFriends(b, id) && !this.blocked(a, id));
+  }
+  findPlayer(name) {
+    return typeof name === "string" && /^[a-f0-9-]{36}$/i.test(name)
+      ? this.byId(name.toLowerCase()) : this.account(name);
+  }
   target(owner, name) {
-    const p = this.account(name);
+    const p = this.findPlayer(name);
     if (!p || this.blocked(owner, p.id)) throw Error("Player unavailable.");
     if (p.id === owner) throw Error("Choose another player.");
     return p;
@@ -65,11 +119,10 @@ export class SocialStore {
   request(owner, name) {
     const p = this.target(owner, name),
       [a, b] = pair(owner, p.id);
-    if (
-      this.db
-        .prepare("SELECT COUNT(*) AS n FROM contacts WHERE a=? OR b=?")
-        .get(owner, owner).n >= 200
-    )
+    const count = this.db.prepare("SELECT COUNT(*) AS n FROM contacts WHERE a=? OR b=?");
+    if (this.preferences(p.id).requests === "nobody")
+      throw Error("This player is not accepting requests.");
+    if ([owner, p.id].some((id) => count.get(id, id).n >= 100))
       throw Error("Friend limit reached.");
     const old = this.db
       .prepare("SELECT * FROM contacts WHERE a=? AND b=?")
@@ -99,6 +152,13 @@ export class SocialStore {
       .prepare("UPDATE contacts SET accepted=1 WHERE a=? AND b=?")
       .run(a, b);
   }
+  respondToRequest(owner, id, incoming) {
+    const [a, b] = pair(owner, id);
+    const request = this.db.prepare("SELECT requester FROM contacts WHERE a=? AND b=? AND accepted=0").get(a, b);
+    if (!request || (request.requester !== owner) !== incoming)
+      throw Error("That friend request is no longer pending.");
+    this.db.prepare("DELETE FROM contacts WHERE a=? AND b=?").run(a, b);
+  }
   remove(owner, id) {
     const [a, b] = pair(owner, id);
     this.db.prepare("DELETE FROM contacts WHERE a=? AND b=?").run(a, b);
@@ -110,8 +170,15 @@ export class SocialStore {
   }
   block(owner, id) {
     if (!this.byId(id) || owner === id) throw Error("Player unavailable.");
-    this.remove(owner, id);
-    this.db.prepare("INSERT OR IGNORE INTO blocks VALUES(?,?)").run(owner, id);
+    this.db.exec("BEGIN");
+    try {
+      this.remove(owner, id);
+      this.db.prepare("INSERT OR IGNORE INTO blocks VALUES(?,?)").run(owner, id);
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
   unblock(owner, id) {
     this.db
@@ -121,6 +188,8 @@ export class SocialStore {
   invite(owner, target, room) {
     if (!this.areFriends(owner, target))
       throw Error("Accept the friend request first.");
+    if (this.preferences(target).invitations === "nobody")
+      throw Error("This player is not accepting invitations.");
     this.db
       .prepare("DELETE FROM invitations WHERE sender=? AND recipient=?")
       .run(owner, target);
@@ -130,7 +199,7 @@ export class SocialStore {
       .run(id, owner, target, room, Date.now() + 120000);
     return id;
   }
-  takeInvite(owner, id) {
+  findInvite(owner, id) {
     const r = this.db
       .prepare(
         "SELECT * FROM invitations WHERE id=? AND recipient=? AND expires>?",
@@ -138,7 +207,6 @@ export class SocialStore {
       .get(id, owner, Date.now());
     if (!r || !this.areFriends(owner, r.sender))
       throw Error("Invitation expired.");
-    this.db.prepare("DELETE FROM invitations WHERE id=?").run(id);
     return r;
   }
   dismiss(owner, id) {
@@ -147,7 +215,6 @@ export class SocialStore {
       .run(id, owner);
   }
   snapshot(owner) {
-    this.db.prepare("DELETE FROM invitations WHERE expires<?").run(Date.now());
     const list = this.db
       .prepare(
         "SELECT c.*,p.id,p.username FROM contacts c JOIN accounts p ON p.id=CASE WHEN c.a=? THEN c.b ELSE c.a END WHERE c.a=? OR c.b=?",
@@ -155,6 +222,7 @@ export class SocialStore {
       .all(owner, owner, owner);
     return {
       profile: { id: owner, username: this.byId(owner).username },
+      preferences: this.preferences(owner),
       friends: list
         .filter((r) => r.accepted)
         .map((r) => ({ id: r.id, username: r.username })),
@@ -172,9 +240,12 @@ export class SocialStore {
         .all(owner),
       invitations: this.db
         .prepare(
-          "SELECT i.id,i.sender,p.username,i.expires FROM invitations i JOIN accounts p ON p.id=i.sender WHERE i.recipient=? AND i.expires>?",
+          "SELECT i.id,i.sender,i.room,p.username,i.expires FROM invitations i JOIN accounts p ON p.id=i.sender WHERE i.recipient=? AND i.expires>?",
         )
         .all(owner, Date.now()),
+      outgoing: this.db.prepare(
+        "SELECT i.id,i.recipient,i.room,p.username,i.expires FROM invitations i JOIN accounts p ON p.id=i.recipient WHERE i.sender=? AND i.expires>?",
+      ).all(owner, Date.now()),
     };
   }
   close() {

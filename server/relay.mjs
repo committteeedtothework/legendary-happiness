@@ -1,16 +1,17 @@
-import {createReadStream} from "node:fs";
+import { serveGame } from "./web-files.mjs";
 import {routeArena} from "./arena.mjs";
 import {createWatchRouter} from "./watch.mjs";
 import { createServer } from "node:http";
 import { createServer as createSecureServer } from "node:https";
-import { readFile,stat } from "node:fs/promises";
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { networkInterfaces } from "node:os";
 import { WebSocketServer, WebSocket } from "ws";
 
 import { PROTOCOL } from "./protocol.mjs";
+import { worldOptions } from "./social-protocol.mjs";
 export { PROTOCOL };
 export const MAX_PLAYERS = 8;
 export function normalizePublicURL(value) {
@@ -30,6 +31,7 @@ export function normalizePublicURL(value) {
   return u.origin;
 }
 const token = (n) => randomBytes(n).toString("base64url");
+const digest = (key) => createHash("sha256").update(key).digest("base64url");
 const text = (s, n) =>
   typeof s === "string"
     ? s
@@ -38,14 +40,14 @@ const text = (s, n) =>
         .slice(0, n)
     : "";
 const sameKey = (a, b) =>
-  typeof a === "string" &&
-  a.length === b.length &&
-  timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  typeof a === "string" && /^[a-z0-9_-]+$/i.test(a) &&
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // The host browser owns simulation and saving. This relay owns room membership,
 // routing and limits; it never accepts guest world snapshots or stores passwords.
 export function createRelay({
   htmlPath = resolve("dist/DCSMCRAFT-Standalone.html"),
+  webRoot,
   maxConnections = 64,
   publicURL = "",
   tls,
@@ -55,25 +57,14 @@ export function createRelay({
   if (tls && (!tls.cert || !tls.key))
     throw Error("HTTPS needs both a TLS certificate and private key.");
   const rooms = new Map();
+  let shuttingDown = false;
   const handler = async (req, res) => {
     if (req.url === "/health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true, protocol: PROTOCOL, ...(social?{social:true}:{}) }));
       return;
     }
-    if (req.url?.split("?")[0] !== "/") {
-      res.writeHead(404);
-      res.end("Not found");
-      return;
-    }
-    try {
-      const info=await stat(htmlPath);if(!info.isFile())throw Error('Game build missing.');
-      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Content-Length':info.size,'X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin','Cache-Control':'no-store'});
-      const stream=createReadStream(htmlPath);stream.on('error',()=>res.destroy());res.on('close',()=>stream.destroy());stream.pipe(res);
-    } catch {
-      res.writeHead(503, { "Content-Type": "text/plain" });
-      res.end("Build the game first: npm run build:standalone");
-    }
+    await serveGame(req, res, { htmlPath, webRoot });
   };
   const http = tls ? createSecureServer(tls, handler) : createServer(handler);
   const wss = new WebSocketServer({
@@ -82,7 +73,10 @@ export function createRelay({
     perMessageDeflate: false,
   });
   http.on("upgrade", (req, socket, head) => {
-    if(req.url==='/social'&&social){social.upgrade(req,socket,head);return;}
+    if (req.url === "/social" && social) {
+      social.upgrade(req, socket, head);
+      return;
+    }
     if (req.url !== "/relay" || wss.clients.size >= maxConnections) {
       socket.destroy();
       return;
@@ -110,29 +104,44 @@ export function createRelay({
   function broadcast(room, data) {
     for (const ws of [room.host, ...room.guests.values()]) send(ws, data);
   }
-  function leave(ws) {
+  function closeRoom(room) {
+    clearTimeout(room.hostDeadline);
+    rooms.delete(room.id);
+    room.host.room = null;
+    social?.unbindRoom(room);
+    for (const guest of room.guests.values()) {
+      guest.room = null;
+      send(guest, { type: "ended", reason: "The host closed the session or could not reconnect." });
+      guest.close(1000, "Host left");
+    }
+  }
+  function waitForHost(room) {
+    clearTimeout(room.hostDeadline);
+    room.watch = null;
+    room.waitingForHost = true;
+    for (const guest of room.guests.values()) send(guest, { type: "host-reconnecting" });
+    room.hostDeadline = setTimeout(() => closeRoom(room), 45000);
+    room.hostDeadline.unref();
+    social?.publish();
+  }
+  function leave(ws, graceful = true) {
     const room = ws.room;
-    room?.watch?.leave(ws.id);
     ws.room = null;
     if (!room) return;
-    if(room.host===ws)social?.unbindRoom(room);
+    room.watch?.leave(ws.id);
     if (room.host === ws) {
-      rooms.delete(room.id);
-      for (const guest of room.guests.values()) {
-        guest.room = null;
-        send(guest, {
-          type: "ended",
-          reason:
-            "The host closed the session. The world is saved on the host's device.",
-        });
-        guest.close(1000, "Host left");
-      }
+      if (room.online && !graceful && !shuttingDown) waitForHost(room);
+      else closeRoom(room);
     } else {
       room.guests.delete(ws.id);
+      social?.online.left(room, ws, graceful);
       social?.publish();
       send(room.host, { type: "peer-left", id: ws.id });
       broadcast(room, { type: "roster", players: roster(room) });
     }
+  }
+  function describeGuest(ws) {
+    return { type: "peer-join", id: ws.id, name: ws.name, accountId: ws.account?.id, resume: ws.resume };
   }
   wss.on("connection", (ws) => {
     ws.id = token(9);
@@ -154,9 +163,8 @@ export function createRelay({
           ws.bytes = 0;
         }
         if(++ws.messages>140)throw Error("Message rate exceeded");
-        const media=raw.length<164000&&raw.toString().includes('"type":"watch-frame"');
-        if(media){if((ws.mediaWindow||0)<Date.now()-1000){ws.mediaWindow=Date.now();ws.mediaBytes=0;}if((ws.mediaBytes=(ws.mediaBytes||0)+raw.length)>900*1024)return;}
-        else if((ws.bytes+=raw.length)>(ws.room?.host===ws?16*1024*1024:96*1024))throw Error("Message rate exceeded");
+        const hostSender = ws.room?.host === ws;
+        if (!hostSender && raw.length > 164000) throw Error("Message too large");
         const m = JSON.parse(raw.toString());
         if (
           !m ||
@@ -165,6 +173,15 @@ export function createRelay({
           typeof m.type !== "string"
         )
           throw Error("Invalid message");
+        if (ws.room && m.type === "watch-frame" && raw.length <= 164000) {
+          if ((ws.mediaWindow || 0) < Date.now() - 1000) {
+            ws.mediaWindow = Date.now();
+            ws.mediaBytes = 0;
+          }
+          if ((ws.mediaBytes += raw.length) > 900 * 1024) return;
+        } else if ((ws.bytes += raw.length) > (hostSender ? 16 * 1024 * 1024 : 96 * 1024)) {
+          throw Error("Message rate exceeded");
+        }
         if (m.type === "ping") {
           send(ws, { type: "pong", at: Number(m.at) || 0, protocol: PROTOCOL });
           return;
@@ -172,15 +189,47 @@ export function createRelay({
         if (!ws.room) {
           if (m.protocol !== PROTOCOL)
             throw Error("Game versions do not match");
-          if(m.hubToken){ws.account=social?.identity(m.hubToken);if(!ws.account)throw Error('Sign in to Friends again.');}
+          if (m.hubToken) {
+            ws.account = social?.identity(m.hubToken);
+            if (!ws.account) throw Error("Sign in to Multiplayer again.");
+          }
           ws.name = ws.account?.username||text(m.name,20)||'Player';
-          if (m.type === "create") {
+          if (m.type === "resume-host") {
+            const room = rooms.get(m.room);
+            if (!room?.online || !ws.account || ws.account.id !== room.host.account.id ||
+                typeof m.hostRecovery !== "string" || m.hostRecovery.length !== 32 ||
+                !sameKey(digest(m.hostRecovery), room.hostRecovery))
+              throw Error("The hosted world is no longer available.");
+            if (!room.waitingForHost) waitForHost(room);
+            clearTimeout(room.hostDeadline);
+            const previous = room.host;
+            ws.id = previous.id;
+            previous.room = null;
+            previous.terminate();
+            room.host = ws;
+            room.waitingForHost = false;
+            ws.room = room;
+            send(ws, {
+              type: "created", room: room.id, id: ws.id, players: roster(room),
+              capacity: room.capacity, publicURL,
+            });
+            for (const guest of room.guests.values()) send(ws, describeGuest(guest));
+            broadcast(room, { type: "roster", players: roster(room) });
+          } else if (m.type === "create") {
+            const online = worldOptions(m.online, m.friendsOnly);
+            if (online && !ws.account) throw Error("Sign in before hosting online.");
+            if (online && [...rooms.values()].some((room) => room.online && room.host.account.id === ws.account.id))
+              throw Error("This account already hosts an online world.");
+            const hostRecovery = online ? token(24) : undefined;
             const room = {
               id: token(6),
               key: token(24),
               host: ws,
               guests: new Map(),
-              friendsOnly:!!m.friendsOnly&&!!ws.account,
+              online,
+              hostRecovery: hostRecovery ? digest(hostRecovery) : undefined,
+              capacity: online?.capacity ?? MAX_PLAYERS,
+              admissions: new Map(),
             };
             rooms.set(room.id, room);
             ws.room = room;
@@ -188,33 +237,44 @@ export function createRelay({
             send(ws, {
               type: "created",
               room: room.id,
-              key: room.key,
+              key: online ? undefined : room.key,
+              hostRecovery,
+              capacity: room.capacity,
               id: ws.id,
               players: roster(room),
               publicURL,
             });
           } else if (m.type === "join") {
             const room = rooms.get(m.room);
-            const ticket=room&&ws.account&&social?.joinTicket(m.key,ws.account.id,room.id);
-            if (!room || (room.friendsOnly?!ticket:!ticket&&!sameKey(m.key,room.key)))
+            if (!room) throw Error("Invitation is invalid or the host is offline");
+            if (room.waitingForHost) throw Error("The host is reconnecting.");
+            const resumed = room.online && ws.account && social.online.resume(m.reconnect, ws.account.id, room);
+            if (room.guests.size >= room.capacity - 1 && !room.guests.has(resumed?.ws.id))
+              throw Error(`This world is full (${room.capacity} players)`);
+            if (room.online && (!ws.account || (ws.account.id === room.host.account.id)))
               throw Error("Invitation is invalid or the host is offline");
-            if (room.guests.size >= MAX_PLAYERS - 1)
-              throw Error("This world is full (8 players)");
+            if (!resumed && ws.account && [...room.guests.values()].some((p) => p.account?.id === ws.account.id))
+              throw Error("Invitation is invalid or this account already joined");
+            const admission = room.online && (resumed || social.online.consume(m.key, ws.account.id, room));
+            if (room.online ? !admission : !sameKey(m.key, room.key))
+              throw Error("Invitation is invalid or the host is offline");
+            if (resumed?.ws.room === room) {
+              leave(resumed.ws, false);
+              resumed.ws.terminate();
+            }
             ws.room = room;
+            ws.resume = typeof m.resume === "string" ? m.resume.slice(0, 64) : "";
             room.guests.set(ws.id, ws);
+            const reconnect = admission && social.online.admit(ws.account.id, room, admission.method, ws);
             send(ws, {
               type: "joined",
               id: ws.id,
               room: room.id,
+              capacity: room.capacity,
+              reconnect: reconnect || undefined,
               players: roster(room),
             });
-            send(room.host, {
-              type: "peer-join",
-              id: ws.id,
-              name: ws.name,
-              accountId:ws.account?.id,
-              resume: typeof m.resume === "string" ? m.resume.slice(0, 64) : "",
-            });
+            send(room.host, describeGuest(ws));
             broadcast(room, { type: "roster", players: roster(room) });
           } else throw Error("Create or join a room first");
           social?.publish();
@@ -223,15 +283,35 @@ export function createRelay({
         }
         const room = ws.room,
           host = room.host === ws;
+        if (room.waitingForHost) return;
         room.watch ||= createWatchRouter(room,send);
         if(room.watch.route(ws,m))return;
         if(routeArena(room,ws,m,send))return;
         if(m.type==='realm-ready'){if(host)throw Error('Guest acknowledgement required.');send(room.host,{type:'realm-ready',id:ws.id,epoch:m.epoch});return;}
-        if(m.type==='private-chat'||m.type==='emote'){
-          if(Date.now()-(ws.chatAt||0)<500)return;ws.chatAt=Date.now();
-          const message=text(m.message,160);if(!message)return;
-          if(m.type==='emote')broadcast(room,{type:'chat',name:'*',message:ws.name+' '+message});
-          else{const recipient=m.to===room.host.id?room.host:room.guests.get(m.to);if(!recipient)throw Error('Player unavailable.');const data={type:'chat',name:'Whisper',message:ws.name+' → '+recipient.name+': '+message};send(ws,data);if(recipient!==ws)send(recipient,data);}return;
+        const chatAllowed = (person) =>
+          !ws.account || !person.account || !social?.store.blocked(ws.account.id, person.account.id);
+        const playerChat = (person, data) => {
+          if (chatAllowed(person)) send(person, { ...data, sender: ws.id });
+        };
+        if (m.type === "private-chat" || m.type === "emote") {
+          if (Date.now() - (ws.chatAt || 0) < 500) return;
+          ws.chatAt = Date.now();
+          const message = text(m.message, 160);
+          if (!message) return;
+          if (m.type === "emote") {
+            for (const person of [room.host, ...room.guests.values()])
+              playerChat(person, { type: "chat", name: "*", message: ws.name + " " + message });
+          } else {
+            const recipient = m.to === room.host.id ? room.host : room.guests.get(m.to);
+            if (!recipient || !chatAllowed(recipient)) {
+              send(ws, { type: "chat", name: "World", message: "That player cannot receive messages." });
+              return;
+            }
+            const data = { type: "chat", name: "Whisper", message: ws.name + " → " + recipient.name + ": " + message };
+            send(ws, { ...data, sender: ws.id, replyTo: recipient.id });
+            if (recipient !== ws) playerChat(recipient, { ...data, replyTo: ws.id });
+          }
+          return;
         }
         if (m.type === "chat") {
           const message = text(m.message, 160);
@@ -254,12 +334,8 @@ export function createRelay({
           }
           ws.chatAt = Date.now();
           if (message)
-            broadcast(room, {
-              type: "chat",
-              id: ws.id,
-              name: ws.name,
-              message,
-            });
+            for (const person of [room.host, ...room.guests.values()])
+              playerChat(person, { type: "chat", id: ws.id, name: ws.name, message });
           return;
         }
         if (host) {
@@ -347,6 +423,8 @@ export function createRelay({
               (typeof m.held !== "string" || m.held.length > 40))
           )
             throw Error("Invalid command");
+          if (m.seq <= (ws.lastCommand ?? -1)) return;
+          ws.lastCommand = m.seq;
           send(room.host, {
             type: "command",
             realmEpoch:m.realmEpoch,
@@ -363,9 +441,9 @@ export function createRelay({
         ws.close(1008, "Invalid request");
       }
     });
-    ws.on("close", () => {
+    ws.on("close", (code) => {
       clearTimeout(deadline);
-      leave(ws);
+      leave(ws, code === 1000 || code === 1005);
     });
     ws.on("error", () => {});
   });
@@ -400,7 +478,9 @@ export function createRelay({
         });
       }),
     close: async () => {
+      shuttingDown = true;
       clearInterval(heartbeat);
+      for (const room of rooms.values()) closeRoom(room);
       for (const ws of wss.clients) ws.terminate();
       await new Promise((resolve) => wss.close(resolve));
       await social?.close();

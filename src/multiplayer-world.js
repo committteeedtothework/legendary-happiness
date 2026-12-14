@@ -221,16 +221,24 @@ export class SharedRealm {
   }
   snapshot(dimension = this.g.dimension) {
     this.sync();
-    const data = this.g.snapshot(),
-      ctx = this.contextFor(dimension);
+    const g = this.g, ctx = this.contextFor(dimension);
+    const realm = exportRealm(realmState(ctx));
+    // Only chest orientation is needed to build the guest's chunk meshes.
+    // Open menus receive their inventory through the private gameplay stream.
+    realm.containers = Object.fromEntries(Object.entries(realm.containers || {})
+      .filter(([, container]) => Number.isInteger(container?.facing))
+      .map(([key, container]) => [key, { facing: container.facing }]));
     return {
-      ...data,
-      ...exportRealm(realmState(ctx)),
+      ...realm,
+      name: g.name,
+      seed: ctx.world.seed,
+      mode: g.mode,
+      difficulty: g.difficulty,
+      rules: g.rules,
       dimension,
-      time: this.g.time,
-      tickCount: this.g.tickCount,
-      spawn: this.g.spawn,
-      realms: {},
+      time: g.time,
+      tickCount: g.tickCount,
+      spawn: g.spawn,
     };
   }
   clear() {

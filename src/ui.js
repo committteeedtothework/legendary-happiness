@@ -137,7 +137,6 @@ export class UI {
       this.game.audio.unlock();
       this.game.audio.menu(menuRoleForAction(action));
       if (action === "multiplayer") this.multiplayerMenu();
-      if(action==='friends')this.game.friends.panel.open();
       if(action==='verity-settings')this.game.verity.settings();
       if (action === 'encounters') this.encounters();
       if (action === 'summon-encounter') this.summonEncounter(button.dataset.encounter);
@@ -153,6 +152,11 @@ export class UI {
           this.game.multiplayer.disconnect();
           this.pause("Co-op closed. Your world is now singleplayer.");
         }
+      }
+      if (action === "mute-player") {
+        const player = this.game.multiplayer.players.find((p) => p.id === button.dataset.id);
+        if (player) try { this.game.chat.mute(player); this.updateSession(); }
+        catch (error) { this.toast(error.message); }
       }
       if (action === "kick-player")
         this.game.multiplayer.send({ type: "kick", id: button.dataset.id });
@@ -611,6 +615,8 @@ export class UI {
     this.cursorEl.hidden = screen !== "inventory";
     this.tooltip.hidden = true;
     this.refreshSaveStatus();
+    this.game.friends?.updatePresence();
+    this.game.friends?.updateBadge();
   }
   async title() {
     this.game.running = false;
@@ -618,7 +624,7 @@ export class UI {
     this.titleSplash = nextTitleSplash(this.titleSplash);
     this.setScreen(
       "title",
-      `${this.header()}<main class="title-layout block-title"><section class="hero"><h1><span class="sr-only">DCSMCRAFT</span>${menuLogo().replace('role="img" aria-label="DCSMCRAFT"', 'aria-hidden="true"')}</h1><div class="title-splash-space"><div class="title-splash">${esc(this.titleSplash)}</div></div></section><section class="world-panel"><h2 class="sr-only">Singleplayer</h2><div id="recent-world"></div><button class="primary wide saved-worlds" data-action="worlds">Singleplayer <span id="world-count">0</span></button><div class="title-button-grid"><button class="secondary" data-action="multiplayer">Multiplayer</button><button class="secondary" data-action="friends">Friends</button></div><button class="primary wide" data-action="create">Create New World</button><div class="title-button-grid"><button class="secondary" data-action="settings">Options</button><button class="secondary" data-action="guide">Controls</button></div><div class="title-button-grid"><button class="secondary" data-action="skins">Skins</button>${window.dcsmcraftDesktop ? '<button class="secondary" data-action="quit-desktop">Quit Game</button>' : window.DCSMCRAFT_HTML_SOURCE ? '<button class="secondary" data-action="download-game">Save game HTML</button>' : this.game.mobileApp ? '<button class="secondary" data-action="mobile-app">Mobile & Offline</button>' : '<button class="secondary" data-action="guide">Controls</button>'}</div></section></main><footer class="title-footer"><div class="footer-line"><span>v${VERSION}</span><button data-action="features">About</button></div></footer>`,
+      `${this.header()}<main class="title-layout block-title"><section class="hero"><h1><span class="sr-only">DCSMCRAFT</span>${menuLogo().replace('role="img" aria-label="DCSMCRAFT"', 'aria-hidden="true"')}</h1><div class="title-splash-space"><div class="title-splash">${esc(this.titleSplash)}</div></div></section><section class="world-panel"><h2 class="sr-only">Singleplayer</h2><div id="recent-world"></div><button class="primary wide saved-worlds" data-action="worlds">Singleplayer <span id="world-count">0</span></button><button class="secondary wide" data-action="multiplayer">Multiplayer</button><button class="primary wide" data-action="create">Create New World</button><div class="title-button-grid"><button class="secondary" data-action="settings">Options</button><button class="secondary" data-action="guide">Controls</button></div><div class="title-button-grid"><button class="secondary" data-action="skins">Skins</button>${window.dcsmcraftDesktop ? '<button class="secondary" data-action="quit-desktop">Quit Game</button>' : window.DCSMCRAFT_HTML_SOURCE ? '<button class="secondary" data-action="download-game">Save game HTML</button>' : this.game.mobileApp ? '<button class="secondary" data-action="mobile-app">Mobile & Offline</button>' : '<button class="secondary" data-action="guide">Controls</button>'}</div></section></main><footer class="title-footer"><div class="footer-line"><span>v${VERSION}</span><button data-action="features">About</button></div></footer>`,
     );
     const version = this.screenVersion;
     try {
@@ -635,18 +641,33 @@ export class UI {
     }
   }
   multiplayerMenu(invite = "") {
+    this.game.friends.panel.open({ invite });
+  }
+  multiplayerSession() {
     const m = this.game.multiplayer;
-    const suggested =
-      readSavedRelay() ||
-      (location.protocol === "http:" || location.protocol === "https:"
-        ? location.origin
-        : "http://localhost:8787");
+    return `<section class="session-panel online-card"><h3>${esc(this.game.name)}</h3>
+      ${!m.isGuest && !m.online && m.invite ? `<label>Invitation Link<input id="session-invite" value="${esc(m.invite)}" readonly></label><button data-action="copy-invite">Copy Invitation</button>
+      <p class="relay-badge">${relayAddressInfo(m.invite).publicHTTPS ? "PUBLIC HTTPS · ENCRYPTED WSS" : relayAddressInfo(m.invite).secure ? "HTTPS/WSS · LOCAL ADDRESS" : "HTTP/WS · LOCAL / LAN ADDRESS"}</p>` : ""}
+      <div id="session-players"></div><div id="chat-log" role="log" aria-live="polite"></div>
+      <form id="chat-form"><label>Message<input id="chat-message" maxlength="160" autocomplete="off"></label><button type="submit">Send</button></form>
+      <button class="secondary wide" data-action="disconnect-multiplayer">${m.isGuest ? "Leave Server" : "Close Server"}</button></section>`;
+  }
+  multiplayerDirectContent(invite) {
+    if (this.game.multiplayer.connected) return this.multiplayerSession();
+    const local = location.protocol === "http:" || location.protocol === "https:";
+    const suggested = readSavedRelay() || (local ? location.origin : "http://localhost:8787");
     const publicMode = relayAddressInfo(suggested).publicHTTPS;
-    this.setScreen(
-      "multiplayer",
-      `<main class="dialog multiplayer-dialog"><div class="dialog-top"><button class="close" data-action="back" aria-label="Back">×</button></div><h2>Multiplayer</h2><p>Up to 8 players. The host must stay online. T · Chat   / · Commands</p>${m.connected ? `<section class="session-panel"><h3>World: ${esc(this.game.name)}</h3><label>Invitation link<input id="session-invite" value="${esc(m.invite)}" readonly/></label><button class="secondary wide" data-action="copy-invite">Copy Invitation</button><p class="relay-badge">${relayAddressInfo(m.invite).publicHTTPS ? "PUBLIC HTTPS · ENCRYPTED WSS" : relayAddressInfo(m.invite).secure ? "HTTPS/WSS · LOCAL ADDRESS" : "HTTP/WS · LOCAL / LAN ADDRESS"}</p><p class="fine">Keep the host and server running. Use a public HTTPS address for internet play.</p><div id="session-players"></div><div id="chat-log" role="log" aria-live="polite"></div><form id="chat-form"><label>Message<input id="chat-message" maxlength="160" autocomplete="off" placeholder="Message…"/></label><button type="submit" class="secondary">Send</button></form><button class="secondary wide" data-action="disconnect-multiplayer">${m.isGuest ? "Leave Server" : "Close Server"}</button></section>` : `<label>Your name<input id="multiplayer-name" maxlength="20" value="${esc(this.game.friends?.identity?.username||'Player')}" autocomplete="nickname"/></label><section class="multiplayer-choices"><div><h3>Host a World</h3><p>Open a Survival or Creative world, pause, then return here.</p><fieldset class="relay-access"><legend>Relay connection</legend><label><input type="radio" name="relay-access" value="public" ${publicMode ? "checked" : ""}>Public HTTPS · different networks</label><label><input type="radio" name="relay-access" value="local" ${!publicMode ? "checked" : ""}>Local / LAN</label></fieldset><label>Relay address<input id="multiplayer-server" value="${esc(suggested)}" placeholder="https://your-relay.example.com"/></label><button class="secondary wide" data-action="test-relay">Test Connection</button><p class="fine">For username invitations, use Friends. This address is for a custom or LAN server.</p><button class="secondary wide" data-action="connect-multiplayer" data-role="host" ${!this.game.active ? "disabled" : ""}>Open to Friends</button></div><div><h3>Join a World</h3><label>Invitation link<input id="multiplayer-invite" value="${esc(invite)}" placeholder="Paste the full invitation link"/></label><button class="secondary wide" data-action="connect-multiplayer" data-role="guest">Join World</button></div></section><p class="fine">Internet play requires a public HTTPS server. Singleplayer works offline.</p>`}<div id="multiplayer-status" role="status"></div><button class="primary wide" data-action="back">Done</button></main>`,
-    );
-    if (m.connected) this.updateSession();
+    return `<label>Your name<input id="multiplayer-name" maxlength="20" value="${esc(this.game.friends?.identity?.username || "Player")}" autocomplete="nickname"></label>
+      <section class="multiplayer-choices"><div><h3>Host on a Custom Relay</h3>
+      <fieldset class="relay-access"><legend>Relay connection</legend>
+      <label><input type="radio" name="relay-access" value="public" ${publicMode ? "checked" : ""}>Public HTTPS</label>
+      <label><input type="radio" name="relay-access" value="local" ${!publicMode ? "checked" : ""}>Local / LAN</label></fieldset>
+      <label>Relay address<input id="multiplayer-server" value="${esc(suggested)}" placeholder="https://your-relay.example.com"></label>
+      <button class="secondary wide" data-action="test-relay">Test Connection</button>
+      <button class="secondary wide" data-action="connect-multiplayer" data-role="host" ${!this.game.active ? "disabled" : ""}>Host World</button></div>
+      <div><h3>Join a World</h3><label>Invitation link<input id="multiplayer-invite" value="${esc(invite)}" placeholder="Paste the full invitation link"></label>
+      <button class="secondary wide" data-action="connect-multiplayer" data-role="guest">Join World</button></div></section>
+      <div id="multiplayer-status" role="status"></div>`;
   }
   async testRelay(button) {
     const status = this.overlay.querySelector("#multiplayer-status");
@@ -711,8 +732,9 @@ export class UI {
     const m = this.game.multiplayer,
       players = this.overlay.querySelector("#session-players"),
       log = this.overlay.querySelector("#chat-log");
+    const latency = m.ping == null ? "" : ` · ${m.ping} ms`;
     if (players)
-      players.innerHTML = `<h3>Players (${m.players.length}/8) · ${m.ping ?? "—"} ms</h3>${m.players.map((p) => `<div class="session-player"><span>${esc(p.name)}${p.host ? " · Host" : ""}</span>${p.id!==m.id?`<button class="secondary" data-action="watch-player" data-id="${esc(p.id)}">Watch</button>`:''}${!m.isGuest && !p.host ? `<button class="secondary" data-action="kick-player" data-id="${esc(p.id)}">Remove</button>` : ""}</div>`).join("")}`;
+      players.innerHTML = `<h3>Players (${m.players.length}/${m.capacity || 8})${latency}</h3>${m.players.map((p) => `<div class="session-player"><span>${esc(p.name)}${p.host ? " · Host" : ""}</span>${p.id !== m.id ? `<button class="secondary" data-action="watch-player" data-id="${esc(p.id)}">Watch</button><button class="secondary" data-action="mute-player" data-id="${esc(p.id)}">${this.game.chat.muted.has(p.accountId || p.id) ? "Unmute" : "Mute"}</button>` : ""}${!m.isGuest && !p.host ? `<button class="secondary" data-action="kick-player" data-id="${esc(p.id)}">Remove</button>` : ""}</div>`).join("")}`;
     if (log) {
       log.innerHTML = m.chat
         .map((line) => `<p><b>${esc(line.name)}</b>: ${esc(line.message)}</p>`)
@@ -1022,7 +1044,7 @@ export class UI {
     this.game.running = false;
     this.setScreen(
       "pause",
-      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${this.game.dimension === "heaven" ? '<button class="secondary wide" data-action="heaven-return" data-heaven="return">Return to Overworld</button>' : ""}${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer">${this.game.multiplayer?.connected ? "Players" : "Multiplayer"}</button><button class="secondary" data-action="friends">Friends</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button><button class="secondary" data-action="psychic-menu">Spirits and Such</button>${this.game.player.psychic ? '<button class="secondary" data-action="psychic-abilities">Abilities</button>' : ""}<button class="secondary" data-action="skins">Skins</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
+      `<div class="pause-shade"></div><main class="dialog compact pause-dialog"><h2>Game Menu</h2>${this.game.dimension === "heaven" ? '<button class="secondary wide" data-action="heaven-return" data-heaven="return">Return to Overworld</button>' : ""}${message ? `<p>${esc(message)}</p>` : ""}<button class="primary wide" data-action="resume">Back to Game</button><div class="pause-actions">${!this.game.multiplayer?.isGuest ? '<button class="secondary" data-action="save-current">Save World</button>' : ""}<button class="secondary" data-action="achievements">Achievements</button><button class="secondary" data-action="end-journal">The End</button><button class="secondary" data-action="guide">Controls</button><button class="secondary" data-action="journal">Relic Journal</button><button class="secondary" data-action="settings">Options...</button><button class="secondary" data-action="multiplayer" data-label="${!this.game.multiplayer?.connected && !this.game.multiplayer?.isGuest ? "Open to Multiplayer" : "Multiplayer"}">${!this.game.multiplayer?.connected && !this.game.multiplayer?.isGuest ? "Open to Multiplayer" : "Multiplayer"}</button><button class="secondary" data-action="world-chat">Chat</button><button class="secondary" data-action="world-tools">World...</button><button class="secondary" data-action="encounters">Summon Encounters</button><button class="secondary" data-action="psychic-menu">Spirits and Such</button>${this.game.player.psychic ? '<button class="secondary" data-action="psychic-abilities">Abilities</button>' : ""}<button class="secondary" data-action="skins">Skins</button></div><button class="secondary wide" data-action="quit">${this.game.multiplayer?.isGuest ? "Leave Server" : "Save and Quit to Title"}</button></main>`,
     );
   }
   worldTools() {

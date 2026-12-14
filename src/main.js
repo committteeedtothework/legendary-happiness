@@ -942,9 +942,14 @@ class Game {
     if (this.timeMachine?.busy) return;
     if (this.ui.screen === "loading" &&
         (this.loadingWorld || this.ui.creatingWorld || this.renderer.preparingView)) return;
+    if (this.multiplayer?.hostWaiting) {
+      this.ui.toast("Waiting for the host to reconnect…");
+      return;
+    }
     if (this.multiplayer?.isGuest && !this.multiplayer.connected) {
       this.ui.toast(
-        "The host is offline. Leave this session and rejoin with an invitation.",
+        this.multiplayer.recovering ? "Reconnecting to the world…" :
+          "The world is disconnected. Leave this session and join it again.",
       );
       return;
     }

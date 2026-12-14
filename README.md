@@ -1,3 +1,5 @@
+[Online multiplayer setup and verification](MULTIPLAYER-ONLINE.md)
+
 # DCSMCRAFT 2.38.1 — Clearer rendering in motion
 
 **Beyond the Blocks · 2.40.0** adds farming, cooking, fishing, brewing, item automation and private Ender storage. [Playing, compatibility and scope](BEYOND-THE-BLOCKS.md)

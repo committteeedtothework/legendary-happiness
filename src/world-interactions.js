@@ -68,6 +68,7 @@ export function openChestKeys(game) {
   if (!game.multiplayer?.isGuest)
     for (const peer of game.multiplayer?.peers?.values?.() || [])
       if (
+        (!peer.dimension || peer.dimension === game.dimension) &&
         peer.menu?.type === "chest" &&
         peer.menu.target &&
         peer.player.health > 0
@@ -75,12 +76,12 @@ export function openChestKeys(game) {
         keys.add(interactionKey(peer.menu.target));
   return keys;
 }
-export function worldInteractionSnapshot(game) {
+export function worldInteractionSnapshot(game, viewer = game.player) {
   const blocks = [];
   for (const [key, c] of Object.entries(game.world.containers || {})) {
     const [x, y, z] = key.split(",").map(Number);
     if (
-      Math.hypot(x - game.player.x, z - game.player.z) > 96 ||
+      Math.hypot(x - viewer.x, z - viewer.z) > 96 ||
       !["furnace", "jukebox", "farm_campfire", "brewing_stand"].includes(c.type)
     )
       continue;

@@ -1,0 +1,26 @@
+// The multiplayer overhaul changes the account, relay, session and menu paths.
+// Historical checks still cover untouched simulation, assets and save code.
+export const onlineMultiplayerAuthorized = new Set([
+  ".dockerignore",
+  "package.json",
+  "package-lock.json",
+  "server/Caddyfile",
+  "server/Dockerfile",
+  "server/compose.yaml",
+  "server/friends.mjs",
+  "server/relay.mjs",
+  "server/social-hub.mjs",
+  "server/social-protocol.mjs",
+  "server/social-store.mjs",
+  "src/chat.js",
+  "src/friends-client.js",
+  "src/friends-panel.js",
+  "src/main.js",
+  "src/multiplayer-realms-network.js",
+  "src/multiplayer-world.js",
+  "src/multiplayer.js",
+  "src/relay-connection.js",
+  "src/style.css",
+  "src/ui.js",
+  "src/world-interactions.js",
+]);

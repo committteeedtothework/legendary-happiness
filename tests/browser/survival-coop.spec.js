@@ -512,7 +512,7 @@ test("two Survival guests race a shared chest without duplication; owner command
   }
 });
 
-test("protocol-10 Survival co-op keeps Ender storage private and synchronizes a real redstone edit", async ({browser}) => {
+test("Survival co-op keeps Ender storage private and synchronizes a real redstone edit", async ({browser}) => {
   test.setTimeout(150000);
   const h=await prep(browser), f=await prep(browser);
   try {

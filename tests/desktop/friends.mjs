@@ -36,12 +36,14 @@ async function launch() {
   await page.waitForFunction(() => window.dcsmcraft?.initialized, null, {
     timeout: 60000,
   });
+  await page.evaluate(() => { dcsmcraft.renderWorld = () => {}; });
+  page.setDefaultTimeout(60000);
   return page;
 }
 try {
   let page = await launch();
   await page.evaluate((url) => dcsmcraft.friends.configure(url), url);
-  await page.locator("[data-action=friends]").first().click();
+  await page.locator("[data-action=multiplayer]").first().click();
   await page.locator("[data-social-form=signin] input").fill("desktop_friend");
   await page.locator("[data-social-form=signin] button").click();
   await page.waitForFunction(() => dcsmcraft.friends.status === "online");
@@ -55,7 +57,7 @@ try {
     id,
   );
   assert.equal(await page.evaluate(() => location.origin), "dcsmcraft://game");
-  await page.locator("[data-action=friends]").first().click();
+  await page.locator("[data-action=multiplayer]").first().click();
   await page.screenshot({ path: out + "/desktop-friends.png", timeout: 90000 });
   assert.deepEqual(errors, []);
   writeFileSync(

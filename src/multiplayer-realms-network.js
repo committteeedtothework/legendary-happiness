@@ -40,7 +40,6 @@ export function sendRealmFrames(m, now, { cleanPose, poseFor }) {
         standProjectiles: g.standProjectiles || [],
         weather: g.world.weather,
         relicClaimed: g.world.relicClaimed,
-        blockVisuals: worldInteractionSnapshot(g),
         entities: g.entities,
         drops: g.drops,
         hostileProjectiles: g.hostileProjectiles || [],
@@ -54,7 +53,11 @@ export function sendRealmFrames(m, now, { cleanPose, poseFor }) {
           m.send({
             type: "state",
             to: p.id,
-            state: { ...state, realmEpoch: p.realmEpoch },
+            state: {
+              ...state,
+              realmEpoch: p.realmEpoch,
+              blockVisuals: worldInteractionSnapshot(g, p.player),
+            },
           });
     }
   }

@@ -1,3 +1,5 @@
 {$DCSMCRAFT_DOMAIN} {
-  reverse_proxy relay:8787
+  reverse_proxy relay:8787 {
+    header_up X-DCSMCRAFT-Client-IP {remote_host}
+  }
 }

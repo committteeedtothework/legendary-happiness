@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+import { OnlineRooms } from "./online-rooms.mjs";
 import { WebSocketServer, WebSocket } from "ws";
 import { randomBytes, createHash, createPublicKey, verify } from "node:crypto";
 import { SocialStore, usernameOf, publicKeyOf } from "./social-store.mjs";
@@ -11,12 +13,14 @@ export class SocialHub {
     database = ":memory:",
     allowedOrigins = [],
     audience = "",
+    trustProxy = false,
   } = {}) {
     this.store = new SocialStore(database);
     this.clients = new Map();
     this.sessions = new Map();
     this.rooms = new Map();
-    this.tickets = new Map();
+    this.online = new OnlineRooms(this.store, this.rooms);
+    this.trustProxy = trustProxy;
     this.ipLimits = new Map();
     this.allowedOrigins = allowedOrigins;
     this.audience = audience ? serviceURL(audience) : null;
@@ -45,14 +49,15 @@ export class SocialHub {
       this.allowedOrigins.length &&
       origin &&
       !this.allowedOrigins.includes(origin) &&
-      origin !== this.audience &&
+      origin !== req.socialAudience &&
       origin !== "null" &&
       origin !== "dcsmcraft://game"
     ) {
       socket.destroy();
       return;
     }
-    const ip = req.socket.remoteAddress || "local",
+    const forwarded = req.headers["x-dcsmcraft-client-ip"];
+    const ip = (this.trustProxy && typeof forwarded === "string" && isIP(forwarded) ? forwarded : req.socket.remoteAddress) || "local",
       now = Date.now();
     let limit = this.ipLimits.get(ip);
     if (!limit || limit.until < now)
@@ -79,6 +84,8 @@ export class SocialHub {
     ws.challengeUntil = Date.now() + 30000;
     ws.window = Date.now();
     ws.count = 0;
+    ws.alive = true;
+    ws.on("pong", () => (ws.alive = true));
     ws.audience = req.socialAudience;
     this.send(ws, {
       type: "challenge",
@@ -100,10 +107,11 @@ export class SocialHub {
         if (
           !m ||
           typeof m !== "object" ||
-          !Number.isSafeInteger(m.request) ||
+          !Number.isSafeInteger(m.request) || m.request <= (ws.lastRequest || 0) ||
           typeof m.action !== "string"
         )
           throw Error("Invalid request.");
+        ws.lastRequest = m.request;
         let result;
         try {
           result = this.request(ws, m);
@@ -128,6 +136,7 @@ export class SocialHub {
     ws.on("error", () => {});
     ws.on("close", () => {
       clearTimeout(timer);
+      this.sessions.delete(ws.access);
       if (ws.account) {
         const set = this.clients.get(ws.account.id);
         set?.delete(ws);
@@ -167,57 +176,82 @@ export class SocialHub {
         )
       )
         throw Error("Account key does not match.");
-      ws.nonce = null;
-      ws.account =
-        m.action === "register" ? this.store.register(name, key) : account;
-      const peers = this.clients.get(ws.account.id) || new Set();
+      const signedIn = m.action === "register"
+        ? (account?.public_key === JSON.stringify(key) ? account : this.store.register(name, key))
+        : account;
+      const peers = this.clients.get(signedIn.id) || new Set();
       if (peers.size >= 4) throw Error("Too many signed-in devices.");
+      ws.nonce = null;
+      ws.account = signedIn;
+      ws.activity = "menu";
       peers.add(ws);
-      this.clients.set(ws.account.id, peers);
+      this.clients.set(signedIn.id, peers);
       const access = token();
       ws.access = hash(access);
       this.sessions.set(ws.access, {
-        id: ws.account.id,
-        username: ws.account.username,
+        id: signedIn.id,
+        username: signedIn.username,
         expires: Date.now() + 86400000,
       });
       this.publish();
-      return { token: access, ...this.snapshot(ws.account.id) };
+      return { token: access, ...this.snapshot(signedIn.id) };
     }
     const id = ws.account.id;
     if (m.action === "sync") return this.snapshot(id);
+    if (m.action === "renew") {
+      const session = this.sessions.get(ws.access);
+      if (!session || session.expires <= Date.now()) throw Error("Sign in again.");
+      session.expires = Date.now() + 86400000;
+      return {};
+    }
+    if (m.action === "search") {
+      const target = this.store.target(id, m.username);
+      return { id: target.id, username: target.username };
+    }
     if (m.action === "request") this.store.request(id, m.username);
     else if (m.action === "accept") this.store.accept(id, m.id);
-    else if (m.action === "remove" || m.action === "decline")
-      this.store.remove(id, m.id);
+    else if (m.action === "remove") this.store.remove(id, m.id);
+    else if (m.action === "cancel" || m.action === "decline")
+      this.store.respondToRequest(id, m.id, m.action === "decline");
     else if (m.action === "block") this.store.block(id, m.id);
     else if (m.action === "unblock") this.store.unblock(id, m.id);
-    else if (m.action === "invite") {
-      const room = this.rooms.get(m.room);
-      if (!room || room.host.account?.id !== id)
-        throw Error("Open your world to friends first.");
+    else if (m.action === "preferences") this.store.setPreferences(id, m.values);
+    else if (m.action === "presence") {
+      if (!["menu", "singleplayer", "multiplayer"].includes(m.activity)) throw Error("Invalid presence.");
+      if (ws.activity === m.activity) return {};
+      ws.activity = m.activity;
+    } else if (m.action === "invite") {
+      const room = this.online.owned(id, m.room);
+      if (room.online.privacy === "private") throw Error("This world is private.");
       this.store.invite(id, m.id, room.id);
     } else if (m.action === "dismiss") this.store.dismiss(id, m.id);
     else if (m.action === "join") {
-      const invite = this.store.takeInvite(id, m.id),
-        room = this.rooms.get(invite.room);
-      if (!room || room.host.account?.id !== invite.sender)
-        throw Error("The host is offline.");
-      if (room.guests.size >= 7) throw Error("That world is full.");
-      const ticket = randomBytes(24).toString("base64url");
-      this.tickets.set(hash(ticket), {
-        account: id,
-        owner: invite.sender,
-        room: room.id,
-        expires: Date.now() + 30000,
-      });
+      const invite = this.store.findInvite(id, m.id), room = this.online.find(invite.room);
+      if (room?.host.account.id !== invite.sender) throw Error("The host is offline.");
+      return this.online.issue(id, room, "invite", invite.id);
+    } else if (m.action === "join-world") {
+      return this.online.issue(id, this.online.find(m.room), "direct");
+    } else if (m.action === "join-code") return this.online.redeem(id, m.code);
+    else if (m.action === "create-code") {
+      const result = this.online.createCode(id, m.room, m.uses, m.minutes);
       this.publish();
-      return { room: room.id, ticket };
-    } else if (m.action === "logout") {
+      return result;
+    } else if (m.action === "revoke-code") this.online.revoke(id, m.room, m.id);
+    else if (m.action === "get-world-access") return this.online.accessList(id, m.room);
+    else if (m.action === "set-world-access") {
+      const result = this.online.setAccess(id, m.room, m.player, m.status);
+      this.publish();
+      return result;
+    }
+    else if (m.action === "request-access") this.online.requestAccess(id, m.room);
+    else if (m.action === "approve-access" || m.action === "decline-access")
+      this.online.resolveAccess(id, m.id, m.action === "approve-access");
+    else if (m.action === "join-approved") return this.online.joinApproved(id, m.id);
+    else if (m.action === "logout") {
       this.sessions.delete(ws.access);
-      ws.close(1000, "Signed out");
+      setImmediate(() => ws.close(1000, "Signed out"));
       return {};
-    } else throw Error("Unknown friends action.");
+    } else throw Error("Unknown multiplayer action.");
     this.publish();
     return this.snapshot(id);
   }
@@ -230,70 +264,69 @@ export class SocialHub {
       ? { id: s.id, username: s.username }
       : null;
   }
-  joinTicket(ticket, id, room) {
-    const key = hash(ticket),
-      t = this.tickets.get(key);
-    if (
-      !t ||
-      t.account !== id ||
-      t.room !== room ||
-      t.expires < Date.now() ||
-      !this.store.areFriends(id, t.owner)
-    )
-      return false;
-    this.tickets.delete(key);
-    return true;
-  }
   bindRoom(room) {
     this.rooms.set(room.id, room);
     this.publish();
   }
   unbindRoom(room) {
     this.rooms.delete(room.id);
+    this.online.remove(room);
     this.publish();
   }
   snapshot(id) {
     const state = this.store.snapshot(id);
     for (const f of state.friends) {
-      f.online = this.clients.has(f.id);
-      f.playing = [...this.rooms.values()].some(
-        (r) =>
-          r.host.account?.id === f.id ||
-          [...r.guests.values()].some((p) => p.account?.id === f.id),
-      );
+      const clients = this.clients.get(f.id), settings = this.store.preferences(f.id);
+      const host = [...this.rooms.values()].find((room) => this.online.find(room.id) && room.host.account.id === f.id);
+      const guest = [...this.rooms.values()].some((room) => [...room.guests.values()].some((p) => p.account?.id === f.id));
+      const activities = [...(clients || [])].map((ws) => ws.activity);
+      f.online = settings.visibility !== "hidden" && Boolean(clients?.size || host || guest);
+      f.playing = f.online && (Boolean(host || guest) || activities.includes("singleplayer") || activities.includes("multiplayer"));
+      if (f.online) {
+        const joinable = host && this.online.canEnter(id, host, "direct");
+        if (joinable) f.world = this.online.summary(host);
+        else if (host?.online.privacy === "invite") f.requestRoom = host.id;
+        f.presence = settings.availability !== "available" ? settings.availability :
+          joinable ? "joinable" : host ? (host.online.privacy === "private" ? "private" : "hosting") :
+          guest || activities.includes("multiplayer") ? "multiplayer" :
+          activities.includes("singleplayer") ? "singleplayer" : clients ? "menu" : "online";
+      } else f.presence = "offline";
     }
-    state.invitations = state.invitations.filter((i) =>
-      this.rooms.has(
-        this.store.db
-          .prepare("SELECT room FROM invitations WHERE id=?")
-          .get(i.id)?.room,
-      ),
-    );
-    return state;
+    for (const field of ["invitations", "outgoing"]) {
+      state[field] = state[field].filter((i) => this.online.find(i.room))
+        .map((i) => ({ ...i, world: this.online.find(i.room).online.name }));
+    }
+    return { ...state, ...this.online.snapshot(id) };
   }
   publish() {
+    if (this.closed) return;
     for (const [id, clients] of this.clients) {
       const state = this.snapshot(id);
-      for (const ws of clients) this.send(ws, { type: "state", state });
+      const current = JSON.stringify(state);
+      for (const ws of clients) {
+        if (ws.lastState === current) continue;
+        ws.lastState = current;
+        this.send(ws, { type: "state", state });
+      }
     }
   }
   sweep() {
     const now = Date.now();
     for (const [id, v] of this.sessions)
       if (v.expires < now) this.sessions.delete(id);
-    for (const [id, v] of this.tickets)
-      if (v.expires < now) this.tickets.delete(id);
+    this.online.sweep(now);
+    this.store.db.prepare("DELETE FROM invitations WHERE expires<=?").run(now);
     for (const [id, v] of this.ipLimits)
       if (v.until < now) this.ipLimits.delete(id);
     for (const ws of this.wss.clients) {
-      if (ws.alive === false) {
+      if (ws.alive === false || (ws.account && !this.sessions.has(ws.access))) {
         ws.terminate();
         continue;
       }
       ws.alive = false;
       ws.ping();
-      ws.once("pong", () => (ws.alive = true));
     }
+    this.publish();
   }
   async close() {
     if (this.closed) return;

@@ -202,7 +202,7 @@ export class Multiplayer {
     this.savedPlayers = {};
     this.pending = new Map();
   }
-  async connect({ server, name, invite, hubToken, friendsOnly=false }) {
+  async connect({ server, name, invite, hubToken, online, friendsOnly = false, reconnect, hostReconnect = false, onProgress }) {
     if(this.game.dimension==="heaven")throw Error("Return to the Overworld before opening multiplayer.");
     if (this.game.biolizard?.active || this.game.biolizard?.pending)
       throw new Error("Return from the Biolizard encounter before opening co-op.");
@@ -215,6 +215,9 @@ export class Multiplayer {
         "Leave the guest session and open your own saved world before hosting.",
       );
     if (this.socket) this.disconnect();
+    if (!reconnect) this.recoveryKey = null;
+    if (!hostReconnect) this.hostRecovery = null;
+    this.hostWaiting = false;
     if (!invite && !this.game.active)
       throw Error("Open a Survival or Creative world before hosting.");
     const parsed = invite
@@ -222,13 +225,16 @@ export class Multiplayer {
       : { server: relayURL(server).href };
     this.server = parsed.server;
     this.isGuest = !!invite;
+    this.online = online || (friendsOnly ? { privacy: "invite" } : null);
     this.closed = false;
     this.endReason = "";
     this.chat = [];
+    this.replyTo = null;
     this.sessionReady = false;
     this.lastEdits = new Map();
     this.sharedWorld = null;
     this.lastCombatEvent=0;
+    onProgress?.("Connecting to world…");
     let ws;
     try {
       ws = new WebSocket(this.server);
@@ -246,29 +252,36 @@ export class Multiplayer {
         }
       };
       const deadline = setTimeout(() => {
-        fail(
-          "The server did not answer. Start the relay and check its address and firewall.",
-        );
+        fail(this.connected ?
+          "The host did not finish sending the world. Try joining again." :
+          "The multiplayer server did not respond. Check your connection and try again.");
         ws.close();
       }, 12000);
-      ws.onopen = () =>
+      ws.onopen = () => {
+        if (this.socket !== ws) return;
+        onProgress?.(invite ? "Locating world…" : "Opening world…");
         this.send({
-          type: invite ? "join" : "create",
+          type: invite ? "join" : hostReconnect ? "resume-host" : "create",
           protocol: PROTOCOL,
           hubToken,
           friendsOnly,
+          online,
+          reconnect,
           resume: this.isGuest ? this.readResume() : undefined,
           name: (name || "Player").slice(0, 20),
-          room: parsed.room,
-          key: parsed.key,
+          room: hostReconnect ? this.room : parsed.room,
+          hostRecovery: hostReconnect ? this.hostRecovery : undefined,
+          key: reconnect ? undefined : parsed.key,
         });
+      };
       ws.onmessage = (event) => {
         if (this.socket !== ws) return;
         try {
           const m = JSON.parse(event.data);
           if (m.type === "error") {
+            this.endReason = m.message;
             fail(m.message);
-            this.game.ui.toast(m.message, 6000);
+            if (!this.recovering) this.game.ui.toast(m.message, 6000);
             return;
           }
           if (m.type === "created" || m.type === "joined") {
@@ -276,9 +289,13 @@ export class Multiplayer {
             this.id = m.id;
             this.room = m.room;
             this.players = m.players;
+            this.capacity = m.capacity || 8;
+            if (m.reconnect) this.recoveryKey = m.reconnect;
+            if (m.hostRecovery) this.hostRecovery = m.hostRecovery;
             this.invite = m.key
               ? invitationURL(m.publicURL || this.server, m.room, m.key)
-              : invite;
+              : m.reconnect ? "" : invite;
+            if (m.type === "joined") onProgress?.("Receiving world data…");
             if (m.type === "created") {
               this.sessionReady = true;
               this.sharedWorld = this.game.world;
@@ -305,8 +322,19 @@ export class Multiplayer {
           if(m.type.startsWith('arena-')){this.arena.receive(m);return;}
           if(m.type.startsWith('watch-')){this.watch.receive(m).catch(()=>this.game.ui.toast('Spectator connection ended.'));return;}
           if(m.type==='watchers'){this.watch.receive(m).catch(()=>{});return;}
+          if (m.type === "host-reconnecting") {
+            this.hostWaiting = true;
+            this.arena.disconnected();
+            this.watch.clear();
+            this.pending.clear();
+            this.game.pause();
+            this.game.ui.pause("Waiting for the host to reconnect…");
+          }
           if (m.type === "welcome") {
+            const waiting = this.hostWaiting;
+            this.hostWaiting = false;
             this.adopt(m.world);
+            if (waiting) this.game.ui.toast("Host reconnected.");
             this.sessionReady = true;
           }
           if (!settled && this.sessionReady) {
@@ -322,6 +350,7 @@ export class Multiplayer {
               leaving.player.standData.trial = null;
             this.stashPeer(m.id);
             this.peers.delete(m.id);
+            if (leaving) this.game.chat?.announce(`${leaving.name} left the world.`);
             this.game.save()?.catch(() => {});
           }
           if (m.type === "roster") {
@@ -351,7 +380,8 @@ export class Multiplayer {
           }
           if(m.type==="combat-event")this.combatEvent(m.event);
           if (m.type === "pong") this.ping = Math.max(0, Date.now() - m.at);
-          if (m.type === "chat") {
+          if (m.type === "chat" && this.game.chat?.allows?.(m.sender) !== false) {
+            if (m.replyTo) this.replyTo = m.replyTo;
             this.chat.push({ name: m.name, message: m.message });
             this.chat = this.chat.slice(-40);
             this.game.chat?.receive(m.name, m.message);
@@ -370,9 +400,11 @@ export class Multiplayer {
       };
       ws.onerror = () =>
         fail(
-          "Could not connect. Check the relay address; HTTPS pages require a secure WSS server.",
+          "Could not connect to the multiplayer relay. Check your connection and try again.",
         );
-      ws.onclose = () => {
+      ws.onclose = (event) => {
+        const recover = !this.closed && !this.endReason && !this.recovering &&
+          this.sessionReady && (this.isGuest ? this.recoveryKey : this.hostRecovery) && event.code !== 1000;
         fail(
           this.endReason ||
             "The server disconnected before the world was ready.",
@@ -389,7 +421,10 @@ export class Multiplayer {
         this.clearModels();
         this.pending.clear();
         if (this.socket === ws) this.socket = null;
-        if (!this.closed && this.game.active) {
+        this.game.friends?.updatePresence();
+        if (recover) {
+          this.recoverConnection(parsed, name);
+        } else if (!this.closed && !this.recovering && this.game.active) {
           this.game.pause();
           this.game.ui.pause(
             this.isGuest
@@ -400,6 +435,54 @@ export class Multiplayer {
         }
       };
     });
+  }
+  async recoverConnection(previous, name) {
+    const g = this.game, recovery = {}, guest = this.isGuest;
+    this.recovering = recovery;
+    g.pause();
+    g.ui.pause("Connection lost. Reconnecting…");
+    const online = this.online;
+    for (const delay of [750, 1500, 3000, 6000, 10000]) {
+      await new Promise((resolve) => setTimeout(resolve, delay + Math.random() * 250));
+      if (this.recovering !== recovery) return;
+      try {
+        await g.friends.connect();
+        if (this.recovering !== recovery) return;
+        await this.connect({
+          invite: guest ? invitationURL(previous.server, previous.room, previous.key) : undefined,
+          server: previous.server, online, name, hubToken: g.friends.token,
+          reconnect: guest ? this.recoveryKey : undefined, hostReconnect: !guest,
+        });
+        if (this.recovering !== recovery) return;
+        this.recovering = null;
+        g.friends.updatePresence();
+        g.ui.toast("Reconnected to world.");
+        return;
+      } catch {
+        if (this.recovering !== recovery) return;
+        if (/invalid|no longer available|versions do not match/i.test(this.endReason)) break;
+        if (this.socket) await new Promise((resolve) => {
+          const socket = this.socket;
+          if (socket.readyState === WebSocket.CLOSED) return resolve();
+          const timeout = setTimeout(() => {
+            // A browser may wait for a close handshake on an unreachable peer.
+            // Retire that socket locally so it cannot replace the next attempt.
+            if (this.socket === socket) this.socket = null;
+            resolve();
+          }, 1000);
+          socket.addEventListener("close", () => {
+            clearTimeout(timeout);
+            resolve();
+          }, { once: true });
+          socket.close();
+        });
+      }
+    }
+    if (this.recovering !== recovery) return;
+    this.recovering = null;
+    g.ui.pause(this.endReason || (guest ?
+      "Could not reconnect. Leave this session and join the world again." :
+      "Could not reconnect. You can continue playing offline."));
   }
   send(data) {
     if (this.socket?.readyState !== WebSocket.OPEN) return false;
@@ -418,7 +501,9 @@ export class Multiplayer {
     const
       survival = g.mode === "survival";
     const accountRecord=accountId&&Object.entries(this.savedPlayers).find(([,v])=>v.accountId===accountId);
-    if(accountRecord)resume=accountRecord[0];
+    if (accountRecord) resume = accountRecord[0];
+    else if (accountId && this.savedPlayers[resume]?.accountId !== undefined)
+      resume = "";
     const known =
       typeof resume === "string" &&
       /^[a-f0-9]{48}$/.test(resume) &&
@@ -428,7 +513,7 @@ export class Multiplayer {
       this.send({ type: "kick", id });
       return;
     }
-    if (!known && Object.keys(this.savedPlayers).length >= 64) {
+    if (!known && Object.keys(this.savedPlayers).length + this.peers.size >= 64) {
       this.send({ type: "kick", id });
       return;
     }
@@ -491,7 +576,6 @@ export class Multiplayer {
     peer.realmEpoch=(peer.realmEpoch||0)+1;peer.awaitingRealm=true;world.realmEpoch=peer.realmEpoch;
     world.giganto=this.arena.publicRecords();
     world.titanRecords=peer.titanRecords||{};
-    delete world.coopPlayers;
     world.player = { ...peer.player };
     world.inventory = peer.inventory.export();
     world.playerSpawn = peer.spawn;
@@ -1205,7 +1289,10 @@ export class Multiplayer {
       data.edits,
       data.dimension,
       data.generationVersion,
+      data.era,
     );
+    g.world.ruinedPortals = data.ruinedPortals || {};
+    g.world.embeddedArrows = restoreEmbeddedArrows(data.embeddedArrows);
     g.world.palm = data.palm || null;
     g.world.protectedAreas = data.protectedAreas || [];
     g.rules = normalizeWorldRules(data.rules);
@@ -1236,21 +1323,6 @@ export class Multiplayer {
     g.player.flying = g.mode === "creative";
     g.lastDeath = data.lastDeath;
     this.writeResume(data.resumeToken);
-    if (g.mode === "creative")
-      for (const [dx, dz] of [
-        [2, 0],
-        [-2, 0],
-        [0, 2],
-        [0, -2],
-        [0, 0],
-      ]) {
-        const p = { ...g.player, x: g.player.x + dx, z: g.player.z + dz };
-        if (!collides(g.world, p, 1.8, 0.6)) {
-          g.player.x = p.x;
-          g.player.z = p.z;
-          break;
-        }
-      }
     if (g.mode === "survival" || data.inventory) g.inventory = new Inventory(data.inventory);
     else if (!g.inventory || !this.sessionReady) {
       g.inventory = new Inventory();
@@ -1343,7 +1415,7 @@ export class Multiplayer {
     g.world.embeddedArrows = restoreEmbeddedArrows(s.embeddedArrows);
   }
   frame(now, dt) {
-    if (!this.connected || !this.sessionReady) return;
+    if (!this.connected || !this.sessionReady || this.hostWaiting) return;
     this.sharedRealm.sync();
     if(!this.isGuest&&this.game.rules?.allowSpectating===false)for(const viewer of this.watch.requests.keys())this.watch.approve(viewer,null);
     const g = this.game;
@@ -1467,13 +1539,17 @@ export class Multiplayer {
     this.remotePoses = [];
   }
   disconnect() {
+    this.recovering = null;
+    this.recoveryKey = null;
+    this.hostRecovery = null;
+    this.hostWaiting = false;
     this.sharedRealm.clear();
     this.arena.disconnected();
     this.watch.clear();
     this.closed = true;
     this.connected = false;
     this.sessionReady = false;
-    this.socket?.close();
+    this.socket?.close(1000, "Left world");
     this.socket = null;
     this.clearModels();
     if (!this.isGuest) for (const id of this.peers.keys()) this.stashPeer(id);

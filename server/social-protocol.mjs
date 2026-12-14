@@ -38,3 +38,59 @@ export function serviceURL(value) {
 }
 export const challengeMessage = (nonce, name, key, audience) =>
   `DCSMCRAFT account v1\n${audience}\n${nonce}\n${name}\n${key.x}\n${key.y}`;
+
+export const WORLD_PRIVACY = [
+  "private",
+  "invite",
+  "friends",
+  "extended",
+  "public",
+];
+export const SOCIAL_PREFERENCES = {
+  visibility: ["visible", "hidden"],
+  requests: ["everyone", "nobody"],
+  invitations: ["friends", "nobody"],
+  worldPrivacy: WORLD_PRIVACY,
+  availability: ["available", "away", "dnd"],
+  chat: ["all", "hidden"],
+};
+export const DEFAULT_SOCIAL_PREFERENCES = {
+  visibility: "visible",
+  requests: "everyone",
+  invitations: "friends",
+  worldPrivacy: "friends",
+  availability: "available",
+  chat: "all",
+};
+
+export function worldOptions(value, legacyFriendsOnly) {
+  if (value == null && !legacyFriendsOnly) return null;
+  const {
+    name = "Shared world",
+    privacy = "invite",
+    capacity = 8,
+    worldId = "",
+    whitelist = false,
+  } = value || {};
+  if (
+    !WORLD_PRIVACY.includes(privacy) ||
+    !Number.isInteger(capacity) ||
+    capacity < 2 ||
+    capacity > 8
+  )
+    throw Error("Invalid world access settings.");
+  return {
+    name:
+      String(name)
+        .replace(/[\u0000-\u001f\u007f]/g, "")
+        .trim()
+        .slice(0, 48) || "Shared world",
+    privacy,
+    capacity,
+    whitelist: whitelist === true,
+    worldId:
+      typeof worldId === "string" && /^[a-z0-9_-]{1,64}$/i.test(worldId)
+        ? worldId
+        : "",
+  };
+}

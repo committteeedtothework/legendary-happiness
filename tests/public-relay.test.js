@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { get } from "node:https";
 import { WebSocket } from "ws";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
@@ -250,5 +250,31 @@ test("browser relay probe accepts the same protocol as actual room creation", as
   t.after(() => relay.close());
   const info = await probeRelay(`http://127.0.0.1:${port}`, { timeout: 3000 });
   assert.equal(info.url, `http://127.0.0.1:${port}`);
-  assert.equal(PROTOCOL, 10);
+  assert.equal(PROTOCOL, 11);
+});
+
+test("the production browser bundle loads small entry files and cached, range-addressable assets", async (t) => {
+  const webRoot = await mkdtemp(join(tmpdir(), "dcsmcraft-web-"));
+  const relay = createRelay({ webRoot });
+  t.after(async () => {
+    await relay.close();
+    await rm(webRoot, { recursive: true, force: true });
+  });
+  await mkdir(join(webRoot, "assets"));
+  await writeFile(join(webRoot, "index.html"), "<title>DCSMCRAFT</title>");
+  await writeFile(join(webRoot, "assets", "theme.a1234567890b.mp3"), "0123456789");
+  const { port } = await relay.listen(0, "127.0.0.1");
+  const url = "http://127.0.0.1:" + port;
+  const homepage = await fetch(url);
+  assert.equal(homepage.status, 200);
+  assert.equal(await homepage.text(), "<title>DCSMCRAFT</title>");
+  const asset = url + "/assets/theme.a1234567890b.mp3";
+  const sample = await fetch(asset, { headers: { Range: "bytes=2-4" } });
+  assert.equal(sample.status, 206);
+  assert.equal(sample.headers.get("content-type"), "audio/mpeg");
+  assert.equal(sample.headers.get("content-range"), "bytes 2-4/10");
+  assert.match(sample.headers.get("cache-control"), /immutable/);
+  assert.equal(await sample.text(), "234");
+  assert.equal((await fetch(asset, { headers: { Range: "bytes=10-" } })).status, 416);
+  assert.equal((await fetch(url + "/assets/absent.mp3")).status, 404);
 });

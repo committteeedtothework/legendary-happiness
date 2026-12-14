@@ -9,6 +9,7 @@ import { SocialHub, challengeMessage } from "../server/social-hub.mjs";
 import { SocialStore } from "../server/social-store.mjs";
 import { createRelay } from "../server/relay.mjs";
 import { PROTOCOL } from "../server/protocol.mjs";
+import { testCertificate } from "./helpers/tls-fixture.js";
 const keypair = () => {
   const p = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   return {
@@ -16,9 +17,9 @@ const keypair = () => {
     publicKey: p.publicKey.export({ format: "jwk" }),
   };
 };
-function client(url) {
+function client(url, options) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url),
+    const ws = new WebSocket(url, options),
       queue = [],
       wait = [];
     ws.on("message", (b) => {
@@ -76,8 +77,9 @@ async function account(
   username,
   pair = keypair(),
   action = "register",
+  options,
 ) {
-  const c = await client(base + "/social"),
+  const c = await client(base + "/social", options),
     challenge = await c.next("challenge");
   assert.equal(challenge.audience, audience);
   const signature = sign(
@@ -249,4 +251,164 @@ test("wrong keys and replayed or cross-service account proofs never authenticate
     ).toString("base64url"),
   });
   assert.equal((await cross.next("response", 1)).ok, false);
+});
+
+test("online discovery, access controls, invite codes and reconnect use account-bound admission", async (t) => {
+  const { relay, base, audience } = await setup(t);
+  const a = await account(base, audience, "world_owner"),
+    b = await account(base, audience, "world_friend"),
+    c = await account(base, audience, "world_guest");
+  await b.call("request", { username: a.profile.id });
+  await a.call("accept", { id: b.profile.id });
+
+  const host = await client(base + "/relay");
+  host.send({
+    type: "create", protocol: PROTOCOL, hubToken: a.token,
+    online: { privacy: "friends", name: "Oak Valley", capacity: 3, worldId: "oak-valley" },
+  });
+  const { room } = await host.next("created");
+  assert.equal((await b.call("sync")).result.friends[0].world.id, room);
+  assert.equal((await c.call("join-world", { room })).ok, false);
+
+  const code = (await a.call("create-code", { room, uses: 1, minutes: 1 })).result;
+  const cTicket = (await c.call("join-code", { code: code.code })).result;
+  const join = async (account, { ticket, reconnect } = {}) => {
+    const guest = await client(base + "/relay");
+    guest.send({ type: "join", protocol: PROTOCOL, room, hubToken: account.token, key: ticket, reconnect });
+    return guest;
+  };
+  const wrong = await join(b, cTicket);
+  assert.match((await wrong.next("error")).message, /invalid/i);
+  const guest = await join(c, cTicket);
+  const admitted = await guest.next("joined");
+  assert.equal(admitted.capacity, 3);
+  assert.equal((await host.next("peer-join")).accountId, c.profile.id);
+  assert.equal((await c.call("sync")).result.recent[0].name, "Oak Valley");
+  assert.equal((await b.call("join-code", { code: code.code })).ok, false);
+  assert.equal((await c.call("sync")).result.recent[0].room, undefined);
+
+  const departed = new Promise((resolve) => guest.ws.once("close", resolve));
+  relay.rooms.get(room).guests.values().next().value.terminate();
+  await departed;
+  const resumed = await join(c, { reconnect: admitted.reconnect });
+  assert.notEqual((await resumed.next("joined")).id, admitted.id);
+  await a.call("block", { id: c.profile.id });
+  const blocked = await join(c, { reconnect: admitted.reconnect });
+  assert.match((await blocked.next("error")).message, /invalid/i);
+
+  await a.call("preferences", { values: { visibility: "hidden", requests: "nobody" } });
+  assert.equal((await b.call("sync")).result.friends[0].presence, "offline");
+  assert.equal((await b.call("sync")).result.friends[0].world, undefined);
+  assert.equal((await b.call("join-world", { room })).ok, true);
+});
+
+test("private worlds decline admission and invite-only access requires approval", async (t) => {
+  const { base, audience } = await setup(t);
+  const a = await account(base, audience, "private_owner"),
+    b = await account(base, audience, "private_friend");
+  await b.call("request", { username: a.profile.username });
+  await a.call("accept", { id: b.profile.id });
+  const open = async (privacy) => {
+    const host = await client(base + "/relay");
+    host.send({ type: "create", protocol: PROTOCOL, hubToken: a.token, online: { privacy } });
+    return { host, room: (await host.next("created")).room };
+  };
+  const privateWorld = await open("private");
+  assert.equal((await b.call("join-world", { room: privateWorld.room })).ok, false);
+  assert.equal((await a.call("invite", { room: privateWorld.room, id: b.profile.id })).ok, false);
+  assert.equal((await a.call("create-code", { room: privateWorld.room, uses: 1, minutes: 1 })).ok, false);
+  privateWorld.host.ws.close();
+  await new Promise((resolve) => privateWorld.host.ws.once("close", resolve));
+
+  const { room } = await open("invite");
+  await b.call("request-access", { room });
+  const request = (await a.call("sync")).result.access[0];
+  assert.equal(request.incoming, true);
+  assert.equal((await b.call("approve-access", { id: request.key })).ok, false);
+  assert.equal((await b.call("join-approved", { id: request.key })).ok, false);
+  assert.equal((await a.call("approve-access", { id: request.key })).ok, true);
+  assert.equal((await b.call("join-approved", { id: request.key })).result.room, room);
+});
+
+test("an online host can resume the same room without evicting connected guests", async (t) => {
+  const { relay, base, audience } = await setup(t);
+  const a = await account(base, audience, "reconnect_owner"),
+    b = await account(base, audience, "reconnect_guest");
+  const host = await client(base + "/relay");
+  host.send({ type: "create", protocol: PROTOCOL, hubToken: a.token, online: { privacy: "public" } });
+  const created = await host.next("created");
+  const { room, ticket } = (await b.call("join-world", { room: created.room })).result;
+  const guest = await client(base + "/relay");
+  guest.send({ type: "join", protocol: PROTOCOL, hubToken: b.token, room, key: ticket });
+  const joined = await guest.next("joined");
+  await host.next("peer-join");
+
+  relay.rooms.get(room).host.terminate();
+  await guest.next("host-reconnecting");
+  const replacement = await client(base + "/relay");
+  replacement.send({ type: "resume-host", protocol: PROTOCOL, hubToken: a.token, room, hostRecovery: created.hostRecovery });
+  assert.equal((await replacement.next("created")).id, created.id);
+  assert.equal((await replacement.next("peer-join")).id, joined.id);
+  replacement.send({ type: "welcome", to: joined.id, world: { seed: "resume" } });
+  assert.deepEqual((await guest.next("welcome")).world, { seed: "resume" });
+
+  await b.call("logout");
+  assert.equal(relay.rooms.get(room).guests.size, 1);
+});
+
+test("whitelists and bans take precedence over public discovery and survive account database restarts", async (t) => {
+  const { base, audience } = await setup(t);
+  const a = await account(base, audience, "listed_owner"),
+    b = await account(base, audience, "listed_guest");
+  const host = await client(base + "/relay");
+  host.send({ type: "create", protocol: PROTOCOL, hubToken: a.token,
+    online: { privacy: "public", whitelist: true, worldId: "listed-world" } });
+  const { room } = await host.next("created");
+  assert.equal((await b.call("sync")).result.worlds.length, 0);
+  const access = { room, player: b.profile.id };
+  assert.equal((await b.call("set-world-access", { ...access, status: "allowed" })).ok, false);
+  assert.equal((await a.call("set-world-access", { ...access, status: "allowed" })).ok, true);
+  assert.equal((await b.call("sync")).result.worlds[0].id, room);
+  const ticket = (await b.call("join-world", { room })).result.ticket;
+  assert.equal((await a.call("set-world-access", { ...access, status: "banned" })).result[0].status, "banned");
+  const blocked = await client(base + "/relay");
+  blocked.send({ type: "join", protocol: PROTOCOL, hubToken: b.token, room, key: ticket });
+  assert.match((await blocked.next("error")).message, /invalid/i);
+
+  const directory = mkdtempSync(join(tmpdir(), "dcsmcraft-world-access-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const filename = join(directory, "accounts.sqlite");
+  let store = new SocialStore(filename);
+  const owner = store.register("sqlite_owner", keypair().publicKey).id;
+  const visitor = store.register("sqlite_visitor", keypair().publicKey).id;
+  store.setWorldAccess(owner, "my-world", visitor, "banned");
+  store.setPreferences(owner, { visibility: "hidden" });
+  store.close();
+  store = new SocialStore(filename);
+  assert.equal(store.worldAccess(owner, "my-world", visitor), "banned");
+  assert.equal(store.preferences(owner).visibility, "hidden");
+  store.close();
+});
+
+test("the same TLS origin serves signed accounts and authenticated worlds", async (t) => {
+  const tls = testCertificate();
+  const relay = createRelay({ tls, social: new SocialHub() });
+  t.after(async () => {
+    await relay.close();
+    tls.close();
+  });
+  const { port } = await relay.listen(0, "127.0.0.1");
+  const audience = "https://127.0.0.1:" + port;
+  const base = "wss://127.0.0.1:" + port;
+  const trust = { ca: tls.cert, origin: audience };
+  const hostAccount = await account(base, audience, "tls_owner", keypair(), "register", trust);
+  const guestAccount = await account(base, audience, "tls_guest", keypair(), "register", trust);
+  const host = await client(base + "/relay", trust);
+  host.send({ type: "create", protocol: PROTOCOL, hubToken: hostAccount.token, online: { privacy: "public" } });
+  const { room } = await host.next("created");
+  const { ticket } = (await guestAccount.call("join-world", { room })).result;
+  const guest = await client(base + "/relay", trust);
+  guest.send({ type: "join", protocol: PROTOCOL, hubToken: guestAccount.token, room, key: ticket });
+  const { id } = await guest.next("joined");
+  assert.equal((await host.next("peer-join")).id, id);
 });

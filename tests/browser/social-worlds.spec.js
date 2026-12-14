@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { SocialHub } from "../../server/social-hub.mjs";
 import { createRelay } from "../../server/relay.mjs";
 import { B } from "../../src/data.js";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 const out = process.env.DCSMCRAFT_TEST_ARTIFACTS || "test-results/social";
 mkdirSync(out, { recursive: true });
 let relay, url;
@@ -26,6 +26,8 @@ async function player(browser, name) {
         renderDistance: 2,
         shadows: false,
         entityShadows: false,
+        clouds: false,
+        particles: "minimal",
         frameLimit: 15,
         volume: 0,
         musicEnabled: false,
@@ -37,7 +39,10 @@ async function player(browser, name) {
   await page.waitForFunction(
     () => window.dcsmcraft?.initialized && dcsmcraft.friends.url,
   );
-  await page.locator("[data-action=friends]").first().click();
+  // Keep software rendering out of the timing of the two-client network test.
+  // Terrain preparation, the simulation and the real menus still run.
+  await page.evaluate(() => { dcsmcraft.renderWorld = () => {}; });
+  await page.locator("[data-action=multiplayer]").first().click();
   await page.locator("[data-social-form=signin] [name=username]").fill(name);
   await page.locator("[data-social-form=signin] button").click();
   await page.waitForFunction(() => dcsmcraft.friends.status === "online");
@@ -49,8 +54,11 @@ test("accounts, friend requests and in-game invitations open a real shared world
   const a = await player(browser, "alice_social"),
     b = await player(browser, "bob_social");
   try {
+    await b.page.locator("[data-social-tab=friends]").click();
+    await a.page.locator("[data-social-tab=friends]").click();
     await b.page.locator("[data-social-form=add] input").fill("alice_social");
     await b.page.locator("[data-social-form=add] button").click();
+    await b.page.locator("[data-social=send-request]").click();
     await a.page.locator("[data-social=accept]").click();
     await expect(
       a.page.locator(".friend-row").filter({ hasText: "bob_social" }),
@@ -87,12 +95,16 @@ test("accounts, friend requests and in-game invitations open a real shared world
         health: 20,
       });
     }, B);
-    await a.page.locator("[data-action=friends]").first().click();
+    await a.page.locator("[data-action=multiplayer]").first().click();
+    await a.page.locator("[data-social-form=host] button:not([type=button])").click();
+    await a.page.waitForFunction(() => dcsmcraft.multiplayer.sessionReady);
+    await a.page.locator("[data-social-tab=friends]").click();
     await a.page
       .locator(".friend-row")
       .filter({ hasText: "bob_social" })
       .getByRole("button", { name: "Invite", exact: true })
       .click();
+    await b.page.locator("[data-social-tab=invitations]").click();
     await b.page.locator("[data-social=join]").click();
     await b.page.waitForFunction(
       () => dcsmcraft.multiplayer.sessionReady && dcsmcraft.active,
@@ -160,11 +172,16 @@ test("accounts, friend requests and in-game invitations open a real shared world
         () => dcsmcraft.inventory.slots.find((s) => s?.id === "diamond")?.count,
       ),
     ).toBe(3);
-    await a.page.evaluate(async () => {
-      const { buildPortal } = await import("/src/portals.js");
+    await a.page.evaluate((B) => {
       const g = dcsmcraft,
         p = [...g.multiplayer.peers.values()][0];
-      buildPortal(g.world, { x: 4, y: 200, z: 4, axis: "x" });
+      const frame = { x: 4, y: 200, z: 4, axis: "x" };
+      for (let u = 0; u < 4; u++)
+        for (let v = 0; v < 5; v++) {
+          const edge = u === 0 || u === 3 || v === 0 || v === 4;
+          g.world.set(frame.x + u, frame.y + v, frame.z, edge ? B.obsidian : B.portal);
+        }
+      g.world.portals["4,200,4:x"] = frame;
       Object.assign(p.player, {
         x: 5.5,
         y: 201.01,
@@ -176,7 +193,7 @@ test("accounts, friend requests and in-game invitations open a real shared world
       p.context.portalCooldown = 0;
       p.context.portalCharge = 79;
       p.teleport = true;
-    });
+    }, B);
     await b.page.waitForFunction(
       () => dcsmcraft.dimension === "cinderwild",
       null,
@@ -187,22 +204,47 @@ test("accounts, friend requests and in-game invitations open a real shared world
       path: out + "/guest-cinderworld.png",
       timeout: 90000,
     });
-    await b.page.evaluate(() => dcsmcraft.friends.panel.open());
+    const beforeReconnect = await b.page.evaluate(() => dcsmcraft.multiplayer.id);
+    const room = [...relay.rooms.values()][0];
+    [...room.guests.values()][0].terminate();
+    await b.page.waitForFunction((before) => dcsmcraft.multiplayer.sessionReady &&
+      dcsmcraft.multiplayer.id !== before && dcsmcraft.dimension === "cinderwild", beforeReconnect);
+    expect(await b.page.evaluate(() => dcsmcraft.inventory.slots.find(s => s?.id === "diamond")?.count)).toBe(3);
+    await a.page.evaluate(() => { window.originalHostSocket = dcsmcraft.multiplayer.socket; });
+    await b.page.evaluate(() => {
+      window.hostRecoveryWelcome = false;
+      dcsmcraft.multiplayer.socket.addEventListener("message", ({ data }) => {
+        if (JSON.parse(data).type === "welcome") window.hostRecoveryWelcome = true;
+      });
+    });
+    room.host.terminate();
+    await a.page.waitForFunction(() => dcsmcraft.multiplayer.sessionReady &&
+      !dcsmcraft.multiplayer.recovering && dcsmcraft.multiplayer.socket !== window.originalHostSocket);
+    await b.page.waitForFunction(() => window.hostRecoveryWelcome &&
+      dcsmcraft.multiplayer.sessionReady && !dcsmcraft.multiplayer.hostWaiting);
+    expect(await b.page.evaluate(() => dcsmcraft.inventory.slots.find(s => s?.id === "diamond")?.count)).toBe(3);
+    await b.page.evaluate(() => dcsmcraft.friends.panel.open({ tab: "settings" }));
     const downloaded=b.page.waitForEvent('download');
     await b.page.locator('[data-social=backup]').click();
-    const backup=await (await downloaded).path();
+    const backupFile = { name: "account.json", mimeType: "application/json",
+      buffer: readFileSync(await (await downloaded).path()) };
     await b.page.evaluate(()=>dcsmcraft.quit());
     await a.page.waitForFunction(()=>dcsmcraft.multiplayer.peers.size===0);
-    const restoredContext=await browser.newContext(), restored=await restoredContext.newPage();
+    await b.context.close();
+    const restoredContext=await browser.newContext({ viewport: { width: 820, height: 560 } }), restored=await restoredContext.newPage();
     try {
       restored.on('pageerror',e=>b.errors.push(e.message));
       await restored.addInitScript(url=>{window.DCSMCRAFT_SOCIAL_URL=url;localStorage.setItem('dcsmcraft-settings',JSON.stringify({graphics:0,renderDistance:2,shadows:false,entityShadows:false,frameLimit:15,volume:0,musicEnabled:false,ambientSounds:false}));},url);
       await restored.goto('/');await restored.waitForFunction(()=>dcsmcraft?.initialized&&dcsmcraft.friends.url);
-      await restored.locator('[data-action=friends]').first().click();
-      await restored.locator('[data-restore-account]').setInputFiles(backup);
+      await restored.evaluate(() => { dcsmcraft.renderWorld = () => {}; });
+      await restored.locator('[data-action=multiplayer]').first().click();
+      await restored.locator('[data-social-tab=settings]').click();
+      await restored.locator('[data-restore-account]').setInputFiles(backupFile);
       await restored.waitForFunction(()=>dcsmcraft.friends.status==='online'&&dcsmcraft.friends.state.profile.username==='bob_social');
       expect(await restored.evaluate(()=>dcsmcraft.friends.state.friends[0].username)).toBe('alice_social');
+      await a.page.evaluate(() => dcsmcraft.friends.panel.open({ tab: "friends" }));
       await a.page.locator('.friend-row').filter({hasText:'bob_social'}).getByRole('button',{name:'Invite',exact:true}).click();
+      await restored.locator('[data-social-tab=invitations]').click();
       await restored.locator('[data-social=join]').click();
       await restored.waitForFunction(()=>dcsmcraft.multiplayer.sessionReady&&dcsmcraft.dimension==='cinderwild');
       expect(await restored.evaluate(()=>dcsmcraft.inventory.slots.find(s=>s?.id==='diamond')?.count)).toBe(3);
@@ -219,6 +261,8 @@ test("accounts, friend requests and in-game invitations open a real shared world
           cinderworld: true,
           accountBackupRestoredOnNewDevice:true,
           reconnectDimensionAndInventory:true,
+          automaticGuestReconnect: true,
+          automaticHostReconnect: true,
           hostErrors: a.errors,
           guestErrors: b.errors,
         },

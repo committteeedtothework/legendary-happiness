@@ -203,6 +203,29 @@ export class ChatSystem {
     this.lines = [];
     this.history = [];
     this.historyIndex = 0;
+    this.muted = new Set();
+    try {
+      const saved = JSON.parse(localStorage.getItem("dcsmcraft-muted-players") || "[]");
+      if (Array.isArray(saved)) this.muted = new Set(saved.slice(0, 200));
+    } catch {}
+  }
+  mute(player) {
+    const id = player.accountId || player.id;
+    if (this.muted.has(id)) this.muted.delete(id);
+    else {
+      if (this.muted.size >= 200) throw Error("Unmute a player before muting another.");
+      this.muted.add(id);
+    }
+    try {
+      localStorage.setItem("dcsmcraft-muted-players", JSON.stringify([...this.muted]));
+    } catch {}
+    return this.muted.has(id);
+  }
+  allows(sender) {
+    if (!sender) return true;
+    if (this.game.friends?.state.preferences?.chat === "hidden") return false;
+    const player = this.game.multiplayer.players.find((p) => p.id === sender);
+    return !this.muted.has(player?.accountId || sender);
   }
   receive(name, message) {
     this.lines.push({
@@ -228,6 +251,23 @@ export class ChatSystem {
     if(line.startsWith('/')){
       let tokens;try{tokens=tokenizeCommand(line);}catch(e){this.receive('Command',e.message);return;}
       const [command,...args]=tokens,m=this.game.multiplayer;
+      if (command === "/reply" && m.connected) {
+        const id = m.replyTo;
+        if (!args.length || !m.players.some((p) => p.id === id))
+          this.receive("Chat", "No player to reply to. Use /msg player message.");
+        else m.send({ type: "private-chat", to: id, message: args.join(" ") });
+        return;
+      }
+      if (command === "/invite") {
+        const friends = this.game.friends;
+        const player = friends?.state.friends?.find((p) => p.username === args[0]?.toLowerCase());
+        if (!player || args.length !== 1) this.receive("Chat", "Use /invite friend_username.");
+        else {
+          try { await friends.invite(player.id); }
+          catch (error) { this.receive("Chat", error.message); }
+        }
+        return;
+      }
       if(['/msg','/tell','/w','/me','/spectate','/list','/help'].includes(command)&&m.connected){
         if(command==='/help'&&m.isGuest){this.receive('Command','/list · /msg player message · /me action · /spectate player|stop');return;}
         if(command==='/list'){this.receive('Players',m.players.map(p=>`${p.name} (${p.id})`).join(', '));return;}

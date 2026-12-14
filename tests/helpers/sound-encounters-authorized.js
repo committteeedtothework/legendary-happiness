@@ -1,3 +1,4 @@
+import { onlineMultiplayerAuthorized } from "./online-multiplayer-authorized.js";
 import { psychicAuthorized } from "./psychic-authorized.js";
 import {eraAuthorized} from "./era-preservation.js";
 // The current request authorizes sound design and encounter-menu entry points.
@@ -5,6 +6,7 @@ import {eraAuthorized} from "./era-preservation.js";
 // 2.33.0 authorizes appended time-machine content/rewards and placement routing.
 // time-content-preserved.test.js checks every earlier exported content entry.
 export const soundEncounterAuthorized = new Set([
+  ...onlineMultiplayerAuthorized,
   ...psychicAuthorized,
  ...eraAuthorized,
   "src/data.js", "src/creative-catalog.js", "src/block-shapes.js", "src/textures.js", "src/edition-interactions.js", "src/multiplayer-arena.js",

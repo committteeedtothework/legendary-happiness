@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 process.umask(0o077);
 const social = new SocialHub({
   audience: process.env.PUBLIC_URL || "",
+  trustProxy: process.env.SOCIAL_TRUST_PROXY === "true",
   database: process.env.SOCIAL_DB || "data/friends.sqlite",
   allowedOrigins: (process.env.SOCIAL_ALLOWED_ORIGINS || "")
     .split(",")
@@ -20,6 +21,7 @@ const tls = process.env.TLS_CERT_FILE
 const server = createRelay({
   tls,
   social,
+  webRoot: process.env.DCSMCRAFT_WEB_ROOT,
   publicURL: process.env.PUBLIC_URL || "",
 });
 const { port } = await server.listen(

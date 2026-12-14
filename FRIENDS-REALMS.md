@@ -8,6 +8,8 @@ Requests persist while friends are offline. Presence shows online/in-world statu
 
 Guests use real portals to enter Cinderwild or The End without moving the owner or anyone else. Players in the same dimension share blocks, mobs and drops. Other dimensions receive separate simulation and network state. Inventory, achievements, personal spawns and reconnect positions remain per player. Portal transitions acknowledge a new realm epoch before controls resume, so stale movement/state cannot apply to the next dimension. End exits, gateways, death/respawn and owner commands use the relevant player's dimension. DRAGOON’s fixed victory XP is split among living players present in The End; players elsewhere receive no remote rewards. Cross-dimension PvP is rejected; private Titan encounters retain their existing spectator flow.
 
+The current Multiplayer workflow and protocol are documented in [Online multiplayer](MULTIPLAYER-ONLINE.md).
+
 ## Public service
 
 **No Internet service is deployed or public URL bundled by this change.** This release includes the working service and deployment configuration. An operator must deploy it once; individual players do not run Cloudflare, start servers or forward ports after their clients are configured. A GitHub static downloads branch cannot run persistent WebSockets/SQLite.

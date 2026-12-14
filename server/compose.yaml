@@ -5,6 +5,7 @@ services:
       dockerfile: server/Dockerfile
     environment:
       PUBLIC_URL: https://${DCSMCRAFT_DOMAIN:?Set DCSMCRAFT_DOMAIN to your public DNS name}
+      SOCIAL_TRUST_PROXY: "true"
       SOCIAL_DB: /data/friends.sqlite
     volumes:
       - friends-data:/data

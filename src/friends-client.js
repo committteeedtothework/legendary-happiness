@@ -11,7 +11,8 @@ import {
   importIdentity,
 } from "./social-identity.js";
 import { invitationURL } from "./multiplayer.js";
-import { FriendsPanel } from "./friends-panel.js";
+import { MultiplayerPanel } from "./friends-panel.js";
+import { probeRelay } from "./relay-connection.js";
 const encoded = (data) =>
   btoa(String.fromCharCode(...new Uint8Array(data)))
     .replaceAll("+", "-")
@@ -24,10 +25,11 @@ export class FriendsClient {
     this.sequence = 0;
     this.state = { friends: [], requests: [], invitations: [], blocked: [] };
     this.status = "offline";
-    this.panel = new FriendsPanel(this);
-    this.boot().catch((e) => {
+    this.panel = new MultiplayerPanel(this);
+    this.retryDelay = 1000;
+    this.ready = this.boot().catch((e) => {
       this.error = e.message;
-    });
+    }).finally(() => this.changed());
   }
   async boot() {
     const configured =
@@ -53,22 +55,30 @@ export class FriendsClient {
     }
     if (this.url) {
       this.identity = await identityGet(this.url);
-      if (this.identity?.registered) this.connect().catch(() => {});
+      this.autoSignIn = this.identity?.registered &&
+        localStorage.getItem("dcsmcraft-signed-out:" + this.url) !== "true";
+      if (this.autoSignIn) this.connect().catch(() => {});
     }
   }
   changed() {
+    this.updateBadge();
+    this.panel.update();
+  }
+  updateBadge() {
     const n =
       (this.state.invitations?.length || 0) +
       (this.state.requests?.filter((r) => r.incoming).length || 0);
-    for (const b of document.querySelectorAll("[data-action=friends]"))
-      b.textContent = n ? `Friends (${n})` : "Friends";
-    this.panel.update();
+    for (const b of document.querySelectorAll("[data-action=multiplayer]")) {
+      const label = b.dataset.label || "Multiplayer";
+      b.textContent = n ? `${label} (${n})` : label;
+    }
   }
   async configure(raw) {
     const url = serviceURL(raw);
-    if (this.game.multiplayer.connected)
+    if (this.game.multiplayer.connected || this.game.multiplayer.recovering)
       throw Error("Leave the current server before changing services.");
     this.disconnect();
+    this.autoSignIn = false;
     this.url = url;
     this.identity = await identityGet(url);
     this.state = { friends: [], requests: [], invitations: [], blocked: [] };
@@ -76,14 +86,22 @@ export class FriendsClient {
     this.changed();
   }
   async connect(username) {
-    if (!this.url) throw Error("Configure the friends service first.");
-    if (
-      this.socket?.readyState === WebSocket.OPEN &&
-      this.token &&
-      Date.now() - this.signedAt < 72000000
-    )
-      return;
+    if (!this.url) throw Error("The online service is unavailable. Try again later or check Multiplayer Settings.");
+    if (this.socket?.readyState === WebSocket.OPEN && this.token) return;
+    if (!this.connecting) {
+      this.connecting = this.openSocket(username).catch((e) => {
+        this.status = "offline";
+        this.error = e.message;
+        this.changed();
+        this.retry();
+        throw e;
+      }).finally(() => { this.connecting = null; });
+    }
+    return this.connecting;
+  }
+  async openSocket(username) {
     this.disconnect();
+    const generation = this.generation;
     this.error = "";
     this.status = "connecting";
     this.changed();
@@ -99,6 +117,7 @@ export class FriendsClient {
       this.status = "offline";
       throw Error("Choose a username first.");
     }
+    if (generation !== this.generation) throw Error("Sign-in cancelled.");
     const target = new URL(this.url);
     target.protocol = target.protocol === "https:" ? "wss:" : "ws:";
     target.pathname = "/social";
@@ -156,10 +175,18 @@ export class FriendsClient {
             if (this.socket !== ws) return;
             this.identity.registered = true;
             await identityPut(this.url, this.identity);
+            if (this.socket !== ws) return;
             this.token = result.token;
-            this.signedAt = Date.now();
             this.state = result;
             this.status = "online";
+            this.autoSignIn = true;
+            this.retryDelay = 1000;
+            this.activity = null;
+            localStorage.removeItem("dcsmcraft-signed-out:" + this.url);
+            this.keepSession = setInterval(() => {
+              this.request("renew").catch(() => ws.close());
+            }, 60 * 60000);
+            this.updatePresence();
             finished = true;
             clearTimeout(timer);
             this.changed();
@@ -177,15 +204,21 @@ export class FriendsClient {
             const previous = new Set(
               this.state.invitations?.map((i) => i.id) || [],
             );
+            const priorRequests = new Set(this.state.requests?.map((i) => i.id) || []);
             this.state = m.state;
-            if (this.status === "online" && this.game.ui.screen !== "friends") {
+            if (this.status === "online" && this.state.preferences?.availability !== "dnd" &&
+                this.game.ui.screen !== "multiplayer") {
               const fresh = this.state.invitations?.find(
                 (i) => !previous.has(i.id),
               );
               if (fresh)
                 this.game.ui.toast(
-                  `${fresh.username} invited you. Open Friends to join.`,
+                  `${fresh.username} invited you. Open Multiplayer to join.`,
                 );
+              else {
+                const request = this.state.requests?.find((r) => r.incoming && !priorRequests.has(r.id));
+                if (request) this.game.ui.toast(`Friend request from ${request.username}.`);
+              }
             }
             this.changed();
           }
@@ -196,7 +229,11 @@ export class FriendsClient {
       };
       ws.onerror = () => fail(Error("Friends service is unavailable."));
       ws.onclose = () => {
-        if (this.socket !== ws) return;
+        if (this.socket !== ws) {
+          fail(Error("Sign-in cancelled."));
+          return;
+        }
+        clearInterval(this.keepSession);
         for (const p of this.pending.values()) {
           clearTimeout(p.timer);
           p.reject(Error("Friends service disconnected."));
@@ -205,13 +242,14 @@ export class FriendsClient {
         this.token = null;
         this.status = "offline";
         this.changed();
-        fail(Error("Friends service disconnected."));
+        fail(Error("Multiplayer service disconnected."));
+        this.retry();
       };
     });
   }
   request(action, data = {}) {
     if (this.socket?.readyState !== WebSocket.OPEN)
-      return Promise.reject(Error("Connect to Friends first."));
+      return Promise.reject(Error("Sign in to Multiplayer first."));
     return new Promise((resolve, reject) => {
       const request = ++this.sequence,
         timer = setTimeout(() => {
@@ -219,7 +257,13 @@ export class FriendsClient {
           reject(Error("The service did not respond."));
         }, 10000);
       this.pending.set(request, { resolve, reject, timer });
-      this.socket.send(JSON.stringify({ request, action, ...data }));
+      try {
+        this.socket.send(JSON.stringify({ ...data, request, action }));
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(request);
+        reject(error);
+      }
     });
   }
   async action(action, data) {
@@ -229,37 +273,98 @@ export class FriendsClient {
     this.changed();
     return result;
   }
-  async invite(id) {
+  retry() {
+    if (!this.autoSignIn || this.retryTimer || !this.identity?.registered) return;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (this.autoSignIn) this.connect().catch(() => {});
+    }, this.retryDelay + Math.random() * 500);
+    this.retryDelay = Math.min(this.retryDelay * 2, 30000);
+  }
+  updatePresence() {
+    if (!this.token) return;
+    const { active, multiplayer } = this.game;
+    const activity = multiplayer.connected ? "multiplayer" : active ? "singleplayer" : "menu";
+    if (activity === this.activity) return;
+    this.activity = activity;
+    this.request("presence", { activity }).catch(() => {
+      if (this.activity === activity) this.activity = null;
+    });
+  }
+  async signOut() {
+    if (this.game.multiplayer.connected || this.game.multiplayer.recovering)
+      throw Error("Leave the online world before signing out.");
+    this.autoSignIn = false;
+    localStorage.setItem("dcsmcraft-signed-out:" + this.url, "true");
+    if (this.token) await this.request("logout").catch(() => {});
+    this.disconnect();
+    this.state = {};
+    this.error = "";
+    this.changed();
+  }
+  async host(values = {}) {
+    await this.ready;
     await this.connect();
-    const g = this.game,
-      m = g.multiplayer;
-    if (!g.active) throw Error("Open a world first.");
-    if (m.isGuest) throw Error("Only the world owner can invite players.");
-    if (!m.connected)
-      await m.connect({
-        server: this.url,
-        name: this.identity.username,
-        hubToken: this.token,
-        friendsOnly: true,
-      });
-    if (new URL(m.server).host !== new URL(this.url).host)
-      throw Error(
-        "Close the current server before opening this world to Friends.",
-      );
+    const g = this.game, m = g.multiplayer;
+    if (!g.active || m.isGuest) throw Error("Open one of your saved worlds first.");
+    if (m.connected) throw Error("Close the current multiplayer session first.");
+    await g.save();
+    await m.connect({
+      server: this.url,
+      name: this.identity.username,
+      hubToken: this.token,
+      online: {
+        name: g.name, worldId: g.id,
+        privacy: values.privacy || this.state.preferences?.worldPrivacy || "friends",
+        capacity: values.capacity || 8,
+        whitelist: values.whitelist === true,
+      },
+      onProgress: (message) => this.panel.progress(message),
+    });
+    this.updatePresence();
+  }
+  async invite(id) {
+    await this.ready;
+    await this.connect();
+    const g = this.game, m = g.multiplayer;
+    if (!g.active || m.isGuest) throw Error("Open one of your saved worlds first.");
+    if (!m.connected) await this.host();
+    if (!m.online || new URL(m.server).host !== new URL(this.url).host)
+      throw Error("Open your world through Play Online before inviting friends.");
     await this.action("invite", { id, room: m.room });
     g.ui.toast("Invitation sent.");
   }
-  async join(id) {
-    await this.connect();
+  async join(action, data) {
+    await this.ready;
     const g = this.game;
-    if (g.active) await g.quit();
-    const result = await this.action("join", { id });
-    await g.multiplayer.connect({
-      invite: invitationURL(this.url, result.room, result.ticket),
-      name: this.identity.username,
-      hubToken: this.token,
-    });
-    g.pause();
+    const result = await this.action(action, data);
+    this.panel.progress("Preparing to join…");
+    if (g.multiplayer.connected && g.multiplayer.room === result.room)
+      throw Error("You are already in this world.");
+    if (g.active) {
+      await g.quit();
+      if (g.active) throw Error("Save your current world before joining.");
+    }
+    g.ui.loading("Connecting to world…");
+    try {
+      await g.multiplayer.connect({
+        invite: invitationURL(this.url, result.room, result.ticket),
+        name: this.identity.username,
+        hubToken: this.token,
+        onProgress: (message) => g.ui.loading(message),
+      });
+      g.pause();
+    } catch (error) {
+      if (!g.active) {
+        g.multiplayer.isGuest = false;
+        this.panel.open();
+      }
+      throw error;
+    }
+    this.updatePresence();
+  }
+  diagnostics() {
+    return probeRelay(this.url, { access: "local" });
   }
   async backup() {
     const raw = await exportIdentity(this.url, this.identity),
@@ -275,7 +380,7 @@ export class FriendsClient {
   }
   async restore(file) {
     if (file.size > 16384) throw Error("Account backup is too large.");
-    if (this.game.multiplayer.connected)
+    if (this.game.multiplayer.connected || this.game.multiplayer.recovering)
       throw Error("Leave the server before restoring an account.");
     const saved = await importIdentity(JSON.parse(await file.text()));
     this.disconnect();
@@ -290,6 +395,10 @@ export class FriendsClient {
     this.socket = null;
     this.token = null;
     this.status = "offline";
+    this.generation = (this.generation || 0) + 1;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    clearInterval(this.keepSession);
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
       p.reject(Error("Disconnected."));

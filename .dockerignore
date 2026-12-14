@@ -8,3 +8,20 @@ playwright-report
 
 src/overworld-music-data.js
 src/overworld-music-data.js.*.tmp
+
+data/
+**/*.sqlite
+**/*.sqlite-wal
+**/*.sqlite-shm
+src/worker-code.js
+src/biolizard-model-data.js
+src/biolizard-music-data.js
+src/shadow-model-data.js
+src/verity-model-data.js
+src/verity-audio-data.js
+src/wyvern-model-data.js
+src/wyvern-music-data.js
+src/titan-boost-data.js
+src/titan-prelude-data.js
+src/giganto-score-data.js
+src/titan-model-data.js

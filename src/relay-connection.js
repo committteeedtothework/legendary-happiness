@@ -59,6 +59,7 @@ export function saveRelay(value) {
 }
 export function probeRelay(value, { timeout = 8000, access = "local" } = {}) {
   const info = validateRelayAccess(value, access);
+  const started = performance.now();
   return new Promise((resolve, reject) => {
     let socket,
       done = false;
@@ -67,7 +68,7 @@ export function probeRelay(value, { timeout = 8000, access = "local" } = {}) {
       done = true;
       clearTimeout(timer);
       socket?.close();
-      error ? reject(error) : resolve(info);
+      error ? reject(error) : resolve({ ...info, latency: Math.round(performance.now() - started), protocol: PROTOCOL });
     };
     const timer = setTimeout(
       () =>

@@ -1,3 +1,4 @@
+import { onlineMultiplayerAuthorized } from "./online-multiplayer-authorized.js";
 import { beyondBlocksAuthorized } from "./beyond-blocks-authorized.js";
 import { psychicAuthorized } from "./psychic-authorized.js";
 import { soundEncounterAuthorized } from "./sound-encounters-authorized.js";
@@ -5,6 +6,7 @@ import { soundEncounterAuthorized } from "./sound-encounters-authorized.js";
 // verity-preserved.test.js byte-checks ordinary rendering/input/audio outside the new hooks.
 // Other files are still checked by their original guards and the new release baseline.
 export const multiplayerAuthorized = new Set([
+  ...onlineMultiplayerAuthorized,
   ...beyondBlocksAuthorized,
   ...psychicAuthorized,
  ...soundEncounterAuthorized,
